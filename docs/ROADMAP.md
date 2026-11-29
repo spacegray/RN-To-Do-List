@@ -1,6 +1,6 @@
 # Daypad roadmap
 
-Last updated: November 27, 2026 (added frills, the Grindstone, the bird button and Moon mode). Planning only: nothing below is built unless marked **Done**.
+Last updated: November 29, 2026 (kept the name Daypad; pulled multiple lists, the shelf, wide-screen layouts and voice to text forward). Planning only: nothing below is built unless marked **Done**.
 Every phase gets a mockup and a plan before it's built.
 
 **Ease:** 🟢 easy · 🟡 medium · 🔴 hard (outside approvals, missing APIs, or a lot of work)
@@ -31,6 +31,20 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 | Colors pill on the landing page, palette button in the app toolbar | 🟢 | **Done** |
 | Colour panel themes the whole app: headings, subtext, outlines, calculator keys, progress bar | 🟡 | Mocked up. Colours adjusted until readable; priority and danger colours stay fixed; Classic look until someone picks colours; lighter shades in dark mode |
 | Time next to the date ("FRI, NOV 27 · 9:41 AM") | 🟢 | Mocked up |
+
+### Next: lists, the shelf and voice (pulled forward from phases 2 and 3)
+
+The database already has a `lists` table (name, position, soft delete) and every task already belongs to a list, so
+this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work, school, personal) and `archived_at`.
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Multiple to-do lists: create, rename, recolour, delete, duplicate | 🟢 | Each list gets a name, colour and optional emoji. Delete goes to the recycle bin with Undo. Free: up to 5 active lists; Plus: unlimited |
+| Move tasks between lists; select and select all | 🟢 | Long-press or checkbox mode; "Move to…" and "Delete" for the selection |
+| The shelf: where saved lists live | 🟡 | One place for active and saved (archived) lists. Three looks, same data: **List** (default, plain and accessible), **Bookshelf** (each list is a spine in its colour, with a progress band), **File cabinet** (drawers by work, school, personal). Saved lists don't count towards the 5 |
+| Save (archive) and restore a list; "Use again" | 🟢 | "Use again" copies a saved list with everything unchecked, so packing or grocery lists become reusable templates |
+| Wide screens show more | 🟡 | Phone: one column, as now. Tablet (768 px+): shelf + list side by side. Desktop (1200 px+): shelf, list, and a details pane for the selected task (notes, due date, priority, tag, created and done times) |
+| Voice to text | 🟢 | Mic button on the add-task field and in the note editor. Says several tasks at once ("milk, eggs, and call mom Friday") and splits them with the existing task parser. Browser speech recognition (Chrome, Edge, Safari; not Firefox, where the button hides); phones use built-in dictation until phase 12 |
 
 ### Phase 0: groundwork
 
@@ -73,8 +87,7 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 | Task-help slider (1–5) | 🟢 | From "stay out of my way" to break-downs and one-task focus mode |
 | Optional "what helps you" presets (ADHD, dyslexia, autism, Type A, neurotypical) | 🟡 | Ask about needs before diagnoses; private, encrypted, never in analytics |
 | Settings page for all of the above | 🟢 | Everything changeable later |
-| Multiple task lists (create, rename, delete) | 🟢 | Free: up to 5 lists; Plus: unlimited |
-| Move tasks between lists; select and select all | 🟢 | |
+| Multiple task lists, moving tasks, the shelf | — | Moved to [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3) |
 | Smart order (overdue, due soon, priority), with pinning and reset | 🟢 / 🟡 | Drag-to-reorder across web and phone is the hard part |
 | Folders for notes | 🟢 | |
 | Location on tasks and notes, with "Open in Maps" | 🟢 | Mapbox or OpenStreetMap search |
@@ -88,7 +101,7 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 | Feature | Ease | Notes |
 |---|---|---|
 | Date, time and weather widget | 🟢 | Open-Meteo (free, no key) |
-| Voice input button | 🟢 | Browser speech recognition (not Firefox); device dictation works everywhere already |
+| Voice input button | — | Moved to [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3) |
 | Celebration when a real list is finished | 🟢 | At least 3 tasks, list at least about an hour old, done over time; follows the stimulation setting |
 | Quotes (motivational and satirical), daily horoscope | 🟢 | Curated set + ZenQuotes; horoscope generated once a day per sign |
 | Send tasks to any calendar as a file | 🟢 | `.ics`, Google and Outlook "add event" links |
@@ -235,7 +248,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Daypad Free | Daypad Plus (about $3–4 a month or $30 a year) |
 |---|---|
-| Tasks, up to 5 lists, notes, folders, journal | Unlimited lists, shared lists |
+| Tasks, up to 5 active lists (saved lists unlimited), the shelf, notes, folders, journal | Unlimited active lists, shared lists |
 | Dream journal with the symbol guide and theme charts | Dream interpretation with AI |
 | Calendar view, calendar file export, reminders | Two-way Google and Outlook sync |
 | Voice input, read aloud, focus timer | |
