@@ -247,3 +247,13 @@ The client secrets go only into the Supabase dashboard. Never into the app, the 
 **Testing.** The local copy can't run Google or GitHub sign-in without a second set of OAuth apps, so the buttons are
 built and checked locally (layout, error messages), then you try both on the live site after deploying, with your own
 accounts.
+
+### Google sign-in verification log
+
+| Date | What | Notes |
+|---|---|---|
+| 2026-12-01 | Google's own sign-in button replaces the redirect flow on the web | Consent screen names `daypad.vercel.app` instead of the Supabase project address |
+| 2026-12-01 | Supabase callback removed from the Google client and from Authorized domains | Only `daypad.vercel.app` remains, so it can be verified |
+| 2026-12-01 | Branding filled in: name, logo, support email (`daypad-support@googlegroups.com`), home, privacy, terms | Logo: `assets/brand/google-logo-120.png` |
+| 2026-12-01 | **Ownership of `https://daypad.vercel.app/` verified in Google Search Console** (URL-prefix property, HTML tag method) | Tag lives in `public/index.html`; keep it there. Screenshot saved locally in `docs/private/` (not in git) |
+| Next | Wait 24 hours, then Branding → "I have fixed the issues" → Proceed | App is still in Testing; publish from Audience when ready |

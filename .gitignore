@@ -45,3 +45,6 @@ yarn-error.*
 .vercel
 .env*
 !.env.example
+
+# screenshots with personal details (kept on this computer only)
+docs/private/
