@@ -33,6 +33,8 @@ type AuthState = {
   providers: Provider[];
   loadProviders: () => Promise<void>;
   signInWith: (provider: Provider) => Promise<void>;
+  /** web: the ID token from Google's own button, checked by Supabase against the nonce */
+  signInWithGoogleToken: (token: string, nonce: string) => Promise<void>;
   sendCode: (email: string) => Promise<boolean>;
   verifyCode: (code: string) => Promise<boolean>;
   rename: (name: string) => Promise<boolean>;
@@ -76,6 +78,14 @@ export const useAuth = create<AuthState>()((set, get) => ({
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } });
     if (error) set({ busy: false, error: `${providerName(provider)} sign-in didn't start. Try again, or use your email.` });
     // otherwise the browser is on its way to Google or GitHub
+  },
+
+  signInWithGoogleToken: async (token, nonce) => {
+    if (!supabase) return;
+    set({ busy: true, error: '' });
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce });
+    if (error) { set({ busy: false, error: "Google sign-in didn't work. Try again, or use your email." }); return; }
+    set({ busy: false, sheet: 'account' });
   },
 
   sendCode: async (email) => {

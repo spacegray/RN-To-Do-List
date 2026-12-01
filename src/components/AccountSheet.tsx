@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy } from './Bouncy';
 import { Close, GitHub, GoogleG, LogOut, Mail, Pencil } from './Icons';
+import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useAuth } from '../store/auth';
@@ -97,6 +98,41 @@ function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
   );
 }
 
+/**
+ * Web: Google's own button, so Google's screen names Daypad's site instead of the Supabase project address. Falls back
+ * to the redirect button if Google's script can't load.
+ */
+function GoogleButton() {
+  const c = useTheme();
+  const host = useRef<HostInstance>(null);
+  const [width, setWidth] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = host.current as unknown as HTMLElement | null;
+    if (!el || !width) return;
+    let live = true;
+    void renderGoogleButton(el, {
+      width, dark: c.mode === 'dark',
+      onToken: (token, nonce) => { void useAuth.getState().signInWithGoogleToken(token, nonce); },
+    }).then((ok) => { if (live && !ok) setFailed(true); });
+    return () => { live = false; };
+  }, [width, c.mode]);
+  if (failed) {
+    return (
+      <Bouncy accessibilityRole="button" onPress={() => { void useAuth.getState().signInWith('google'); }}
+        style={[styles.primary, styles.provider, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <GoogleG size={18} />
+        <Text style={[styles.primaryText, { color: c.ink }]}>Continue with Google</Text>
+      </Bouncy>
+    );
+  }
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.googleWrap}>
+      <View ref={host} style={styles.googleHost} />
+    </View>
+  );
+}
+
 function SignIn() {
   const c = useTheme();
   const { sendCode, busy, error, closeSheet, providers, loadProviders, signInWith } = useAuth();
@@ -115,13 +151,13 @@ function SignIn() {
           <Text style={[styles.small, { color: c.danger }]}>{error}</Text>
         </View>
       ) : null}
-      {providers.map((p) => (
+      {providers.map((p) => (p === 'google' && googleClientId && Platform.OS === 'web' ? <GoogleButton key={p} /> : (
         <Bouncy key={p} accessibilityRole="button" aria-disabled={busy} onPress={() => { void signInWith(p); }}
           style={[styles.primary, styles.provider, { borderColor: c.edge, backgroundColor: c.card }]}>
           {p === 'google' ? <GoogleG size={18} /> : <GitHub size={19} color={c.ink} />}
           <Text style={[styles.primaryText, { color: c.ink }]}>Continue with {providerName(p)}</Text>
         </Bouncy>
-      ))}
+      )))}
       {providers.length ? (
         <View style={styles.or} aria-hidden>
           <View style={[styles.orLine, { backgroundColor: c.muted }]} />
@@ -349,6 +385,8 @@ const styles = StyleSheet.create({
   note: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, padding: 12, marginTop: 16, marginBottom: 2 },
   avatar: { borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   provider: { marginTop: 0, marginBottom: 8 },
+  googleWrap: { marginBottom: 8, minHeight: 44, alignItems: 'center' },
+  googleHost: { minHeight: 44 },
   alert: { borderWidth: 1.5, borderRadius: 12, padding: 10, marginBottom: 12 },
   or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 12 },
   orLine: { flex: 1, height: 1.5, opacity: 0.4 },
