@@ -35,6 +35,8 @@ test('authErrorText gives plain messages for common errors', () => {
   assert.match(authErrorText({ code: 'email_address_invalid' }), /looks wrong/);
   assert.match(authErrorText({ name: 'AuthRetryableFetchError', message: 'Failed to fetch' }), /connection/);
   assert.match(authErrorText({ code: 'something_new' }), /Something went wrong/);
+  assert.match(authErrorText({ name: 'AuthRetryableFetchError', status: 504, message: '{}' }), /server had a problem/);
+  assert.match(authErrorText({ status: 500, code: 'unexpected_failure', message: 'Error sending magic link email' }), /server had a problem/);
 });
 
 test('a cancelled Google or GitHub sign-in reads as cancelled, other failures as not working', () => {

@@ -33,6 +33,8 @@ export function authErrorText(error: AuthErrorLike): string {
   if (code.startsWith('over_') || error.status === 429) return 'Too many tries. Wait a minute, then try again.';
   if (code === 'email_address_invalid' || code === 'validation_failed') return 'That email address looks wrong.';
   if (code === 'signup_disabled') return 'New accounts are paused right now.';
+  // the server answered but failed (for example the email couldn't be sent): not a connection problem
+  if ((error.status ?? 0) >= 500) return "Daypad's server had a problem. Try again in a few minutes.";
   if (error.name === 'AuthRetryableFetchError' || error.status === 0 || /fetch|network/i.test(error.message ?? '')) {
     return "Can't reach the server. Check your connection and try again.";
   }
