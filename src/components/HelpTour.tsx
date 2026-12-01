@@ -28,17 +28,24 @@ export function HelpTour() {
   useEffect(() => {
     if (!tourOpen) return;
     let alive = true;
-    const t = setTimeout(async () => {
+    let last = '';
+    const place = async () => {
       const r = await measureTarget(step.target);
       if (!alive) return;
+      const key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}` : 'none';
+      if (key === last) return;
+      last = key;
       setRect(r);
       if (r) {
         rx.value = withSpring(r.x - PAD, motion.spring); ry.value = withSpring(r.y - PAD, motion.spring);
         rw.value = withSpring(r.width + PAD * 2, motion.spring); rh.value = withSpring(r.height + PAD * 2, motion.spring);
         ro.value = withTiming(1, { duration: motion.base });
       } else ro.value = withTiming(0, { duration: motion.fast });
-    }, 40);
-    return () => { alive = false; clearTimeout(t); };
+    };
+    // measure again once the screen has finished sliding in and fonts have loaded, so the ring isn't left where the
+    // target was mid-animation (seen when the tour opens at the same moment as the screen)
+    const timers = [40, 350, 900].map((ms) => setTimeout(place, ms));
+    return () => { alive = false; timers.forEach(clearTimeout); };
   }, [tourOpen, step.target, width, height, rx, ry, rw, rh, ro]);
 
   const next = () => (tourStep < steps.length - 1 ? setTourStep(tourStep + 1) : closeTour());

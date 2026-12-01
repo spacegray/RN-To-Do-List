@@ -1,6 +1,6 @@
 # Daypad roadmap
 
-Last updated: November 29, 2026 (kept the name Daypad; pulled multiple lists, the shelf, wide-screen layouts and voice to text forward). Planning only: nothing below is built unless marked **Done**.
+Last updated: December 1, 2026 (added Google Calendar events and suggested lists, mocked up; marked privacy, terms, export and delete account done). Planning only: nothing below is built unless marked **Done**.
 Every phase gets a mockup and a plan before it's built.
 
 **Ease:** 🟢 easy · 🟡 medium · 🔴 hard (outside approvals, missing APIs, or a lot of work)
@@ -79,8 +79,8 @@ this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work
 | Two-factor login, required for admins | 🟢 | |
 | Encrypt sensitive fields (journal, dreams, onboarding needs, users' AI keys) | 🟡 | Supabase Vault |
 | Bot protection on sign-up | 🟢 | Cloudflare Turnstile (free) |
-| Privacy policy, terms, 13+ age rule | 🟢 | Google sign-in needs the first two |
-| Export my data, delete my account | 🟢 | Apple requires deletion for App Store apps |
+| Privacy policy, terms, 13+ age rule | 🟢 | **Done** (`/privacy`, `/terms`). Google sign-in needs the first two |
+| Export my data, delete my account | 🟢 | **Done:** Markdown, CSV or JSON download; delete with a 7-day grace period and a nightly erase job. Apple requires deletion for App Store apps |
 | Nightly database backup | 🟢 | GitHub Action, since the free plan has no backups |
 
 ### Phase 2: onboarding, settings and core lists
@@ -146,7 +146,9 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Feature | Ease | Notes |
 |---|---|---|
 | Calendar view of tasks with due dates | 🟢 | **Built:** month and week views, mini month on the shelf, week agenda panel, add a task on a picked day |
-| Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus) |
+| See Google Calendar events next to tasks (read-only) | 🟡 | **Mocked up Dec 1, 2026.** Opt-in "Connect calendar" button, separate from Google sign-in. Reads the next few weeks of events in the browser (Google Identity Services token client, `calendar.events.readonly`); events stay on the device and are never stored in Supabase. Shown as outlined blocks in the month and week views and the week agenda; clicking one offers "Make it a task". Read-only; a Reconnect button when Google's one-hour access runs out. Needs: Calendar API enabled in Google Cloud, the scope added to the consent screen, test users listed. Sensitive scope: Google's review (demo video, privacy policy section) before it's open to everyone. Privacy policy and terms get a Google Calendar section |
+| Suggested lists from upcoming events | 🟢 | Built-in rules, nothing sent to an AI service: trip → "Packing list", dinner or party → "Groceries", birthday → "Gift ideas", appointment → a "Bring insurance card" task the day before. Card with Add list / Not now; dismissed suggestions don't come back. AI suggestions later (phase 6) |
+| Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus). Builds on the read-only connection above |
 | Outlook and Teams calendar | 🟡 | Microsoft Graph (Plus) |
 | iCloud calendar | 🔴 | No web API; use a subscription link, or the device calendar in the phone app |
 
@@ -155,6 +157,7 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Feature | Ease | Notes |
 |---|---|---|
 | Web push notifications | 🟡 | iPhone only after "Add to Home Screen" |
+| Own sender for sign-in emails | 🟢 | **In progress.** Supabase's built-in sender is for testing (a few emails an hour, and only to the project's team). Trying Gmail SMTP from a dedicated account first; if Google keeps refusing it, a domain plus Resend. See `docs/PHASE-1.md` |
 | Email reminders | 🟢 | Resend (3,000 free a month) |
 | Reminder levels and quiet hours, time zones | 🟡 | Scheduled server jobs |
 

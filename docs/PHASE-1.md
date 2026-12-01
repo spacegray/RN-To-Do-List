@@ -257,3 +257,17 @@ accounts.
 | 2026-12-01 | Branding filled in: name, logo, support email (`daypad-support@googlegroups.com`), home, privacy, terms | Logo: `assets/brand/google-logo-120.png` |
 | 2026-12-01 | **Ownership of `https://daypad.vercel.app/` verified in Google Search Console** (URL-prefix property, HTML tag method) | Tag lives in `public/index.html`; keep it there. Screenshot saved locally in `docs/private/` (not in git) |
 | Next | Wait 24 hours, then Branding → "I have fixed the issues" → Proceed | App is still in Testing; publish from Audience when ready |
+
+### Sign-in email sender log
+
+Supabase's built-in sender is only for testing: a few emails an hour, and it only delivers to the Supabase project's
+team. Changing the email design also needs a custom sender (SMTP). The design is ready in
+`supabase/templates/sign_in.html` (paste it into Magic Link and Confirm signup, subject "Sign in to Daypad").
+
+| Date | What | Notes |
+|---|---|---|
+| 2026-12-01 | Created a dedicated Gmail account for sending (`daypadapp@gmail.com`), 2-Step Verification on, app password made | Personal email stays out of the emails |
+| 2026-12-01 | Supabase → Authentication → Emails → SMTP: host `smtp.gmail.com`, port 465 (587 also tried), username `daypadapp@gmail.com`, sender name `Daypad` | Every send failed: Auth log says `535 5.7.8 Username and Password not accepted`. Likely Google holding back a brand-new account, or browser autofill in the username/password boxes |
+| 2026-12-01 | Custom SMTP switched off; sends still returned 500 afterwards | Check the Auth log for the reason (for example the built-in sender refusing an address outside the team, or a template error). Google sign-in works meanwhile |
+| 2026-12-01 | App now says "Daypad's server had a problem. Try again in a few minutes." for 5xx errors, instead of blaming the connection | supabase-js reports 500 as a retryable fetch error; `authErrorText` checks the status first |
+| Next | After a day: new app password, type the username by hand (Esc on autofill), paste the password, Save, wait for "Reloading api with new configuration" in the logs, test | If it's still `535`, switch to a domain plus Resend (3,000 free emails a month, sender like `signin@<domain>`) |
