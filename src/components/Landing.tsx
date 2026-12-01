@@ -13,6 +13,7 @@ import { Bouncy } from './Bouncy';
 import { Bell, Calc, ListCheck, Pencil } from './Icons';
 import { font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
+import { useAuth } from '../store/auth';
 import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
 
 /* Landing view: an ombre (Oat by default, picked in the color panel) full of the app's orbs, a giant "Day / pad." title, a small
@@ -178,6 +179,10 @@ export function Landing() {
   const reduce = useReducedMotion();
   const close = useUI((s) => s.closeLanding);
   const openTour = useUI((s) => s.openTour);
+  // someone who has been here before gets a welcome back (with their first name once they're signed in)
+  const [returning] = useState(() => useUI.getState().seenLanding);
+  const firstName = useAuth((s) => s.profile?.display_name?.trim().split(/\s+/)[0] ?? null);
+  const kicker = returning ? (firstName ? `Welcome back, ${firstName}` : 'Welcome back') : 'Tasks · Calc · Notes';
   const out = useSharedValue(0);
   const drift = useSharedValue(0.5);
   const appear = useSharedValue(0); // color-panel fade-in
@@ -280,7 +285,7 @@ export function Landing() {
             entering={wide ? FadeInRight.delay(T.kicker[0]).duration(T.pad[1] + 800).easing(ease) : undefined}
             style={{ alignItems: wide ? 'flex-start' : 'center' }}
           >
-            <Animated.Text entering={FadeInDown.delay(T.kicker[0]).duration(T.kicker[1]).easing(ease)} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? day * 0.04 : 0 }]}>Tasks · Calc · Notes</Animated.Text>
+            <Animated.Text entering={FadeInDown.delay(T.kicker[0]).duration(T.kicker[1]).easing(ease)} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? day * 0.04 : 0 }]}>{kicker}</Animated.Text>
             <Animated.View accessible accessibilityRole="header" accessibilityLabel="Daypad" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
               <View style={{ flexDirection: 'row' }}>
                 {'Day'.split('').map((ch, i) => (
