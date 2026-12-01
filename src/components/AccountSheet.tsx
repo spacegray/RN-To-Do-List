@@ -100,8 +100,8 @@ function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
 }
 
 /**
- * Web: Google's own button, so Google's screen names Daypad's site instead of the Supabase project address. Falls back
- * to the redirect button if Google's script can't load.
+ * Web: Google's own button, so Google's screen names Daypad's site instead of the Supabase project address. If Google's
+ * script can't load (blocked or offline), a note points to email sign-in instead.
  */
 function GoogleButton() {
   const c = useTheme();
@@ -119,12 +119,12 @@ function GoogleButton() {
     return () => { live = false; };
   }, [width, c.mode]);
   if (failed) {
+    // Google's script was blocked or offline; the old redirect sign-in is switched off, so point to email instead
     return (
-      <Bouncy accessibilityRole="button" onPress={() => { void useAuth.getState().signInWith('google'); }}
-        style={[styles.primary, styles.provider, { borderColor: c.edge, backgroundColor: c.card }]}>
-        <GoogleG size={18} />
-        <Text style={[styles.primaryText, { color: c.ink }]}>Continue with Google</Text>
-      </Bouncy>
+      <View style={[styles.googleNote, { borderColor: c.muted }]} accessibilityLiveRegion="polite">
+        <GoogleG size={16} />
+        <Text style={[styles.small, { color: c.muted, flex: 1 }]}>Google sign-in couldn{"\u2019"}t load. Use your email instead.</Text>
+      </View>
     );
   }
   return (
@@ -401,6 +401,7 @@ const styles = StyleSheet.create({
   provider: { marginTop: 0, marginBottom: 8 },
   googleWrap: { marginBottom: 8, minHeight: 44, alignItems: 'center' },
   googleHost: { minHeight: 44 },
+  googleNote: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, padding: 12, marginBottom: 8 },
   alert: { borderWidth: 1.5, borderRadius: 12, padding: 10, marginBottom: 12 },
   or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 12 },
   orLine: { flex: 1, height: 1.5, opacity: 0.4 },
