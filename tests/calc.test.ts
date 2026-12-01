@@ -54,9 +54,9 @@ test('negate and backspace', () => {
 });
 
 test('chains from the previous result and records the tape', () => {
-  const s = press('1240*.2=+1240=');
-  assert.equal(displayValue(s), '1,488');
-  assert.equal(tapeToText(s.tape), '1,240 × 0.2 = 248\n248 + 1,240 = 1,488');
+  const s = press('1250*.2=+1250=');
+  assert.equal(displayValue(s), '1,500');
+  assert.equal(tapeToText(s.tape), '1,250 × 0.2 = 250\n250 + 1,250 = 1,500');
 });
 
 test('a digit after equals starts a new calculation', () => {

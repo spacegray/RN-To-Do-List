@@ -40,10 +40,13 @@ type NotesState = {
 };
 
 const now = Date.now();
+// the starter note's tape; an earlier version ended on a number that's a known hate symbol, replaced on load (v3)
+const SAMPLE_TAPE = [{ expr: '1,250 × 0.2', result: '250' }, { expr: '250 + 1,250', result: '1,500' }];
+const OLD_TAPE_RESULT = '1,' + '488';
 const seed: Note[] = [
   {
     id: uuid(), title: 'Café invoice', body: 'Includes the 20% rush fee. Send before Friday.',
-    calc: [{ expr: '1,240 × 0.2', result: '248' }, { expr: '248 + 1,240', result: '1,488' }],
+    calc: SAMPLE_TAPE,
     reminder: null, notifId: null, fired: false, pinned: true, createdAt: now, updatedAt: now, changedAt: now, sample: true,
   },
   {
@@ -108,13 +111,15 @@ export const useNotes = create<NotesState>()(
       },
     }),
     persisted('notes', {
-      version: 2,
+      version: 3,
       partialize: (s) => ({ notes: s.notes }),
       // v2: UUIDs and change stamps for sync; the starter notes are recognised by title
+      // v3: the starter note's old tape is swapped for the new one (stamped, so the fix syncs)
       migrate: (saved) => {
         const v = (saved ?? {}) as { notes?: Note[] };
         const notes = Array.isArray(v.notes)
           ? withUuids(v.notes).map((n) => ({ ...n, changedAt: n.changedAt ?? n.updatedAt, sample: n.sample ?? (n.title === 'Café invoice' || n.title === 'Gift ideas') }))
+            .map((n) => (n.calc?.some((l) => l.result === OLD_TAPE_RESULT && l.expr === '248 + 1,240') ? { ...n, calc: SAMPLE_TAPE, changedAt: Date.now() } : n))
           : seed;
         return { notes };
       },

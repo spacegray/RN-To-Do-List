@@ -95,7 +95,7 @@ export function exprString(tokens: Token[]): string {
   return tokens.map((t) => (t.kind === 'num' ? formatNumber(t.value) : t.value)).join(' ');
 }
 
-/** What the display shows above the big number, e.g. "1,240 × 0.2". */
+/** What the display shows above the big number, e.g. "1,250 × 0.2". */
 export function pendingExpr(s: CalcState): string {
   return exprString(s.tokens);
 }
