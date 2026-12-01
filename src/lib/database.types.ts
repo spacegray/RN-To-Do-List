@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "lists": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"id": string,"name": string,"position": number,"server_updated_at": string,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"color": string,"created_at": string,"deleted_at": string | null,"emoji": string | null,"id": string,"kind": string,"name": string,"position": number,"server_updated_at": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"id"?: string,"name": string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name": string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"id"?: string,"name"?: string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

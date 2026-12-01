@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -22,18 +22,20 @@ import { Footer, FooterToggle, FOOTER_H } from './src/components/Footer';
 import { Landing } from './src/components/Landing';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
+import { ListSheetsHost } from './src/components/Shelf';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
 import { HelpTour } from './src/components/HelpTour';
 import { ThemeReveal } from './src/components/ThemeReveal';
 import { ReminderWatcher } from './src/components/ReminderWatcher';
 import { NoteEditorHost } from './src/components/NoteEditor';
-import { TasksScreen } from './src/screens/TasksScreen';
+import { TasksScreen, WIDE } from './src/screens/TasksScreen';
 import { CalcScreen } from './src/screens/CalcScreen';
 import { NotesScreen } from './src/screens/NotesScreen';
 import { useTheme } from './src/theme/useTheme';
 import { useUI, selectLanding, type Tab } from './src/store/ui';
 import { useTasks } from './src/store/tasks';
+import { useLists } from './src/store/lists';
 import { useNotes } from './src/store/notes';
 import { useCalc } from './src/store/calc';
 import { useDrafts } from './src/store/drafts';
@@ -42,7 +44,7 @@ import { syncAcrossTabs } from './src/store/persist';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const order: Tab[] = ['tasks', 'calc', 'notes'];
-const stores = [useUI, useTasks, useNotes, useCalc, useDrafts];
+const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts];
 
 function useHydrated() {
   const [ok, setOk] = useState(() => stores.every((s) => s.persist.hasHydrated()));
@@ -66,6 +68,9 @@ function Shell() {
   if (view.tab !== tab) setView({ tab, dir: order.indexOf(tab) >= order.indexOf(view.tab) ? 1 : -1 });
   const dir = view.dir;
   const landing = useUI(selectLanding);
+  // tasks spread out on tablets and desktops (shelf, list, details); the other tabs keep the phone column
+  const { width } = useWindowDimensions();
+  const wide = tab === 'tasks' && width >= WIDE;
 
   useEffect(() => {
     // on web, while the landing is up, keep index.html's pre-load hero gradient behind it (setBackgroundColorAsync
@@ -89,7 +94,7 @@ function Shell() {
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <StatusBar style={c.mode === 'dark' ? 'light' : 'dark'} />
       <Backdrop />
-      <View style={[styles.column, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.column, wide && styles.columnWide, { paddingTop: insets.top + 8 }]}>
         <Animated.View
           key={tab}
           entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(22).mass(0.7)}
@@ -98,13 +103,14 @@ function Shell() {
         >
           <Screen />
         </Animated.View>
-        <View style={styles.tabs}>
+        <View style={[styles.tabs, wide && styles.tabsWide]}>
           <View style={{ flex: 1 }}><TabBar /></View>
           <FooterToggle />
         </View>
       </View>
       <Footer inset={footerInset} />
       <NoteEditorHost />
+      <ListSheetsHost />
       <AccountSheetHost />
       <Toast bottom={60 + 18 + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}
@@ -146,6 +152,8 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
   column: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  columnWide: { maxWidth: 1360 },
+  tabsWide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   screen: { flex: 1, overflow: 'hidden', marginBottom: 10 },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 18 },
 });

@@ -3,18 +3,18 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(21);
 
 -- Two users. Creating them fires handle_new_user (profile, settings and a "Tasks" list).
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'ana@example.test', '{"full_name": "Ana"}'),
   ('22222222-2222-2222-2222-222222222222', 'ben@example.test', '{}');
 
-select is((select count(*)::int from public.profiles), 2, 'sign-up creates a profile for each user');
+select is((select count(*)::int from public.profiles where id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')), 2, 'sign-up creates a profile for each user');
 select is((select display_name from public.profiles where id = '11111111-1111-1111-1111-111111111111'), 'Ana',
   'the profile takes the name from sign-up');
-select is((select count(*)::int from public.lists where name = 'Tasks'), 2, 'sign-up creates a "Tasks" list for each user');
-select is((select count(*)::int from public.settings), 2, 'sign-up creates settings for each user');
+select is((select count(*)::int from public.lists where name = 'Tasks' and user_id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')), 2, 'sign-up creates a "Tasks" list for each user');
+select is((select count(*)::int from public.settings where user_id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')), 2, 'sign-up creates settings for each user');
 
 -- remember Ben's list id while we can still see every row
 select set_config('test.ben_list', (select id::text from public.lists where user_id = '22222222-2222-2222-2222-222222222222'), true);
@@ -60,6 +60,18 @@ select throws_ok(
 select throws_ok(
   $$ select public.set_user_role('11111111-1111-1111-1111-111111111111', 'admin') $$,
   '42501', null, 'only a super admin can change roles');
+
+select lives_ok(
+  $$ insert into public.lists (name, color, kind, archived_at) values ('Bio 201', 'coral', 'school', now()) $$,
+  'a user can add a coloured school list, saved to the shelf');
+select is((select color || '/' || kind from public.lists where name = 'Tasks'), 'violet/personal',
+  'lists start violet and personal');
+select throws_ok(
+  $$ insert into public.lists (name, color) values ('Loud', 'neon') $$,
+  '23514', null, 'a list colour must be one of the app''s colours');
+select throws_ok(
+  $$ insert into public.lists (name, kind) values ('Side gig', 'hobby') $$,
+  '23514', null, 'a list kind must be personal, work or school');
 
 select lives_ok(
   $$ update public.profiles set display_name = 'Ana B.' where id = '11111111-1111-1111-1111-111111111111' $$,

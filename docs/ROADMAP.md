@@ -34,6 +34,9 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 
 ### Next: lists, the shelf and voice (pulled forward from phases 2 and 3)
 
+**Built on the `lists-shelf` branch (Nov 30, 2026):** multiple lists, moving and bulk-deleting tasks, the shelf in all
+three looks, save / take out / use again, and the tablet and desktop layouts, all syncing. Voice to text is next.
+
 The database already has a `lists` table (name, position, soft delete) and every task already belongs to a list, so
 this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work, school, personal) and `archived_at`.
 

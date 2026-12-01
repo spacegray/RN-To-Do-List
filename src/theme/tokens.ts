@@ -71,3 +71,21 @@ export const motion = {
 } as const;
 
 export const minTap = 44;
+
+/** List colours (the keys are stored in the database). `ink` is the readable text colour on top of each. */
+const LIST_SWATCH = {
+  light: {
+    violet: ['#4B2BFF', '#FFFFFF'], coral: ['#FF5E57', '#111111'], pink: ['#FFB3D1', '#111111'], lime: ['#D8F55B', '#111111'],
+    sky: ['#7CC4FF', '#111111'], mint: ['#8FE3C0', '#111111'], sun: ['#FFC94D', '#111111'], taupe: ['#E9E3D8', '#111111'],
+  },
+  dark: {
+    violet: ['#8A75FF', '#111111'], coral: ['#FF5E57', '#111111'], pink: ['#FFB3D1', '#111111'], lime: ['#D8F55B', '#111111'],
+    sky: ['#7CC4FF', '#111111'], mint: ['#8FE3C0', '#111111'], sun: ['#FFC94D', '#111111'], taupe: ['#4A4352', '#F4F1EA'],
+  },
+} as const;
+
+export function listSwatch(color: string, mode: 'light' | 'dark'): { fill: string; ink: string } {
+  const set = LIST_SWATCH[mode] as Record<string, readonly [string, string]>;
+  const [fill, ink] = set[color] ?? set.violet;
+  return { fill, ink };
+}

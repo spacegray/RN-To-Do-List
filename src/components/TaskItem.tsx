@@ -21,6 +21,13 @@ type Props = {
   onPriority: (id: string) => void;
   tourRef?: (n: HostInstance | null) => void;
   now: number;
+  /** select mode: tapping picks the task for Move or Delete instead of checking it off */
+  selecting?: boolean;
+  selected?: boolean;
+  onSelect?: (id: string) => void;
+  /** wide screens: tapping opens the task in the details pane */
+  onOpen?: (id: string) => void;
+  active?: boolean;
 };
 
 function Check({ done }: { done: boolean }) {
@@ -39,7 +46,16 @@ function Check({ done }: { done: boolean }) {
   );
 }
 
-export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now }: Props) {
+function Pick({ on }: { on: boolean }) {
+  const c = useTheme();
+  return (
+    <View style={[styles.check, { borderRadius: 13, borderColor: c.edge, backgroundColor: on ? c.violet : c.card, alignItems: 'center', justifyContent: 'center' }]}>
+      {on ? <Text style={styles.tick}>✓</Text> : null}
+    </View>
+  );
+}
+
+export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now, selecting = false, selected = false, onSelect, onOpen, active = false }: Props) {
   const c = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
@@ -48,7 +64,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   const pan = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .failOffsetY([-10, 10])
-    .enabled(!editing)
+    .enabled(!editing && !selecting)
     .onUpdate((e) => { x.value = Math.min(0, e.translationX); })
     .onEnd((e) => {
       if (x.value < SWIPE_DELETE || e.velocityX < -900) {
@@ -73,7 +89,12 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
         <Text style={styles.underText}>Delete</Text>
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.row, { backgroundColor: c.card, borderColor: c.edge, opacity: task.done ? 0.6 : 1 }, row]}>
+        <Animated.View style={[styles.row, { backgroundColor: active || selected ? c.cardAlt : c.card, borderColor: active ? c.violet : c.edge, opacity: task.done && !selecting ? 0.6 : 1 }, row]}>
+          {selecting ? (
+            <Bouncy accessibilityRole="checkbox" aria-checked={selected} accessibilityLabel={`Select ${task.title}`} onPress={() => onSelect?.(task.id)} hitSlop={10} scaleTo={0.85}>
+              <Pick on={selected} />
+            </Bouncy>
+          ) : (
           <Bouncy
             accessibilityRole="checkbox"
             aria-checked={task.done}
@@ -85,13 +106,15 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           >
             <Check done={task.done} />
           </Bouncy>
+          )}
 
           <Pressable
             style={styles.body}
-            onLongPress={() => { setDraft(task.title); setEditing(true); }}
+            onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : undefined}
+            onLongPress={selecting ? undefined : () => { setDraft(task.title); setEditing(true); }}
             accessibilityRole="button"
             accessibilityLabel={`${task.title}${meta ? ", " + meta : ""}`}
-            accessibilityHint="Long press to edit the text"
+            accessibilityHint={selecting ? 'Selects the task' : 'Long press to edit the text'}
             accessibilityActions={[{ name: 'longpress', label: 'Edit' }, { name: 'delete', label: 'Delete' }]}
             onAccessibilityAction={(e) => {
               if (e.nativeEvent.actionName === 'delete') onDelete(task.id);
@@ -117,6 +140,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             {meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null}
           </Pressable>
 
+          {selecting ? null : (<>
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel={`Priority ${task.priority}. Change priority`}
@@ -145,6 +169,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           >
             <Trash size={13} color={c.danger} />
           </Bouncy>
+          </>)}
         </Animated.View>
       </GestureDetector>
     </Animated.View>

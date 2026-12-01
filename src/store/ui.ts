@@ -6,6 +6,7 @@ import { persisted } from './persist';
 export type Tab = 'tasks' | 'calc' | 'notes';
 export type ThemePref = 'system' | 'light' | 'dark';
 export type HeroDir = 'down' | 'diag' | 'across';
+export type ShelfLook = 'list' | 'books' | 'cabinet';
 /** default landing colors (Oat), also what the color panel's Reset returns to */
 export const HERO_DEFAULT = ['#F4ECDD', '#E3D3BC', '#C9B49A', '#A8957E'];
 export const HERO_CUSTOM_MAX = 10;
@@ -40,6 +41,12 @@ type UIState = {
   /** the color panel has been opened once, so the landing's Colors pill no longer pulses */
   seenColorTip: boolean;
   footerPinned: boolean;
+  /** how the shelf draws your lists (saved, and follows you between devices) */
+  shelfLook: ShelfLook;
+  /** the shelf sheet on phones (not saved; wide screens show the shelf all the time) */
+  shelfOpen: boolean;
+  setShelfLook: (l: ShelfLook) => void;
+  setShelfOpen: (open: boolean) => void;
   setTab: (t: Tab) => void;
   setTheme: (t: ThemePref) => void;
   openTour: () => void;
@@ -75,6 +82,10 @@ export const useUI = create<UIState>()(
       heroPanelOpen: false,
       seenColorTip: false,
       footerPinned: false,
+      shelfLook: 'list',
+      shelfOpen: false,
+      setShelfLook: (shelfLook) => set({ shelfLook }),
+      setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       setTab: (tab) => set({ tab, tourStep: 0 }),
       setTheme: (theme) => set({ theme }),
       openTour: () => set({ tourOpen: true, tourStep: 0 }),
@@ -103,8 +114,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned }) =>
-        ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned }),
+      partialize: ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook }) =>
+        ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook }),
     }),
   ),
 );

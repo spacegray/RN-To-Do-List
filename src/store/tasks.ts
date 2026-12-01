@@ -8,6 +8,8 @@ import { cancelReminder, scheduleReminder } from '../lib/reminders';
 
 export type Task = {
   id: string;
+  /** the list it's on ('' until one is assigned: see tidyLists) */
+  listId: string;
   title: string;
   done: boolean;
   due: number | null;
@@ -29,13 +31,19 @@ type TasksState = {
   tasks: Task[];
   filter: TaskFilter;
   lastDeleted: { task: Task; index: number } | null;
-  add: (input: string) => Task | null;
+  add: (input: string, listId: string) => Task | null;
   toggle: (id: string) => void;
   rename: (id: string, title: string) => void;
   cyclePriority: (id: string) => void;
   remove: (id: string) => void;
   undoRemove: () => void;
-  clearDone: () => number;
+  /** clears finished tasks from one list */
+  clearDone: (listId: string) => number;
+  moveTo: (ids: string[], listId: string) => void;
+  removeMany: (ids: string[]) => void;
+  /** undo for removeMany */
+  lastBatch: Task[] | null;
+  undoBatch: () => void;
   setFilter: (f: TaskFilter) => void;
   markFired: (id: string) => void;
 };
@@ -50,7 +58,7 @@ const seed = (): Task[] => {
     if (d.getTime() < now) d.setDate(d.getDate() + 1);
     return d.getTime();
   };
-  const base = { completedAt: null, notifId: null, fired: false, createdAt: now, changedAt: now, sample: true };
+  const base = { listId: '', completedAt: null, notifId: null, fired: false, createdAt: now, changedAt: now, sample: true };
   return [
     { ...base, id: uuid(), title: 'Send the café invoice', done: false, due: at(14), tag: 'work', priority: 'high' },
     { ...base, id: uuid(), title: 'Pick up film from the lab', done: false, due: null, tag: 'errands', priority: 'normal' },
@@ -65,13 +73,14 @@ export const useTasks = create<TasksState>()(
       tasks: seed(),
       filter: 'all',
       lastDeleted: null,
+      lastBatch: null,
 
-      add: (input) => {
+      add: (input, listId) => {
         const text = input.trim();
         if (!text) return null; // the original app saved blank tasks
         const p = parseTask(text);
         const task: Task = {
-          id: uuid(), title: p.title, done: false, due: p.due, tag: p.tag, priority: p.priority,
+          id: uuid(), listId, title: p.title, done: false, due: p.due, tag: p.tag, priority: p.priority,
           createdAt: Date.now(), changedAt: Date.now(), completedAt: null, notifId: null, fired: false,
         };
         set((s) => ({ tasks: [task, ...s.tasks] }));
@@ -123,23 +132,47 @@ export const useTasks = create<TasksState>()(
         });
       },
 
-      clearDone: () => {
-        const n = get().tasks.filter((t) => t.done).length;
-        set((s) => ({ tasks: s.tasks.filter((t) => !t.done) }));
+      clearDone: (listId) => {
+        const gone = (t: Task) => t.done && t.listId === listId;
+        const n = get().tasks.filter(gone).length;
+        set((s) => ({ tasks: s.tasks.filter((t) => !gone(t)) }));
         return n;
+      },
+
+      moveTo: (ids, listId) => {
+        const pick = new Set(ids);
+        set((s) => ({ tasks: s.tasks.map((t) => (pick.has(t.id) && t.listId !== listId ? { ...t, listId, changedAt: Date.now() } : t)) }));
+      },
+
+      removeMany: (ids) => {
+        const pick = new Set(ids);
+        const gone = get().tasks.filter((t) => pick.has(t.id));
+        for (const t of gone) if (t.notifId) cancelReminder(t.notifId);
+        set((s) => ({ tasks: s.tasks.filter((t) => !pick.has(t.id)), lastBatch: gone.map((t) => ({ ...t, notifId: null })) }));
+      },
+
+      undoBatch: () => {
+        const last = get().lastBatch;
+        if (!last) return;
+        const now = Date.now();
+        set((s) => ({ tasks: [...last.map((t) => ({ ...t, changedAt: now })), ...s.tasks], lastBatch: null }));
       },
 
       setFilter: (filter) => set({ filter }),
       markFired: (id) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, fired: true } : t)) })),
     }),
     persisted('tasks', {
-      version: 2,
+      version: 3,
       partialize: (s) => ({ tasks: s.tasks, filter: s.filter }),
       // v2: UUIDs and change stamps for sync; the starter tasks are recognised by title
+      // v3: tasks belong to a list; '' until tidyLists puts them on the first one
       migrate: (saved) => {
         const v = (saved ?? {}) as { tasks?: Task[]; filter?: TaskFilter };
         const tasks = Array.isArray(v.tasks)
-          ? withUuids(v.tasks).map((t) => ({ ...t, changedAt: t.changedAt ?? t.createdAt, sample: t.sample ?? SAMPLE_TITLES.includes(t.title) }))
+          ? withUuids(v.tasks).map((t) => ({
+            ...t, listId: typeof t.listId === 'string' ? t.listId : '', changedAt: t.changedAt ?? t.createdAt,
+            sample: t.sample ?? SAMPLE_TITLES.includes(t.title),
+          }))
           : seed();
         return { tasks, filter: v.filter ?? 'all' };
       },

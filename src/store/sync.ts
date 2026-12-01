@@ -5,15 +5,19 @@ import { persisted } from './persist';
 import { useAuth } from './auth';
 import { useTasks, type Task } from './tasks';
 import { useNotes, type Note } from './notes';
+import { uuid } from './storage';
+import { resetLists, tidyLists, useLists } from './lists';
 import { useUI, selectLanding } from './ui';
 import { supabase } from '../lib/supabase';
 import { safeMerge } from '../lib/persistence';
 import { scheduleReminder } from '../lib/reminders';
 import type { Json } from '../lib/database.types';
 import {
-  applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepNoteDevice, keepTaskDevice, markSent,
-  noteToRow, planPush, retryDelay, rowToNote, rowToTask, taskToRow, type Incoming, type LocalNote, type LocalTask, type Sent,
+  applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepListDevice, keepNoteDevice, keepTaskDevice,
+  listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
+  type Incoming, type LocalNote, type LocalTask, type Sent,
 } from '../lib/sync';
+import { foldStarter, type TaskList } from '../lib/lists';
 
 /*
  * Background sync between this device's stores and the signed-in account. The device stays the source the app reads
@@ -29,7 +33,7 @@ const DEBOUNCE_MS = 3_000;
 const EVERY_MS = 30_000;
 
 /** Settings that follow you between devices. */
-const PREF_KEYS = ['theme', 'heroFill', 'heroDir', 'heroCustom', 'seenTour', 'seenColorTip'] as const;
+const PREF_KEYS = ['theme', 'heroFill', 'heroDir', 'heroCustom', 'seenTour', 'seenColorTip', 'shelfLook'] as const;
 type Prefs = Pick<ReturnType<typeof useUI.getState>, (typeof PREF_KEYS)[number]>;
 const pickPrefs = (): Prefs => {
   const s = useUI.getState();
@@ -39,9 +43,8 @@ const pickPrefs = (): Prefs => {
 type SyncState = {
   /** the account this device last synced with (kept after sign-out, so signing back in resumes) */
   userId: string | null;
-  listId: string | null;
-  sent: { tasks: Sent; notes: Sent };
-  cursor: { tasks: string; notes: string };
+  sent: Record<Table, Sent>;
+  cursor: Record<Table, string>;
   settingsChangedAt: number;
   settingsSentAt: number;
   // not saved
@@ -52,8 +55,9 @@ type SyncState = {
   conflict: { tasks: number; notes: number } | null;
 };
 
-const fresh: Pick<SyncState, 'userId' | 'listId' | 'sent' | 'cursor' | 'settingsSentAt'> = {
-  userId: null, listId: null, sent: { tasks: {}, notes: {} }, cursor: { tasks: EPOCH, notes: EPOCH }, settingsSentAt: 0,
+type Table = 'lists' | 'tasks' | 'notes';
+const fresh: Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'settingsSentAt'> = {
+  userId: null, sent: { lists: {}, tasks: {}, notes: {} }, cursor: { lists: EPOCH, tasks: EPOCH, notes: EPOCH }, settingsSentAt: 0,
 };
 
 export const useSync = create<SyncState>()(
@@ -67,9 +71,20 @@ export const useSync = create<SyncState>()(
       conflict: null,
     }),
     persisted('sync', {
-      version: 1,
-      partialize: ({ userId, listId, sent, cursor, settingsChangedAt, settingsSentAt }) =>
-        ({ userId, listId, sent, cursor, settingsChangedAt, settingsSentAt }),
+      version: 2,
+      partialize: ({ userId, sent, cursor, settingsChangedAt, settingsSentAt }) =>
+        ({ userId, sent, cursor, settingsChangedAt, settingsSentAt }),
+      // v2: lists sync too (their sent records and cursor start empty, so every list is pulled once)
+      migrate: (saved) => {
+        const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'settingsChangedAt' | 'settingsSentAt'>>;
+        return {
+          userId: v.userId ?? null,
+          sent: { lists: {}, tasks: v.sent?.tasks ?? {}, notes: v.sent?.notes ?? {} },
+          cursor: { lists: EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: v.cursor?.notes ?? EPOCH },
+          settingsChangedAt: v.settingsChangedAt ?? 0,
+          settingsSentAt: v.settingsSentAt ?? 0,
+        };
+      },
     }),
   ),
 );
@@ -88,32 +103,19 @@ const ownItems = () => ({
 
 // ---- One round: pull, then push --------------------------------------------------------------------------------
 
-async function ensureList(userId: string): Promise<string> {
-  const known = useSync.getState().listId;
-  if (known) return known;
-  const { data, error } = await supabase!.from('lists').select('id').is('deleted_at', null)
-    .order('position').order('created_at').limit(1);
-  if (error) throw error;
-  let id = data?.[0]?.id;
-  if (!id) {
-    const made = await supabase!.from('lists').insert({ user_id: userId, name: 'Tasks' }).select('id').single();
-    if (made.error) throw made.error;
-    id = made.data.id;
-  }
-  useSync.setState({ listId: id });
-  return id;
-}
-
 /** Pulls rows changed since the last pull; returns how many live (not deleted) rows arrived. */
-async function pullTable(table: 'tasks' | 'notes'): Promise<{ live: number; added: number }> {
+const COLS: Record<Table, string> = {
+  lists: 'id, name, color, emoji, kind, position, archived_at, created_at, updated_at, deleted_at, server_updated_at',
+  tasks: 'id, list_id, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
+  notes: 'id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
+};
+
+async function pullTable(table: Table): Promise<{ live: number; added: number }> {
   let since = new Date(Math.max(0, Date.parse(useSync.getState().cursor[table]) - OVERLAP_MS)).toISOString();
   let live = 0;
   let added = 0;
   for (;;) {
-    const cols = table === 'tasks'
-      ? 'id, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at'
-      : 'id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at';
-    const { data, error } = await supabase!.from(table).select(cols).gt('server_updated_at', since)
+    const { data, error } = await supabase!.from(table).select(COLS[table]).gt('server_updated_at', since)
       .order('server_updated_at').limit(PAGE);
     if (error) throw error;
     const rows = (data ?? []) as unknown as ({ server_updated_at: string; deleted_at: string | null } & Record<string, unknown>)[];
@@ -122,7 +124,13 @@ async function pullTable(table: 'tasks' | 'notes'): Promise<{ live: number; adde
     const sent = useSync.getState().sent;
 
     // apply synchronously against the current local state, so an edit made while waiting isn't lost
-    if (table === 'tasks') {
+    if (table === 'lists') {
+      const incoming = rows.map((r) => rowToList(r as never));
+      const r = applyPull(useLists.getState().lists, incoming, sent.lists, keepListDevice);
+      if (r.items !== useLists.getState().lists) useLists.setState({ lists: r.items as TaskList[] });
+      useSync.setState((s) => ({ sent: { ...s.sent, lists: r.sent } }));
+      added += r.added.length;
+    } else if (table === 'tasks') {
       const incoming = rows.map((r) => rowToTask(r as never)) as Incoming<LocalTask>[];
       const r = applyPull(useTasks.getState().tasks as LocalTask[], incoming, sent.tasks, keepTaskDevice);
       if (r.items !== useTasks.getState().tasks) useTasks.setState({ tasks: r.items as Task[] });
@@ -160,14 +168,17 @@ function ringLater(items: { id: string; kind: 'task' | 'note'; title: string; bo
   }
 }
 
-async function pushTable(table: 'tasks' | 'notes', userId: string, listId: string) {
-  const items = (table === 'tasks' ? useTasks.getState().tasks : useNotes.getState().notes) as (LocalTask | LocalNote)[];
+async function pushTable(table: Table, userId: string) {
+  const items = (table === 'lists' ? useLists.getState().lists : table === 'tasks' ? useTasks.getState().tasks : useNotes.getState().notes) as
+    (TaskList | LocalTask | LocalNote)[];
   const { upserts, deletes } = planPush(items, useSync.getState().sent[table]);
   for (let i = 0; i < upserts.length; i += BATCH) {
     const chunk = upserts.slice(i, i + BATCH);
-    const { error } = table === 'tasks'
-      ? await supabase!.from('tasks').upsert((chunk as LocalTask[]).map((t) => taskToRow(t, userId, listId)))
-      : await supabase!.from('notes').upsert((chunk as LocalNote[]).map((n) => ({ ...noteToRow(n, userId), calc: n.calc as unknown as Json })));
+    const { error } = table === 'lists'
+      ? await supabase!.from('lists').upsert((chunk as TaskList[]).map((l) => listToRow(l, userId)))
+      : table === 'tasks'
+        ? await supabase!.from('tasks').upsert((chunk as LocalTask[]).map((t) => taskToRow(t, userId)))
+        : await supabase!.from('notes').upsert((chunk as LocalNote[]).map((n) => ({ ...noteToRow(n, userId), calc: n.calc as unknown as Json })));
     if (error) throw error;
     useSync.setState((s) => ({ sent: { ...s.sent, [table]: markSent(s.sent[table], chunk, []) } }));
   }
@@ -199,7 +210,9 @@ async function syncSettings(userId: string) {
     return;
   }
   if (remoteEmpty || settingsChangedAt > settingsSentAt) {
-    const at = settingsChangedAt || Date.now();
+    // never older than the server's copy: the database ignores writes stamped before what it has (the settings row
+    // made at sign-up is newer than anything changed on this device before signing in)
+    const at = Math.max(settingsChangedAt || Date.now(), remoteAt + 1);
     const row = { user_id: userId, prefs: pickPrefs() as unknown as NonNullable<Json>, updated_at: new Date(at).toISOString() };
     const res = await supabase!.from('settings').upsert(row);
     if (res.error) throw res.error;
@@ -213,7 +226,7 @@ type Persisted = { persist: { hasHydrated: () => boolean; onFinishHydration: (fn
 
 /** Sync must not start before the saved tasks, notes, settings and sync records have loaded from storage. */
 function whenLoaded(): Promise<void> {
-  const stores: Persisted[] = [useTasks, useNotes, useUI, useSync];
+  const stores: Persisted[] = [useLists, useTasks, useNotes, useUI, useSync];
   return Promise.all(stores.map((st) => (st.persist.hasHydrated()
     ? Promise.resolve()
     : new Promise<void>((done) => { const off = st.persist.onFinishHydration(() => { off(); done(); }); })))).then(() => {});
@@ -247,13 +260,21 @@ export async function syncNow(): Promise<void> {
       first = true;
     }
 
-    const listId = await ensureList(userId);
+    const l = await pullTable('lists');
     const t = await pullTable('tasks');
     const n = await pullTable('notes');
 
+    // a device's own untouched "Tasks" list folds into the account's first list instead of making a second one
+    const fold = foldStarter(useLists.getState().lists, useTasks.getState().tasks, useSync.getState().sent.lists);
+    if (fold) {
+      useLists.setState((s) => ({ lists: fold.lists, currentId: s.currentId === fold.from ? fold.to : s.currentId }));
+      useTasks.setState({ tasks: fold.tasks as Task[] });
+    }
+    tidyLists();
+
     let moved = { tasks: 0, notes: 0 };
     if (first) {
-      const accountHad = t.live + n.live > 0;
+      const accountHad = t.live + n.live > 0 || l.live > 1;
       useTasks.setState((s) => ({ tasks: dropUntouchedSamples(s.tasks, accountHad) }));
       useNotes.setState((s) => ({ notes: dropUntouchedSamples(s.notes, accountHad) }));
       moved = {
@@ -261,8 +282,9 @@ export async function syncNow(): Promise<void> {
         notes: planPush(useNotes.getState().notes, useSync.getState().sent.notes).upserts.length,
       };
     }
-    await pushTable('tasks', userId, listId);
-    await pushTable('notes', userId, listId);
+    await pushTable('lists', userId);
+    await pushTable('tasks', userId);
+    await pushTable('notes', userId);
     await syncSettings(userId);
 
     useSync.setState({ status: 'idle', lastSyncedAt: Date.now(), failures: 0 });
@@ -290,14 +312,24 @@ function schedule() {
 export function resolveConflict(choice: 'add' | 'fresh') {
   const userId = useAuth.getState().session?.user.id;
   if (!userId) return;
+  // what's here belongs to the other account: copies with new IDs, so this account can own them
+  const rekeyed = () => rekeyForNewAccount(useLists.getState().lists, useTasks.getState().tasks, useNotes.getState().notes, uuid);
+  if (choice === 'add') {
+    const r = rekeyed();
+    useLists.setState((s) => ({ lists: r.lists, currentId: r.lists[useLists.getState().lists.findIndex((l) => l.id === s.currentId)]?.id ?? s.currentId }));
+    useTasks.setState({ tasks: r.tasks });
+    useNotes.setState({ notes: r.notes });
+  }
   if (choice === 'fresh') {
-    const backup = { tasks: useTasks.getState().tasks, notes: useNotes.getState().notes };
+    const backup = rekeyed();
+    resetLists();
     useTasks.setState({ tasks: [] });
     useNotes.setState({ notes: [] });
     toast('Started fresh.', {
       label: 'Undo',
       run: () => {
         const now = Date.now();
+        useLists.setState((s) => ({ lists: [...s.lists, ...backup.lists.map((x) => ({ ...x, changedAt: now }))] }));
         useTasks.setState((s) => ({ tasks: [...backup.tasks.map((t) => ({ ...t, changedAt: now })), ...s.tasks] }));
         useNotes.setState((s) => ({ notes: [...backup.notes.map((n) => ({ ...n, changedAt: now })), ...s.notes] }));
       },
@@ -311,6 +343,7 @@ export function resolveConflict(choice: 'add' | 'fresh') {
 
 if (supabase) {
   // local edits → sync soon
+  useLists.subscribe((s, p) => { if (s.lists !== p.lists) schedule(); });
   useTasks.subscribe((s, p) => { if (s.tasks !== p.tasks) schedule(); });
   useNotes.subscribe((s, p) => { if (s.notes !== p.notes) schedule(); });
   // loading saved settings at startup isn't a change; only edits after that are

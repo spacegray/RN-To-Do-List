@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
+import type { TaskList } from '../src/lib/lists.ts';
 
 const task = (id: string, changedAt: number, extra: Partial<LocalTask> = {}): LocalTask => ({
-  id, title: `Task ${id}`, done: false, due: null, tag: null, priority: 'normal',
+  id, listId: 'list-a', title: `Task ${id}`, done: false, due: null, tag: null, priority: 'normal',
   createdAt: 1000, completedAt: null, changedAt, notifId: null, fired: false, ...extra,
 });
 const keep = (r: LocalTask, l?: LocalTask) => keepTaskDevice(r, l);
@@ -95,14 +96,37 @@ test('untouched starter items are dropped only when the account already has thin
 
 test('task rows round-trip', () => {
   const t = task(randomUUID(), Date.UTC(2026, 10, 27, 9), { due: Date.UTC(2026, 10, 28, 14), tag: 'work', priority: 'high' });
-  const row = taskToRow(t, 'user', 'list');
+  const row = taskToRow(t, 'user');
+  assert.equal(row.list_id, 'list-a', 'a task goes up with its own list');
   assert.equal(row.due_at, '2026-11-28T14:00:00.000Z');
   const back = rowToTask(row, Date.UTC(2026, 10, 27)).item;
   assert.equal(back.due, t.due);
+  assert.equal(back.listId, 'list-a');
   assert.equal(back.changedAt, t.changedAt);
   assert.equal(back.fired, false, 'a future due time still rings');
   assert.equal(rowToTask({ ...row, due_at: '2020-01-01T00:00:00Z' }).item.fired, true, 'a past due time does not');
   assert.equal(rowToTask({ ...row, deleted_at: '2026-11-27T10:00:00Z' }).deleted, true);
+});
+
+test('a task with no list yet falls back to the given list', () => {
+  assert.equal(taskToRow(task('x', 1, { listId: '' }), 'u', 'fallback').list_id, 'fallback');
+});
+
+test('list rows round-trip, and unknown colours or kinds fall back safely', () => {
+  const l: TaskList = { id: randomUUID(), name: 'Bio 201', color: 'coral', emoji: null, kind: 'school', position: 2, archivedAt: Date.UTC(2026, 10, 30), createdAt: 1000, changedAt: 2000 };
+  const row = listToRow(l, 'user');
+  assert.equal(row.archived_at, '2026-11-30T00:00:00.000Z');
+  assert.deepEqual(rowToList(row).item, l);
+  const odd = rowToList({ ...row, color: 'neon', kind: 'hobby' }).item;
+  assert.equal(odd.color, 'violet');
+  assert.equal(odd.kind, 'personal');
+  assert.equal(listToRow({ ...l, name: '' }, 'u').name, 'Untitled list');
+});
+
+test('a list pulled from the account keeps knowing it was this device\'s starter', () => {
+  const l: TaskList = { id: 'a', name: 'Tasks', color: 'violet', emoji: null, kind: 'personal', position: 0, archivedAt: null, createdAt: 1, changedAt: 5 };
+  assert.equal(keepListDevice(l, { ...l, starter: true }).starter, true);
+  assert.equal(keepListDevice(l, undefined).starter, undefined);
 });
 
 test('task rows never carry an empty or overlong title', () => {
@@ -141,4 +165,20 @@ test('failures: network problems count as offline, the rest as errors; retries s
   assert.equal(classifyFailure(new TypeError('Failed to fetch')), 'offline');
   assert.equal(classifyFailure({ message: 'permission denied', status: 403 }), 'error');
   assert.deepEqual([1, 2, 3, 4, 9].map(retryDelay), [5000, 15000, 60000, 300000, 300000]);
+});
+
+test('"Add them to my account" copies everything with new IDs and keeps tasks on their lists', () => {
+  let n = 0;
+  const id = () => `new-${++n}`;
+  const lists = [{ id: 'L1', starter: true, changedAt: 1 }, { id: 'L2', changedAt: 1 }];
+  const tasks = [{ id: 'T1', listId: 'L2', changedAt: 1 }, { id: 'T2', listId: 'L1', changedAt: 1 }];
+  const notes = [{ id: 'N1', changedAt: 1 }];
+  const r = rekeyForNewAccount(lists, tasks, notes, id, 500);
+  const ids = [...r.lists, ...r.tasks, ...r.notes].map((x) => x.id);
+  assert.ok(ids.every((x) => x.startsWith('new-')), 'no old IDs left');
+  assert.equal(new Set(ids).size, ids.length, 'all different');
+  assert.equal(r.tasks[0].listId, r.lists[1].id);
+  assert.equal(r.tasks[1].listId, r.lists[0].id);
+  assert.equal(r.lists[0].starter, undefined, 'a copied list is never folded away');
+  assert.ok([...r.lists, ...r.tasks, ...r.notes].every((x) => x.changedAt === 500));
 });

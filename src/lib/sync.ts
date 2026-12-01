@@ -7,6 +7,8 @@
  * than that, and is due to be sent as deleted when it was sent before but is gone locally.
  */
 
+import { isColor, isKind, type TaskList } from './lists.ts';
+
 export type Sent = Record<string, number>;
 export type Syncable = { id: string; changedAt: number; createdAt: number };
 
@@ -126,7 +128,7 @@ const iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString
 const ms = (s: string | null) => (s == null ? null : Date.parse(s));
 
 export type LocalTask = Syncable & {
-  title: string; done: boolean; due: number | null; tag: string | null; priority: 'low' | 'normal' | 'high';
+  listId: string; title: string; done: boolean; due: number | null; tag: string | null; priority: 'low' | 'normal' | 'high';
   completedAt: number | null; notifId: string | null; fired: boolean; sample?: boolean;
 };
 export type TaskRow = {
@@ -134,23 +136,47 @@ export type TaskRow = {
   priority: 'low' | 'normal' | 'high'; created_at: string; completed_at: string | null; updated_at: string; deleted_at: string | null;
 };
 
-export const taskToRow = (t: LocalTask, userId: string, listId: string): TaskRow => ({
-  id: t.id, user_id: userId, list_id: listId, title: t.title.slice(0, 500) || 'Untitled', done: t.done,
+/** `fallbackListId` is only used for a task that has no list yet. */
+export const taskToRow = (t: LocalTask, userId: string, fallbackListId = ''): TaskRow => ({
+  id: t.id, user_id: userId, list_id: t.listId || fallbackListId, title: t.title.slice(0, 500) || 'Untitled', done: t.done,
   due_at: iso(t.due), tag: t.tag ? t.tag.slice(0, 50) : null, priority: t.priority,
   created_at: iso(t.createdAt)!, completed_at: iso(t.completedAt), updated_at: iso(t.changedAt)!, deleted_at: null,
 });
 
-export const rowToTask = (r: Omit<TaskRow, 'user_id' | 'list_id'>, now = Date.now()): Incoming<LocalTask> => {
+export const rowToTask = (r: Omit<TaskRow, 'user_id'>, now = Date.now()): Incoming<LocalTask> => {
   const due = ms(r.due_at);
   return {
     deleted: r.deleted_at != null,
     item: {
-      id: r.id, title: r.title, done: r.done, due, tag: r.tag, priority: r.priority,
+      id: r.id, listId: r.list_id, title: r.title, done: r.done, due, tag: r.tag, priority: r.priority,
       createdAt: ms(r.created_at)!, completedAt: ms(r.completed_at), changedAt: ms(r.updated_at)!,
       notifId: null, fired: due != null && due <= now, // don't ring for things already due elsewhere
     },
   };
 };
+
+export type ListRow = {
+  id: string; user_id: string; name: string; color: string; emoji: string | null; kind: string; position: number;
+  archived_at: string | null; created_at: string; updated_at: string; deleted_at: string | null;
+};
+
+export const listToRow = (l: TaskList, userId: string): ListRow => ({
+  id: l.id, user_id: userId, name: l.name.slice(0, 100) || 'Untitled list', color: l.color, emoji: l.emoji ? l.emoji.slice(0, 8) : null,
+  kind: l.kind, position: l.position, archived_at: iso(l.archivedAt), created_at: iso(l.createdAt)!, updated_at: iso(l.changedAt)!,
+  deleted_at: null,
+});
+
+export const rowToList = (r: Omit<ListRow, 'user_id'>): Incoming<TaskList> => ({
+  deleted: r.deleted_at != null,
+  item: {
+    id: r.id, name: r.name, color: isColor(r.color) ? r.color : 'violet', emoji: r.emoji, kind: isKind(r.kind) ? r.kind : 'personal',
+    position: r.position, archivedAt: ms(r.archived_at), createdAt: ms(r.created_at)!, changedAt: ms(r.updated_at)!,
+  },
+});
+
+/** Lists keep nothing device-only, except knowing whether this device made it as the starter. */
+export const keepListDevice = (remote: TaskList, local: TaskList | undefined): TaskList =>
+  local?.starter ? { ...remote, starter: true } : remote;
 
 export type CalcLine = { expr: string; result: string };
 export type LocalNote = Syncable & {
@@ -213,3 +239,21 @@ export function classifyFailure(error: unknown): 'offline' | 'error' {
 
 /** Waits before retrying after the nth failure in a row: 5 s, 15 s, 1 min, then 5 min. */
 export const retryDelay = (failures: number) => [5_000, 15_000, 60_000, 300_000][Math.min(Math.max(failures, 1), 4) - 1];
+
+// ---- Bringing another account's things into this one -------------------------------------------------------------
+
+/**
+ * Copies of the device's lists, tasks and notes with new IDs, for "Add them to my account". The old IDs belong to the
+ * account they came from, and the database never hands a row to another account, so the copies need their own.
+ * Tasks stay on (the copies of) their lists; everything is stamped now so it's sent.
+ */
+export function rekeyForNewAccount<L extends { id: string; starter?: boolean }, T extends { id: string; listId: string }, N extends { id: string }>(
+  lists: L[], tasks: T[], notes: N[], makeId: () => string, now = Date.now(),
+): { lists: L[]; tasks: T[]; notes: N[] } {
+  const listIds = new Map(lists.map((l) => [l.id, makeId()]));
+  return {
+    lists: lists.map((l) => ({ ...l, id: listIds.get(l.id)!, starter: undefined, changedAt: now })),
+    tasks: tasks.map((t) => ({ ...t, id: makeId(), listId: listIds.get(t.listId) ?? t.listId, changedAt: now })),
+    notes: notes.map((n) => ({ ...n, id: makeId(), changedAt: now })),
+  };
+}
