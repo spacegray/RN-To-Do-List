@@ -113,7 +113,8 @@ file(ogSvg(), 'assets/brand/share.svg');
 file(miniSvg(), 'public/favicon.svg');
 png(miniSvg(), 'public/favicon-32.png', 32, 32, true);
 png(sceneIconSvg(), 'public/apple-touch-icon.png', 180);
-png(ogSvg(), 'public/og.png', 1200, 630);
+// public/og.png is now the three-phone share photo (2400 x 1260, made from app screenshots), not this drawing
+png(ogSvg(), 'assets/brand/share-illustration.png', 1200, 630);
 png(markSvg(), 'public/brand/mark-192.png', 192, 192, true);
 
 // Google Auth Platform logo (square, 120 px; no transparency, so it sits on lime)
