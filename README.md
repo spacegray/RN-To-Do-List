@@ -6,14 +6,14 @@
 
 **Tasks, a calculator with a running tape, and notes with reminders, in one app.**
 
-[Live demo](https://daypad.vercel.app) · [Feature walkthrough](#feature-walkthrough) · [Audit report](docs/AUDIT.md)
+[Live demo](https://daypad.vercel.app) · [Feature walkthrough](#feature-walkthrough)
 
 ![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?logo=react&logoColor=black)
 ![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-18_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-92_passing-1E7A5E)
 
 </div>
 
@@ -146,9 +146,9 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 - Tasks offer Edit and Delete as accessibility actions, so swiping is never the only way.
 - Motion follows the system "reduce motion" setting, including the theme reveal.
 
-## Testing and audit
+## Testing
 
-18 unit tests cover operator precedence, floating point rounding, percent, negate, backspace, chaining, undo, input limits and divide by zero, plus natural language dates, times, tags and priority. The app was also tested end to end in the browser at 375, 390, 420 and 1280 px wide. Findings and fixes are in the [audit report](docs/AUDIT.md).
+92 unit tests cover the calculator (precedence, rounding, percent, undo, divide by zero), natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules and account deletion. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 
