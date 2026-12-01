@@ -7,10 +7,31 @@
 export type Priority = 'low' | 'normal' | 'high';
 export type ParsedTask = { title: string; due: number | null; tag: string | null; priority: Priority };
 
-const TIME = /\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/i;
-const DAY = /\b(today|tonight|tomorrow|tmrw)\b/i;
+// A date word must stand on its own: not inside "tomorrow's", an email (tom@tomorrow.com) or a link (/today/)
+const B = String.raw`(?<![\p{L}\p{N}_'’@/.:#-])`;
+const A = String.raw`(?![\p{L}\p{N}_'’@/])`;
+const TIME = new RegExp(`${B}(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)${A}|${B}(?:at\\s+)?([01]?\\d|2[0-3]):([0-5]\\d)${A}`, 'iu');
+const DAY = new RegExp(`${B}(today|tonight|tomorrow|tmrw)${A}`, 'iu');
+// "Friday", "on fri", "next Monday". "sat" and "sun" are also ordinary words, so they need "on" or "next" in front.
+const WEEKDAY = new RegExp(`(?:${B}(on|next|this)\\s+)?${B}(sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)${A}\\.?`, 'iu');
+const WEEKDAY_INDEX: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+// "Dec 31", "December 31st, 2027", "31 Dec", "12/31" (month first, as in the US)
+const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const MONTH_DAY = new RegExp(`${B}(${MONTHS})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?${A}`, 'iu');
+const DAY_MONTH = new RegExp(`${B}(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS})\\.?(?:,?\\s+(\\d{4}))?${A}`, 'iu');
+const NUMERIC_DATE = new RegExp(`${B}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?${A}`, 'u');
+const MONTH_INDEX = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const TAG = /(?:^|\s)#([\p{L}\p{N}_-]+)/u;
 const PRIORITY = /(?:^|\s)(!{1,2})(?=\s|$)/;
+
+/** A real calendar date (no Feb 30), this year or, once it has passed, next year; null when it isn't one. */
+function calendarDate(month: number, day: number, year: number | null, now: Date): Date | null {
+  const y = year ?? now.getFullYear();
+  const d = new Date(y, month, day);
+  if (d.getMonth() !== month || d.getDate() !== day) return null;
+  if (year == null && d.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) d.setFullYear(y + 1);
+  return d;
+}
 
 export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   let text = ` ${input.trim()} `;
@@ -19,6 +40,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   let hours: number | null = null;
   let minutes = 0;
   let dayOffset: number | null = null;
+  let onDate: Date | null = null;
 
   const p = text.match(PRIORITY);
   if (p) { priority = 'high'; text = text.replace(PRIORITY, ' '); }
@@ -34,31 +56,76 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
     text = text.replace(DAY, ' ');
   }
 
+  // a date: "Dec 31", "31 Dec", "12/31"
+  if (dayOffset === null) {
+    const md = text.match(MONTH_DAY);
+    const dm = md ? null : text.match(DAY_MONTH);
+    const nd = md || dm ? null : text.match(NUMERIC_DATE);
+    const found = md
+      ? { re: MONTH_DAY, month: MONTH_INDEX.indexOf(md[1].slice(0, 3).toLowerCase()), day: Number(md[2]), year: md[3] }
+      : dm
+        ? { re: DAY_MONTH, month: MONTH_INDEX.indexOf(dm[2].slice(0, 3).toLowerCase()), day: Number(dm[1]), year: dm[3] }
+        : nd ? { re: NUMERIC_DATE, month: Number(nd[1]) - 1, day: Number(nd[2]), year: nd[3] } : null;
+    if (found) {
+      const year = found.year ? (found.year.length === 2 ? 2000 + Number(found.year) : Number(found.year)) : null;
+      onDate = calendarDate(found.month, found.day, year, now);
+      if (onDate) text = text.replace(found.re, ' ');
+    }
+  }
+
+  // a weekday, when no day or date was given: the next one coming (today only if the time is still ahead)
+  let sameWeekday = false;
+  const w = dayOffset === null && !onDate ? text.match(WEEKDAY) : null;
+  if (w && !(/^(sat|sun)$/i.test(w[2]) && !w[1])) {
+    const target = WEEKDAY_INDEX[w[2].slice(0, 3).toLowerCase()];
+    const diff = (target - now.getDay() + 7) % 7;
+    const next = w[1]?.toLowerCase() === 'next';
+    dayOffset = diff === 0 && next ? 7 : diff;
+    sameWeekday = diff === 0 && !next;
+    text = text.replace(WEEKDAY, ' ');
+  }
+
+  let typedTime = false;
   const m = text.match(TIME);
   if (m) {
+    let h: number;
+    let min: number;
     if (m[3]) {
-      let h = Number(m[1]) % 12;
+      h = Number(m[1]) % 12;
       if (m[3].toLowerCase() === 'pm') h += 12;
-      hours = h; minutes = m[2] ? Number(m[2]) : 0;
+      min = m[2] ? Number(m[2]) : 0;
     } else {
-      hours = Number(m[4]); minutes = Number(m[5]);
+      h = Number(m[4]); min = Number(m[5]);
+      // "pick up kids at 3:30" means the afternoon: 1:00–6:59 without am/pm (or a leading zero) is pm
+      if (!m[4].startsWith('0') && h >= 1 && h <= 6) h += 12;
     }
-    if (hours > 23 || minutes > 59) hours = null;
-    else text = text.replace(TIME, ' ');
+    if (h <= 23 && min <= 59) {
+      hours = h; minutes = min; typedTime = true;
+      text = text.replace(TIME, ' ');
+    }
   }
 
   let due: number | null = null;
-  if (hours !== null || dayOffset !== null) {
-    const date = new Date(now);
+  if (hours !== null || dayOffset !== null || onDate) {
+    const date = onDate ? new Date(onDate) : new Date(now);
     date.setSeconds(0, 0);
-    date.setDate(date.getDate() + (dayOffset ?? 0));
+    if (!onDate) date.setDate(date.getDate() + (dayOffset ?? 0));
     date.setHours(hours ?? 9, hours !== null ? minutes : 0);
     // "5pm" with no day, already past today → tomorrow
-    if (dayOffset === null && date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
+    if (dayOffset === null && !onDate && date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
+    // "Friday 9am" typed on a Friday after 9am → next Friday
+    if (sameWeekday && date.getTime() <= now.getTime()) date.setDate(date.getDate() + 7);
+    // "call mom today" (or "tonight") with no time, typed after that time: the next whole hour, not already overdue
+    if (!typedTime && date.getTime() <= now.getTime() && date.toDateString() === now.toDateString()) {
+      date.setTime(now.getTime());
+      date.setMinutes(0, 0, 0);
+      date.setHours(Math.min(date.getHours() + 1, 23));
+      if (date.getTime() <= now.getTime()) date.setMinutes(59);
+    }
     due = date.getTime();
   }
 
-  const title = text.replace(/\s+/g, ' ').replace(/\s+(at|by|on)$/i, '').trim();
+  const title = text.replace(/\s+/g, ' ').trim().replace(/\s+(at|by|on)$/i, '').trim();
   return { title: title || input.trim(), due, tag, priority };
 }
 
@@ -86,7 +153,8 @@ export const isItemList = (name: string) => /grocer|shopping|\bshop\b|market|pan
  * elsewhere when there are 3 or more short pieces ("lettuce, tomato, bread"). "Call mom, ask about Sunday" stays whole.
  */
 function splitCommas(sentence: string, itemList: boolean): string[] {
-  const parts = sentence.split(/\s*,\s*/).map((p) => p.replace(/^(?:and|or|&)\s+/i, '').trim()).filter(Boolean);
+  // never split a number like 2,000 or 1,5 kg
+  const parts = sentence.split(/\s*(?<!\d),(?!\d)\s*|\s*,\s+/).map((p) => p.replace(/^(?:and|or|&)\s+/i, '').trim()).filter(Boolean);
   if (parts.length < 2) return [sentence];
   const listLike = parts.length >= 3 && parts.every((p) => p.split(/\s+/).length <= 3);
   return itemList || listLike ? parts : [sentence];
@@ -109,6 +177,8 @@ export function splitTasks(input: string, opts: { itemList?: boolean } = {}): st
       const before = text.slice(start, m.index).split(/\s+/).pop() ?? '';
       const word = before.toLowerCase().replace(/\.$/, '');
       if (m[1] === '.' && (ABBREVIATIONS.has(word) || /^[a-z]$/i.test(word))) continue;
+      // a "!" or "!!" standing on its own is the high-priority marker, not the end of a sentence
+      if (/^!{1,2}$/.test(m[1]) && (m.index === 0 || /\s/.test(text[m.index - 1]))) continue;
       out.push(text.slice(start, m.index));
       start = m.index + m[0].length;
     }

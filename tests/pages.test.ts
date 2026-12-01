@@ -1,28 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readAll } from '../src/lib/pages.ts';
+import { readAllById } from '../src/lib/pages.ts';
 
-const table = Array.from({ length: 2345 }, (_, i) => i);
-const api = (cap = 1000) => {
-  const asked: [number, number][] = [];
-  const page = async (from: number, to: number) => { asked.push([from, to]); return { data: table.slice(from, Math.min(to + 1, from + cap)), error: null }; };
+const ids = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i).padStart(6, '0') }));
+// a fake table that answers like the API: rows after `after`, in id order, at most `cap` of them
+const api = (rows: { id: string }[], cap = 1000) => {
+  const asked: (string | null)[] = [];
+  const page = async (after: string | null) => { asked.push(after); return { data: rows.filter((r) => after == null || r.id > after).slice(0, cap), error: null }; };
   return { asked, page };
 };
 
 test('reads every row across pages, past the 1,000-row cap', async () => {
-  const { asked, page } = api();
-  const rows = await readAll(page);
+  const { asked, page } = api(ids(2345));
+  const rows = await readAllById(page);
   assert.equal(rows.length, 2345);
-  assert.equal(new Set(rows).size, 2345, 'no row twice');
-  assert.deepEqual(asked, [[0, 999], [1000, 1999], [2000, 2999]]);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 2345, 'no row twice');
+  assert.deepEqual(asked, [null, '000999', '001999']);
 });
 
 test('an exact multiple of the page size ends on an empty page', async () => {
-  const exact = Array.from({ length: 2000 }, (_, i) => i);
-  const rows = await readAll(async (a, b) => ({ data: exact.slice(a, b + 1), error: null }));
+  const rows = await readAllById(api(ids(2000)).page);
   assert.equal(rows.length, 2000);
 });
 
+test('a row deleted between pages does not push a live row out', async () => {
+  const table = ids(1500);
+  let calls = 0;
+  const rows = await readAllById(async (after) => {
+    if (++calls === 2) table.splice(10, 1); // another device deletes an early row after page 1
+    return { data: table.filter((r) => after == null || r.id > after).slice(0, 1000), error: null };
+  });
+  assert.equal(rows.length, 1500, 'every row that was live when read is in the result');
+});
+
 test('an error on any page stops and is thrown', async () => {
-  await assert.rejects(readAll(async (a) => (a === 0 ? { data: table.slice(0, 1000), error: null } : { data: null, error: new Error('offline') })), /offline/);
+  await assert.rejects(readAllById(async (after) => (after == null ? { data: ids(1000), error: null } : { data: null, error: new Error('offline') })), /offline/);
 });

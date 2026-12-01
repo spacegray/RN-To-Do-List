@@ -73,3 +73,46 @@ test('item lists are recognised by name', () => {
   for (const n of ['Groceries', 'Groceries copy', 'Shopping', 'Costco shop', 'Beach packing', 'Art supplies', 'Gift ideas']) assert.equal(isItemList(n), true, n);
   for (const n of ['Tasks', 'Work', 'Bio 201', 'Workshop prep']) assert.equal(isItemList(n), false, n);
 });
+
+test('weekdays: the next one coming, "next", same-day rules, and words that only look like days', () => {
+  const tue = new Date(2026, 11, 1, 10, 25); // Tue Dec 1, 10:25 am
+  const at = (s: string) => { const p = parseTask(s, tue); return { title: p.title, due: p.due && new Date(p.due).toString().slice(0, 21) }; };
+  assert.deepEqual(at('Call the dentist about the appointment on Friday at 10am'), { title: 'Call the dentist about the appointment', due: 'Fri Dec 04 2026 10:00' });
+  assert.deepEqual(at('gym fri'), { title: 'gym', due: 'Fri Dec 04 2026 09:00' });
+  assert.deepEqual(at('team lunch Monday 12pm'), { title: 'team lunch', due: 'Mon Dec 07 2026 12:00' });
+  assert.equal(at('standup tuesday 3pm').due, 'Tue Dec 01 2026 15:00'); // later today
+  assert.equal(at('standup tuesday 9am').due, 'Tue Dec 08 2026 09:00'); // already past → next week
+  assert.equal(at('review next tuesday').due, 'Tue Dec 08 2026 09:00');
+  assert.equal(at('pay rent next friday').due, 'Fri Dec 04 2026 09:00');
+  assert.equal(at('brunch on sat').due, 'Sat Dec 05 2026 09:00');
+  assert.deepEqual(at('buy sun cream'), { title: 'buy sun cream', due: null });
+  assert.deepEqual(at('the cat sat on the mat'), { title: 'the cat sat on the mat', due: null });
+  assert.equal(at('call mom tomorrow friday').due, 'Wed Dec 02 2026 09:00'); // "tomorrow" wins
+  assert.equal(at('Fri. 5pm drinks').title, 'drinks');
+});
+
+test('QA: afternoon times, "today" late in the day, dates, and words that only look like dates', () => {
+  const tue3pm = new Date(2026, 11, 1, 15, 0); // Tue Dec 1, 3:00 pm
+  const at = (s: string) => { const p = parseTask(s, tue3pm); return { title: p.title, due: p.due && new Date(p.due).toString().slice(0, 21) }; };
+  assert.equal(at('pick up kids at 3:30').due, 'Tue Dec 01 2026 15:30');
+  assert.equal(at('pick up kids 3:30 tomorrow').due, 'Wed Dec 02 2026 15:30');
+  assert.equal(at('take meds 8:00').due, 'Wed Dec 02 2026 08:00');
+  assert.equal(at('alarm 07:30').due, 'Wed Dec 02 2026 07:30');
+  assert.equal(at('call mom today').due, 'Tue Dec 01 2026 16:00'); // not 9 am, already overdue
+  assert.deepEqual(at('Dentist Dec 31 5pm'), { title: 'Dentist', due: 'Thu Dec 31 2026 17:00' });
+  assert.deepEqual(at('rent due on 1/2'), { title: 'rent due', due: 'Sat Jan 02 2027 09:00' }); // already past → next year
+  assert.equal(at('party 4th July').due, 'Sun Jul 04 2027 09:00');
+  assert.equal(at('pay Feb 30').due, null); // not a real date
+  assert.deepEqual(at("prep for tomorrow's meeting"), { title: "prep for tomorrow's meeting", due: null });
+  assert.deepEqual(at('email tom@tomorrow.com'), { title: 'email tom@tomorrow.com', due: null });
+  assert.deepEqual(at("c'mon finish it"), { title: "c'mon finish it", due: null });
+});
+
+test('QA: numbers with commas stay whole; a lone "!" is priority, not a sentence end', () => {
+  assert.deepEqual(splitTasks('buy 2,000 sheets, pay $1,250.50 rent', { itemList: true }), ['buy 2,000 sheets', 'pay $1,250.50 rent']);
+  assert.deepEqual(splitTasks('tomatoes, 1,5 kg', { itemList: true }), ['tomatoes', '1,5 kg']);
+  assert.deepEqual(splitTasks('milk,eggs, bread', { itemList: true }), ['milk', 'eggs', 'bread']);
+  assert.deepEqual(splitTasks('! call bank'), ['! call bank']);
+  assert.deepEqual(splitTasks('Call mom ! tomorrow 5pm'), ['Call mom ! tomorrow 5pm']);
+  assert.equal(parseTask('! call bank').priority, 'high');
+});

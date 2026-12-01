@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, dedupeById, afterRow, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
@@ -203,4 +203,34 @@ test('dedupeById keeps one copy, the newest', () => {
 test('the next page starts strictly after the last row by time, then id', () => {
   assert.equal(afterRow('2026-12-01T10:47:15.076151+00:00', 'abc'),
     'server_updated_at.gt."2026-12-01T10:47:15.076151+00:00",and(server_updated_at.eq."2026-12-01T10:47:15.076151+00:00",id.gt.abc)');
+});
+
+test('first sync with an account: items it lacks get new IDs, items it has keep theirs', () => {
+  let n = 0; const id = () => `new-${++n}`;
+  const lists = [{ id: 'L-other' }, { id: 'L-mine' }];
+  const tasks = [{ id: 'T-other', listId: 'L-other' }, { id: 'T-mine', listId: 'L-mine' }, { id: 'T-new', listId: 'L-mine' }];
+  const notes = [{ id: 'N-other' }, { id: 'N-mine' }];
+  const sent = { lists: { 'L-mine': 1 }, tasks: { 'T-mine': 1 }, notes: { 'N-mine': 1 } };
+  const r = rekeyUnsent(lists, tasks, notes, sent, id);
+  assert.deepEqual(r.lists.map((l) => l.id), ['new-1', 'L-mine']);
+  assert.deepEqual(r.notes.map((x) => x.id), ['new-2', 'N-mine']);
+  assert.deepEqual(r.tasks.map((t) => [t.id, t.listId]), [['new-3', 'new-1'], ['T-mine', 'L-mine'], ['new-4', 'L-mine']]);
+  assert.equal(r.tasks[1], tasks[1]); // untouched objects stay the same
+  assert.equal(r.listIds.get('L-other'), 'new-1');
+});
+
+test('clip shortens without leaving half an emoji', () => {
+  assert.equal(clip('abc', 5), 'abc');
+  assert.equal(clip('a'.repeat(499) + '😀', 500), 'a'.repeat(499));
+  assert.equal(clip('ab😀', 4), 'ab😀');
+  assert.equal(clip('ab😀cd', 3), 'ab');
+});
+
+test('a carried-over list with only samples merges into the account list of the same name; real content stays', () => {
+  const lists = [{ id: 'acct', name: 'Tasks' }, { id: 'carried', name: 'tasks ' }, { id: 'mine', name: 'Trip' }, { id: 'acct2', name: 'Trip' }];
+  const tasks = [{ id: 's1', listId: 'carried', sample: true }, { id: 'real', listId: 'mine', sample: false }];
+  const r = foldCarriedLists(lists, tasks, ['carried', 'mine'], { acct: 1, acct2: 1 }, (t) => t.sample);
+  assert.deepEqual(r.lists.map((l) => l.id), ['acct', 'mine', 'acct2']);
+  assert.deepEqual(r.tasks.map((t) => t.listId), ['acct', 'mine']);
+  assert.equal(r.moved.get('carried'), 'acct');
 });

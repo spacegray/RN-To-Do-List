@@ -45,7 +45,8 @@ export const initialCalc: CalcState = {
 export function normalize(n: number): string {
   if (!Number.isFinite(n)) throw new Error('Not a number');
   if (Object.is(n, -0)) return '0';
-  const rounded = Number.parseFloat(n.toPrecision(12));
+  // 15 significant digits: enough to keep every digit a person can type, still drops 0.1 + 0.2 noise
+  const rounded = Number.parseFloat(n.toPrecision(15));
   const abs = Math.abs(rounded);
   if (abs !== 0 && (abs >= 1e15 || abs < 1e-9)) return rounded.toExponential(6).replace(/\.?0+e/, 'e');
   return String(rounded);
@@ -160,12 +161,13 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
       }
     }
     case 'percent': {
-      // 200 + 10 % → 200 + 20 (percent of the left operand); alone, 10 % → 0.1
+      // 200 + 10 % → 200 + 20 (percent of everything before it, so 2 × 3 + 10 % → 6.6); alone, 10 % → 0.1
       if (base.entry === '' || base.entry === '-') return s;
       const n = Number(base.entry);
       const ops = base.tokens;
       const lastOp = ops[ops.length - 1];
-      const left = ops.length >= 2 ? Number((ops[ops.length - 2] as Token).value) : null;
+      let left: number | null = null;
+      if (ops.length >= 2) { try { left = evaluate(ops.slice(0, -1)); } catch { left = null; } }
       const value = lastOp?.kind === 'op' && (lastOp.value === '+' || lastOp.value === '−') && left !== null ? (left * n) / 100 : n / 100;
       return withHistory(s, { ...base, entry: normalize(value), justEvaluated: false });
     }
@@ -184,7 +186,8 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
         if (last?.kind === 'num') return withHistory(s, { ...base, tokens: tokens.slice(0, -1), entry: last.value });
         return withHistory(s, { ...base, tokens });
       }
-      const entry = base.entry.length <= 1 || (base.entry.length === 2 && base.entry.startsWith('-')) ? '0' : base.entry.slice(0, -1);
+      // a number shown as 1e-14 can't lose its last character without changing size: start over at 0
+      const entry = base.entry.includes('e') || base.entry.length <= 1 || (base.entry.length === 2 && base.entry.startsWith('-')) ? '0' : base.entry.slice(0, -1);
       return withHistory(s, { ...base, entry });
     }
     case 'clear':

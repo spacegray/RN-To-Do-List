@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
@@ -47,6 +47,14 @@ export function HelpTour() {
     const timers = [40, 350, 900].map((ms) => setTimeout(place, ms));
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [tourOpen, step.target, width, height, rx, ry, rw, rh, ro]);
+
+  // keyboard focus goes to Next: otherwise it stays on the "?" button behind the tour, and Enter restarts the tour
+  const nextBtn = useRef<{ focus?: () => void } | null>(null);
+  useEffect(() => {
+    if (!tourOpen || Platform.OS !== 'web') return;
+    const t = setTimeout(() => nextBtn.current?.focus?.(), 60);
+    return () => clearTimeout(t);
+  }, [tourOpen, tourStep]);
 
   const next = () => (tourStep < steps.length - 1 ? setTourStep(tourStep + 1) : closeTour());
   const back = () => tourStep > 0 && setTourStep(tourStep - 1);
@@ -104,7 +112,7 @@ export function HelpTour() {
                 <Text style={[styles.btnText, { color: c.ink }]}>Skip</Text>
               </Bouncy>
             )}
-            <Bouncy onPress={next} accessibilityRole="button" style={[styles.btn, { backgroundColor: c.ink, borderColor: c.edge }]}>
+            <Bouncy ref={nextBtn as never} onPress={next} accessibilityRole="button" style={[styles.btn, { backgroundColor: c.ink, borderColor: c.edge }]}>
               <Text style={[styles.btnText, { color: c.inverseInk }]}>{tourStep < steps.length - 1 ? 'Next →' : 'Done'}</Text>
             </Bouncy>
           </View>

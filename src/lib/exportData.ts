@@ -25,9 +25,13 @@ export function buildExport(p: {
 }): ExportData {
   const order = [...p.lists].sort((a, b) =>
     Number(a.archivedAt != null) - Number(b.archivedAt != null) || a.position - b.position || a.createdAt - b.createdAt);
+  // tasks whose list is gone (deleted on another device before they moved) still belong in the download
+  const known = new Set(p.lists.map((l) => l.id));
+  const strays = p.tasks.filter((t) => !known.has(t.listId));
+  if (strays.length) order.push({ id: '', name: 'Unfiled', color: 'violet', kind: 'personal', position: Infinity, archivedAt: null, createdAt: 0 });
   const lists = order.map((l) => ({
     name: l.name, color: l.color, kind: l.kind, saved: l.archivedAt != null,
-    tasks: p.tasks.filter((t) => t.listId === l.id)
+    tasks: (l.id === '' ? strays : p.tasks.filter((t) => t.listId === l.id))
       .sort((a, b) => Number(a.done) - Number(b.done) || b.createdAt - a.createdAt)
       .map(({ title, done, due, priority, tag, createdAt, completedAt }) => ({ title, done, due, priority, tag, createdAt, completedAt })),
   }));

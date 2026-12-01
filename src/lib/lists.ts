@@ -54,7 +54,7 @@ export const nextPosition = (lists: TaskList[]) => lists.reduce((m, l) => Math.m
 
 /** A list name that isn't blank or overlong, and doesn't repeat another list's name exactly. */
 export function cleanListName(name: string, lists: TaskList[], ownId?: string): string {
-  const base = name.trim().replace(/\s+/g, ' ').slice(0, 100) || 'Untitled list';
+  const base = name.trim().replace(/\s+/g, ' ').slice(0, 100).replace(/[\uD800-\uDBFF]$/, '') || 'Untitled list';
   const taken = new Set(lists.filter((l) => l.id !== ownId).map((l) => l.name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) {

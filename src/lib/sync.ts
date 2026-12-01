@@ -10,6 +10,10 @@
 import { isColor, isKind, isSortMode, type TaskList } from './lists.ts';
 
 export type Sent = Record<string, number>;
+
+/** Shortens text without cutting an emoji (or any character outside the basic plane) in half: half an emoji is
+ *  invalid text to the database, and one bad row fails its whole batch. */
+export const clip = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/[\uD800-\uDBFF]$/, ''));
 export type Syncable = { id: string; changedAt: number; createdAt: number };
 
 // ---- IDs ---------------------------------------------------------------------------------------------------------
@@ -160,8 +164,8 @@ export type TaskRow = {
 
 /** `fallbackListId` is only used for a task that has no list yet. */
 export const taskToRow = (t: LocalTask, userId: string, fallbackListId = ''): TaskRow => ({
-  id: t.id, user_id: userId, list_id: t.listId || fallbackListId, position: t.position ?? 0, title: t.title.slice(0, 500) || 'Untitled', done: t.done,
-  due_at: iso(t.due), tag: t.tag ? t.tag.slice(0, 50) : null, priority: t.priority,
+  id: t.id, user_id: userId, list_id: t.listId || fallbackListId, position: t.position ?? 0, title: clip(t.title, 500) || 'Untitled', done: t.done,
+  due_at: iso(t.due), tag: t.tag ? clip(t.tag, 50) : null, priority: t.priority,
   created_at: iso(t.createdAt)!, completed_at: iso(t.completedAt), updated_at: iso(t.changedAt)!, deleted_at: null,
 });
 
@@ -183,7 +187,7 @@ export type ListRow = {
 };
 
 export const listToRow = (l: TaskList, userId: string): ListRow => ({
-  id: l.id, user_id: userId, name: l.name.slice(0, 100) || 'Untitled list', color: l.color, emoji: l.emoji ? l.emoji.slice(0, 8) : null,
+  id: l.id, user_id: userId, name: clip(l.name, 100) || 'Untitled list', color: l.color, emoji: l.emoji ? clip(l.emoji, 8) : null,
   kind: l.kind, position: l.position, sort_mode: l.sortMode ?? 'smart', archived_at: iso(l.archivedAt), created_at: iso(l.createdAt)!, updated_at: iso(l.changedAt)!,
   deleted_at: null,
 });
@@ -211,7 +215,7 @@ export type NoteRow = {
 };
 
 export const noteToRow = (n: LocalNote, userId: string): NoteRow => ({
-  id: n.id, user_id: userId, title: n.title.slice(0, 500), body: n.body.slice(0, 100000), calc: n.calc,
+  id: n.id, user_id: userId, title: clip(n.title, 500), body: clip(n.body, 100000), calc: n.calc,
   reminder_at: iso(n.reminder), pinned: n.pinned, created_at: iso(n.createdAt)!, updated_at: iso(n.changedAt)!, deleted_at: null,
 });
 
@@ -269,6 +273,52 @@ export const retryDelay = (failures: number) => [5_000, 15_000, 60_000, 300_000]
  * account they came from, and the database never hands a row to another account, so the copies need their own.
  * Tasks stay on (the copies of) their lists; everything is stamped now so it's sent.
  */
+/**
+ * A device's first sync with an account: whatever is here that the account doesn't have yet (not in `sent` after the
+ * first pull) gets new IDs. Those items may still carry the IDs of the account that used this device before, whose
+ * rows the database won't let this account write, and one refused row would stop every later upload. Items the
+ * account already has keep their IDs, so the same person signing back in doesn't get duplicates.
+ */
+export function rekeyUnsent<L extends { id: string; starter?: boolean }, T extends { id: string; listId: string }, N extends { id: string }>(
+  lists: L[], tasks: T[], notes: N[], sent: { lists: Sent; tasks: Sent; notes: Sent }, makeId: () => string,
+): { lists: L[]; tasks: T[]; notes: N[]; listIds: Map<string, string>; noteIds: Map<string, string> } {
+  const listIds = new Map(lists.filter((l) => !(l.id in sent.lists)).map((l) => [l.id, makeId()]));
+  const noteIds = new Map(notes.filter((n) => !(n.id in sent.notes)).map((n) => [n.id, makeId()]));
+  return {
+    lists: lists.map((l) => (listIds.has(l.id) ? { ...l, id: listIds.get(l.id)! } : l)),
+    tasks: tasks.map((t) => {
+      const listId = listIds.get(t.listId) ?? t.listId;
+      if (t.id in sent.tasks) return listId === t.listId ? t : { ...t, listId };
+      return { ...t, id: makeId(), listId };
+    }),
+    notes: notes.map((n) => (noteIds.has(n.id) ? { ...n, id: noteIds.get(n.id)! } : n)),
+    listIds, noteIds,
+  };
+}
+
+/**
+ * After `rekeyUnsent`: a list carried over from another account that holds nothing of this person's own (no tasks, or
+ * only untouched samples) merges into this account's list of the same name, instead of showing up as a second "Tasks".
+ */
+export function foldCarriedLists<L extends { id: string; name: string }, T extends { listId: string }>(
+  lists: L[], tasks: T[], carried: Iterable<string>, sentLists: Sent, isSample: (t: T) => boolean,
+): { lists: L[]; tasks: T[]; moved: Map<string, string> } {
+  const key = (n: string) => n.trim().toLowerCase();
+  const moved = new Map<string, string>();
+  for (const id of carried) {
+    const list = lists.find((l) => l.id === id);
+    if (!list || !tasks.filter((t) => t.listId === id).every(isSample)) continue;
+    const target = lists.find((l) => l.id in sentLists && key(l.name) === key(list.name));
+    if (target) moved.set(id, target.id);
+  }
+  if (!moved.size) return { lists, tasks, moved };
+  return {
+    lists: lists.filter((l) => !moved.has(l.id)),
+    tasks: tasks.map((t) => (moved.has(t.listId) ? { ...t, listId: moved.get(t.listId)! } : t)),
+    moved,
+  };
+}
+
 export function rekeyForNewAccount<L extends { id: string; starter?: boolean }, T extends { id: string; listId: string }, N extends { id: string }>(
   lists: L[], tasks: T[], notes: N[], makeId: () => string, now = Date.now(),
 ): { lists: L[]; tasks: T[]; notes: N[] } {

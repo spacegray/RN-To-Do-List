@@ -14,7 +14,7 @@ import { scheduleReminder } from '../lib/reminders';
 import type { Json } from '../lib/database.types';
 import {
   applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepListDevice, keepNoteDevice, keepTaskDevice,
-  afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
+  afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
   type Incoming, type LocalNote, type LocalTask, type Sent,
 } from '../lib/sync';
 import { foldStarter, type TaskList } from '../lib/lists';
@@ -44,6 +44,8 @@ const pickPrefs = (): Prefs => {
 type SyncState = {
   /** the account this device last synced with (kept after sign-out, so signing back in resumes) */
   userId: string | null;
+  /** the first round with this account finished (so a retry after a failed first round still treats it as first) */
+  firstDone: boolean;
   sent: Record<Table, Sent>;
   cursor: Record<Table, string>;
   /** the id of the last row pulled at the cursor time, and when it was pulled (to resume exactly after it) */
@@ -59,8 +61,8 @@ type SyncState = {
 };
 
 type Table = 'lists' | 'tasks' | 'notes';
-const fresh: Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'after' | 'settingsSentAt'> = {
-  userId: null, sent: { lists: {}, tasks: {}, notes: {} }, cursor: { lists: EPOCH, tasks: EPOCH, notes: EPOCH },
+const fresh: Pick<SyncState, 'userId' | 'firstDone' | 'sent' | 'cursor' | 'after' | 'settingsSentAt'> = {
+  userId: null, firstDone: false, sent: { lists: {}, tasks: {}, notes: {} }, cursor: { lists: EPOCH, tasks: EPOCH, notes: EPOCH },
   after: { lists: null, tasks: null, notes: null }, settingsSentAt: 0,
 };
 
@@ -75,16 +77,18 @@ export const useSync = create<SyncState>()(
       conflict: null,
     }),
     persisted('sync', {
-      version: 3,
-      partialize: ({ userId, sent, cursor, after, settingsChangedAt, settingsSentAt }) =>
-        ({ userId, sent, cursor, after, settingsChangedAt, settingsSentAt }),
+      version: 4,
+      partialize: ({ userId, firstDone, sent, cursor, after, settingsChangedAt, settingsSentAt }) =>
+        ({ userId, firstDone, sent, cursor, after, settingsChangedAt, settingsSentAt }),
       // v2: lists sync too (their sent records and cursor start empty, so every list is pulled once)
       // v3: pulls could skip rows saved at the same moment as a page boundary; start the cursors over so anything
       //     missed comes down once (pulling a row already here changes nothing)
+      // v4: firstDone; devices that already synced have finished their first round
       migrate: (saved, from) => {
-        const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'after' | 'settingsChangedAt' | 'settingsSentAt'>>;
+        const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'firstDone' | 'sent' | 'cursor' | 'after' | 'settingsChangedAt' | 'settingsSentAt'>>;
         return {
           userId: v.userId ?? null,
+          firstDone: v.firstDone ?? v.userId != null,
           sent: { lists: v.sent?.lists ?? {}, tasks: v.sent?.tasks ?? {}, notes: v.sent?.notes ?? {} },
           cursor: from < 3 ? { lists: EPOCH, tasks: EPOCH, notes: EPOCH } : { lists: v.cursor?.lists ?? EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: v.cursor?.notes ?? EPOCH },
           after: from < 3 ? { lists: null, tasks: null, notes: null } : { lists: v.after?.lists ?? null, tasks: v.after?.tasks ?? null, notes: v.after?.notes ?? null },
@@ -117,7 +121,11 @@ const COLS: Record<Table, string> = {
   notes: 'id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
 };
 
-async function pullTable(table: Table): Promise<{ live: number; added: number }> {
+/** Thrown when the signed-in account changes while a round is running: stop without applying anything else. */
+class AccountChanged extends Error {}
+const stillSignedIn = (userId: string) => { if (useAuth.getState().session?.user.id !== userId) throw new AccountChanged(); };
+
+async function pullTable(table: Table, userId: string): Promise<{ live: number; added: number }> {
   const { cursor, after } = useSync.getState();
   // Recent rows may still be committing with slightly earlier times, so re-read a few seconds back. Once the last row
   // seen is a minute old, that can't happen any more: resume exactly after it instead of re-reading the same rows.
@@ -132,6 +140,7 @@ async function pullTable(table: Table): Promise<{ live: number; added: number }>
     const base = supabase!.from(table).select(COLS[table]);
     const { data, error } = await (last ? base.or(afterRow(last.ts, last.id)) : base.gt('server_updated_at', since))
       .order('server_updated_at').order('id').limit(PAGE);
+    stillSignedIn(userId);
     if (error) throw error;
     const rows = (data ?? []) as unknown as ({ server_updated_at: string; deleted_at: string | null } & Record<string, unknown>)[];
     if (!rows.length) break;
@@ -196,6 +205,7 @@ async function pushTable(table: Table, userId: string) {
       : table === 'tasks'
         ? await supabase!.from('tasks').upsert((chunk as LocalTask[]).map((t) => taskToRow(t, userId)))
         : await supabase!.from('notes').upsert((chunk as LocalNote[]).map((n) => ({ ...noteToRow(n, userId), calc: n.calc as unknown as Json })));
+    stillSignedIn(userId);
     if (error) throw error;
     useSync.setState((s) => ({ sent: { ...s.sent, [table]: markSent(s.sent[table], chunk, []) } }));
   }
@@ -203,6 +213,7 @@ async function pushTable(table: Table, userId: string) {
     const chunk = deletes.slice(i, i + BATCH);
     const now = new Date().toISOString();
     const { error } = await supabase!.from(table).update({ deleted_at: now, updated_at: now }).in('id', chunk);
+    stillSignedIn(userId);
     if (error) throw error;
     useSync.setState((s) => ({ sent: { ...s.sent, [table]: markSent(s.sent[table], [], chunk) } }));
   }
@@ -268,7 +279,6 @@ export async function syncNow(): Promise<void> {
   const userId = session.user.id;
 
   try {
-    let first = false;
     const last = useSync.getState().userId;
     if (last !== userId) {
       if (last) {
@@ -276,12 +286,12 @@ export async function syncNow(): Promise<void> {
         if (mine.tasks + mine.notes > 0) { useSync.setState({ conflict: mine, status: 'idle' }); useAuth.setState({ sheet: 'account' }); return; }
       }
       useSync.setState({ ...fresh, userId });
-      first = true;
     }
+    const first = !useSync.getState().firstDone;
 
-    const l = await pullTable('lists');
-    const t = await pullTable('tasks');
-    const n = await pullTable('notes');
+    const l = await pullTable('lists', userId);
+    const t = await pullTable('tasks', userId);
+    const n = await pullTable('notes', userId);
 
     // a device's own untouched "Tasks" list folds into the account's first list instead of making a second one
     const fold = foldStarter(useLists.getState().lists, useTasks.getState().tasks, useSync.getState().sent.lists);
@@ -300,16 +310,33 @@ export async function syncNow(): Promise<void> {
         tasks: planPush(useTasks.getState().tasks, useSync.getState().sent.tasks).upserts.length,
         notes: planPush(useNotes.getState().notes, useSync.getState().sent.notes).upserts.length,
       };
+      // anything here the account doesn't have yet gets new IDs, in case another account used this device before
+      const r = rekeyUnsent(useLists.getState().lists, useTasks.getState().tasks, useNotes.getState().notes, useSync.getState().sent, uuid);
+      // ...and a carried-over list with nothing of this person's own merges into the account's list of that name
+      const f = foldCarriedLists(r.lists, r.tasks, r.listIds.values(), useSync.getState().sent.lists, isUntouchedSample);
+      if (r.listIds.size) {
+        useLists.setState((st) => {
+          const id = r.listIds.get(st.currentId) ?? st.currentId;
+          return { lists: f.lists, currentId: f.moved.get(id) ?? id };
+        });
+      }
+      useTasks.setState({ tasks: f.tasks });
+      if (r.noteIds.size) {
+        useNotes.setState((st) => ({ notes: r.notes, editingId: st.editingId ? r.noteIds.get(st.editingId) ?? st.editingId : st.editingId }));
+      }
     }
     await pushTable('lists', userId);
     await pushTable('tasks', userId);
     await pushTable('notes', userId);
     await syncSettings(userId);
+    stillSignedIn(userId);
 
-    useSync.setState({ status: 'idle', lastSyncedAt: Date.now(), failures: 0 });
+    useSync.setState({ status: 'idle', lastSyncedAt: Date.now(), failures: 0, firstDone: true });
     if (first && (t.added + n.added > 0)) toast(`Brought in ${plural(t.added, 'task')} and ${plural(n.added, 'note')} from your account.`);
     else if (first && moved.tasks + moved.notes > 0) toast(`Moved ${plural(moved.tasks, 'task')} and ${plural(moved.notes, 'note')} into your account.`);
   } catch (e) {
+    // signed out or switched accounts mid-round: the new session starts its own round
+    if (e instanceof AccountChanged) { useSync.setState({ status: 'idle' }); return; }
     const failures = useSync.getState().failures + 1;
     useSync.setState({ status: classifyFailure(e), failures });
     retry = setTimeout(() => { void syncNow(); }, retryDelay(failures));

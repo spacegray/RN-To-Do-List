@@ -16,7 +16,7 @@ import { useLists, selectCurrent } from '../store/lists';
 import { useFooterScroll } from '../components/Footer';
 import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
-import { font, listSwatch, motion, radius, stroke, type } from '../theme/tokens';
+import { font, listSwatch, motion, palette, radius, stroke, type } from '../theme/tokens';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
@@ -72,10 +72,14 @@ function DragHandle({ task, onStart, onMove, onEnd, onStep, ty }: {
         {...responder.panHandlers}
         accessible
         role="button"
-        accessibilityLabel={`Reorder ${task.title}`}
+        accessibilityLabel={`Reorder ${task.title}. Drag, or use the up and down arrow keys`}
         accessibilityHint="Drag to move it, or drop it on a list"
         accessibilityActions={[{ name: 'decrement', label: 'Move up' }, { name: 'increment', label: 'Move down' }]}
         onAccessibilityAction={(e) => onStep(task.id, e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+        // keyboard: accessibilityActions don't exist on the web, so the arrow keys move the task instead
+        {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); onStep(task.id, e.key === 'ArrowUp' ? -1 : 1); }
+        } } as object) : {})}
         style={[styles.grip, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
       >
         <Grip size={16} color={c.muted} />
@@ -169,7 +173,14 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
     setText('');
     if (filter !== 'all') setFilter('all');
     setFresh(made.map((t) => t.id));
-    if (made.length > 1) showToast({ message: `Added ${made.length} tasks to ${current?.name ?? 'this list'}` });
+    // a split that came out wrong can be undone in one go: the tasks go, and the text comes back to fix or keep as one
+    const typed = text;
+    if (made.length > 1) {
+      showToast({
+        message: `Added ${made.length} tasks to ${current?.name ?? 'this list'}`,
+        action: { label: 'Undo', run: () => { useTasks.getState().removeMany(made.map((t) => t.id)); setText(typed); composer.current?.focus(); } },
+      });
+    }
   };
 
   // ---- drag to reorder, or onto a list on the shelf ----
@@ -328,9 +339,10 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
       <View style={pad}>
         <Progress value={total ? done / total : 0} />
         {selecting ? (
-          <View style={[styles.selectBar, { backgroundColor: c.ink }]}>
-            <Text style={[styles.chipText, { color: c.inverseInk, flex: 1 }]}>{picked.length} selected</Text>
-            <TextLink color={c.inverseInk} onPress={() => setPicked(allPicked ? [] : list.map((t) => t.id))}>{allPicked ? 'Select none' : 'Select all'}</TextLink>
+          // always dark, in both themes: lime and coral links are unreadable on the light bar dark mode would give
+          <View style={[styles.selectBar, { backgroundColor: palette.ink }]}>
+            <Text style={[styles.chipText, { color: palette.paper, flex: 1 }]}>{picked.length} selected</Text>
+            <TextLink color={palette.paper} onPress={() => setPicked(allPicked ? [] : list.map((t) => t.id))}>{allPicked ? 'Select none' : 'Select all'}</TextLink>
             <TextLink color={c.lime} onPress={() => { if (picked.length) useListSheets.getState().openMove(picked, endSelect); }}>Move to…</TextLink>
             <TextLink color={c.coral} onPress={() => {
               if (!picked.length) return;
@@ -448,7 +460,11 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
           <TextInput
             ref={composer}
             value={text}
-            onChangeText={setText}
+            onChangeText={(v) => {
+              // typing the next item closes the last message, which sits where the split preview appears
+              if (!text && v && useUI.getState().toast) useUI.getState().hideToast();
+              setText(v);
+            }}
             onSubmitEditing={submit}
             placeholder={`Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
             placeholderTextColor={field.hint}

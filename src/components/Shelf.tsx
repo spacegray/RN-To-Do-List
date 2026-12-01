@@ -89,7 +89,7 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
         {(['list', 'books', 'cabinet'] as const).map((k) => {
           const on = shown === k;
           return (
-            <Bouncy key={k} accessibilityRole="radio" aria-checked={on} onPress={() => setLook(k)}
+            <Bouncy key={k} accessibilityRole="radio" aria-checked={on} onPress={() => setLook(k)} accessibilityLabel={k === 'list' ? 'List' : k === 'books' ? 'Bookshelf' : 'Cabinet'}
               style={[styles.look, { borderColor: c.edge, backgroundColor: on ? c.ink : c.card }]}>
               <Text style={[styles.lookText, { color: on ? c.inverseInk : c.ink }]}>{k === 'list' ? 'List' : k === 'books' ? 'Bookshelf' : 'Cabinet'}</Text>
             </Bouncy>

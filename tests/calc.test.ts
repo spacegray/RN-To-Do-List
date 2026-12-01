@@ -77,3 +77,13 @@ test('ignores a second decimal point and caps length', () => {
   assert.equal(displayValue(press('1.2.3')), '1.23');
   assert.equal(displayValue(press('9999999999999999999')).replace(/,/g, '').length, 15);
 });
+
+test('QA: keeps every digit typed, percent of the running total, backspace on 1e-14', () => {
+  const run = (keys: CalcAction[]) => keys.reduce(calcReducer, initialCalc);
+  const digits = (s: string): CalcAction[] => [...s].map((d) => (d === '.' ? { type: 'decimal' } : { type: 'digit', digit: d }) as CalcAction);
+  assert.equal(run([...digits('1000000000000'), { type: 'op', op: '+' }, ...digits('1'), { type: 'equals' }]).entry, '1000000000001');
+  assert.equal(run([...digits('2'), { type: 'op', op: '×' }, ...digits('3'), { type: 'op', op: '+' }, ...digits('10'), { type: 'percent' }, { type: 'equals' }]).entry, '6.6');
+  assert.equal(run([...digits('0.1'), { type: 'op', op: '+' }, ...digits('0.2'), { type: 'equals' }]).entry, '0.3');
+  const tiny = run([...digits('1'), { type: 'op', op: '÷' }, ...digits('1000000000000'), { type: 'equals' }, { type: 'percent' }, { type: 'backspace' }]);
+  assert.equal(tiny.entry, '0');
+});

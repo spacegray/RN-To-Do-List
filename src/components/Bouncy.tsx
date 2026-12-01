@@ -14,8 +14,12 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
 };
 
 /** Pressable that springs down on press and back on release, with optional haptics. */
-export const Bouncy = forwardRef<HostInstance, Props>(function Bouncy({ style, children, haptic = true, scaleTo = 0.94, onPressIn, onPressOut, onPress, ...rest }, ref) {
+// react-native-web only treats Space as a press for role="button"; checkboxes, radios and tabs expect it too
+const SPACE_ROLES = new Set(['checkbox', 'radio', 'tab', 'switch', 'menuitemcheckbox', 'menuitemradio']);
+
+export const Bouncy = forwardRef<HostInstance, Props>(function Bouncy({ style, children, haptic = true, scaleTo = 0.94, onPressIn, onPressOut, onPress, onKeyDown, ...rest }, ref) {
   const scale = useSharedValue(1);
+  const role = (rest as { role?: string }).role ?? rest.accessibilityRole;
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <APressable
@@ -26,6 +30,14 @@ export const Bouncy = forwardRef<HostInstance, Props>(function Bouncy({ style, c
       onPress={(e) => {
         if (haptic && process.env.EXPO_OS !== 'web') Haptics.selectionAsync().catch(() => {});
         onPress?.(e);
+      }}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        const k = e.nativeEvent as unknown as KeyboardEvent;
+        if (process.env.EXPO_OS === 'web' && role && SPACE_ROLES.has(role) && (k.key === ' ' || k.key === 'Spacebar') && k.target === (e as unknown as { currentTarget: unknown }).currentTarget) {
+          k.preventDefault(); // don't scroll the page
+          onPress?.(e as never);
+        }
       }}
       style={[style, anim]}
     >

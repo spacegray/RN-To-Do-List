@@ -39,7 +39,16 @@ export function moveTo(shown: Orderable[], id: string, to: number): Map<string, 
   const rest = shown.filter((t) => t.id !== id);
   const pos = (t: Orderable | undefined) => (t ? base.get(t.id) : undefined);
   const out = fresh ? new Map(base) : new Map<string, number>();
-  out.set(id, between(pos(rest[target - 1]), pos(rest[target])));
+  const before = pos(rest[target - 1]), after = pos(rest[target]);
+  const mid = between(before, after);
+  // after ~50 moves into the same gap the halves run out of precision: renumber the whole list once instead
+  if ((before != null && mid <= before) || (after != null && mid >= after)) {
+    const order = [...rest.slice(0, target), shown[from], ...rest.slice(target)];
+    const renumbered = seed(order);
+    for (const [k, v] of renumbered) if (shown.find((t) => t.id === k)!.position !== v) out.set(k, v); else out.delete(k);
+    return out;
+  }
+  out.set(id, mid);
   // keep only what actually changed
   for (const [k, v] of out) if (shown.find((t) => t.id === k)!.position === v) out.delete(k);
   return out;

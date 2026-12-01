@@ -9,15 +9,23 @@ export function isEmail(text: string): boolean {
 
 /** Keeps only digits, at most `length` of them (pasted codes often carry spaces or dashes). */
 export function cleanCode(text: string, length = 6): string {
-  return text.replace(/\D/g, '').slice(0, length);
+  // Arabic-Indic, Persian and full-width digits count too (phones with those keyboards type them)
+  const ascii = text.replace(/\p{Nd}/gu, (d) => {
+    const code = d.codePointAt(0)!;
+    for (const zero of [0x660, 0x6f0, 0x966, 0xff10]) if (code >= zero && code <= zero + 9) return String(code - zero);
+    return d;
+  });
+  return ascii.replace(/\D/g, '').slice(0, length);
 }
 
 /** Up to two initials from a name, or the first letter of the email; "?" when there's nothing. */
 export function initials(name: string | null | undefined, email: string | null | undefined): string {
   const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  const first = (email ?? '').trim()[0];
+  // by character, not UTF-16 unit, so an emoji is never split in half
+  const chars = (w: string) => Array.from(w);
+  if (words.length >= 2) return (chars(words[0])[0] + chars(words[words.length - 1])[0]).toUpperCase();
+  if (words.length === 1) return chars(words[0]).slice(0, 2).join('').toUpperCase();
+  const first = chars((email ?? '').trim())[0];
   return first ? first.toUpperCase() : '?';
 }
 

@@ -1,6 +1,6 @@
 import { Platform, Share } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { readAll } from '../lib/pages';
+import { PAGE, readAllById } from '../lib/pages';
 import { buildExport, exportFile, type ExportData, type ExportFormat, type ExportNote } from '../lib/exportData';
 import { rowToList, rowToNote, rowToTask, type LocalNote } from '../lib/sync';
 import { useAuth } from './auth';
@@ -33,11 +33,12 @@ export async function gatherExport(): Promise<ExportData> {
   const session = useAuth.getState().session;
   if (supabase && session) {
     const db = supabase;
-    // ordered by id so pages never overlap or skip
+    // pages by id (after the last id seen), so a delete on another device mid-download can't make a row go missing
+    const after = <Q extends { gt: (c: string, v: string) => Q }>(q: Q, id: string | null) => (id ? q.gt('id', id) : q);
     const [lists, tasks, notes, settings] = await Promise.all([
-      readAll((a, b) => db.from('lists').select('id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
-      readAll((a, b) => db.from('tasks').select('id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
-      readAll((a, b) => db.from('notes').select('id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
+      readAllById((id) => after(db.from('lists').select('id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
+      readAllById((id) => after(db.from('tasks').select('id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
+      readAllById((id) => after(db.from('notes').select('id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
       db.from('settings').select('prefs').limit(1).then((r) => { if (r.error) throw r.error; return r.data ?? []; }),
     ]);
     return buildExport({
