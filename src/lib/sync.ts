@@ -126,6 +126,14 @@ export function dedupeById<T extends { id: string; changedAt: number }>(items: T
   return items.filter((_, i) => keep.has(i));
 }
 
+/**
+ * The filter for the next page of a pull: rows after the last one seen, by (server time, id). Time alone isn't enough:
+ * rows saved together share a time, and a page could end partway through them.
+ */
+export function afterRow(ts: string, id: string): string {
+  return `server_updated_at.gt."${ts}",and(server_updated_at.eq."${ts}",id.gt.${id})`;
+}
+
 // ---- First sync on a device --------------------------------------------------------------------------------------
 
 /** Daypad's starter items, if nobody has touched them since. */

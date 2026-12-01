@@ -4,10 +4,7 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy } from './Bouncy';
 import { Close, Download, GitHub, GoogleG, LogOut, Mail, Pencil, Trash } from './Icons';
-import { cancelDeletion, downloadData, erasedOn, requestDeletion } from '../store/account';
-import { useTasks } from '../store/tasks';
-import { useLists } from '../store/lists';
-import { useNotes } from '../store/notes';
+import { accountCounts, cancelDeletion, downloadData, erasedOn, requestDeletion } from '../store/account';
 import { useNow } from '../lib/useNow';
 import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
 import { openLegal } from '../lib/legal';
@@ -195,6 +192,9 @@ function SignIn() {
       <Bouncy accessibilityRole="button" onPress={closeSheet} hitSlop={8} style={styles.link}>
         <Text style={[styles.linkText, { color: c.ink }]}>Keep using without an account</Text>
       </Bouncy>
+      <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export', error: '' })} hitSlop={8} style={[styles.link, { marginTop: 4 }]}>
+        <Text style={[styles.small, { color: c.muted, textDecorationLine: 'underline' }]}>Download what{"\u2019"}s on this device</Text>
+      </Bouncy>
       <Text style={[styles.fine, { color: c.muted }]}>
         By continuing you agree to the{' '}
         <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={[styles.underline, { color: c.ink }]}>Terms</Text>
@@ -370,7 +370,7 @@ function ExportStep() {
   const formats = [
     { f: 'md' as const, title: 'Markdown · .md', sub: 'Readable checklists and notes' },
     { f: 'csv' as const, title: 'CSV · .csv', sub: 'Tasks as a spreadsheet' },
-    { f: 'json' as const, title: 'JSON · .json', sub: 'Everything, ready to import again' },
+    { f: 'json' as const, title: 'JSON · .json', sub: 'Everything, in a standard format for other apps' },
   ];
   const go = async (f: 'md' | 'csv' | 'json') => {
     setBusy(f); setError('');
@@ -397,7 +397,7 @@ function ExportStep() {
         </Bouncy>
       ))}
       {error ? <Text style={[styles.msg, { color: c.danger }]} accessibilityLiveRegion="polite">{error}</Text> : null}
-      <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: signedIn ? 'account' : 'closed' })} hitSlop={8} style={styles.link}>
+      <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: signedIn ? 'account' : 'signin' })} hitSlop={8} style={styles.link}>
         <Text style={[styles.linkText, { color: c.ink }]}>Back</Text>
       </Bouncy>
     </>
@@ -409,13 +409,17 @@ function DeleteStep() {
   const c = useTheme();
   const email = useAuth((s) => s.session?.user.email ?? '');
   const error = useAuth((s) => s.error);
-  const counts = useTasks((s) => s.tasks.length);
-  const lists = useLists((s) => s.lists.length);
-  const notes = useNotes((s) => s.notes.length);
+  // what's in the account (not just this device); null until loaded, or if it can't be read
+  const [counts, setCounts] = useState<{ lists: number; tasks: number; notes: number } | null>(null);
+  useEffect(() => { let live = true; void accountCounts().then((n) => { if (live) setCounts(n); }); return () => { live = false; }; }, []);
   const [typed, setTyped] = useState('');
   const [clear, setClear] = useState(true);
   const [busy, setBusy] = useState(false);
-  const ok = !!email && typed.trim().toLowerCase() === email.toLowerCase();
+  // accounts without an email address (possible with some sign-in providers) type DELETE instead
+  const word = email || 'DELETE';
+  const ok = email ? typed.trim().toLowerCase() === email.toLowerCase() : typed.trim() === 'DELETE';
+  const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  const what = counts ? `its ${n(counts.lists, 'list')}, ${n(counts.tasks, 'task')} and ${n(counts.notes, 'note')}` : 'everything in it';
   const now = useNow();
   const when = new Date(now + 7 * 86_400_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const go = async () => { if (!ok || busy) return; setBusy(true); await requestDeletion(clear); setBusy(false); };
@@ -423,7 +427,7 @@ function DeleteStep() {
     <>
       <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">Delete your account?</Text>
       <Text style={[styles.sub, { color: c.ink }]}>
-        Your account and its {lists} {lists === 1 ? 'list' : 'lists'}, {counts} {counts === 1 ? 'task' : 'tasks'} and {notes} {notes === 1 ? 'note' : 'notes'} will be erased on <Text style={styles.underline}>{when}</Text>. Sign back in before then to keep it.
+        Your account and {what} will be erased after <Text style={styles.underline}>{when}</Text>. Sign back in before then to keep it.
       </Text>
       <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export' })} hitSlop={6}>
         <Text style={[styles.dataTitle, { color: c.violet }]}>Download my data first</Text>
@@ -432,9 +436,9 @@ function DeleteStep() {
         <Switch value={clear} onValueChange={setClear} accessibilityLabel="Also clear this device" trackColor={{ true: c.ink, false: c.cardAlt }} thumbColor={clear ? c.lime : c.card} />
         <Text style={[styles.small, { color: c.ink, flex: 1 }]}>Also clear this device</Text>
       </View>
-      <Text style={[type.label, { color: c.muted, marginTop: 14, marginBottom: 6 }]}>Type your email to confirm</Text>
-      <TextInput value={typed} onChangeText={setTyped} onSubmitEditing={() => { void go(); }} placeholder={email} placeholderTextColor={c.muted}
-        autoCapitalize="none" autoCorrect={false} keyboardType="email-address" accessibilityLabel="Type your email to confirm"
+      <Text style={[type.label, { color: c.muted, marginTop: 14, marginBottom: 6 }]}>{email ? 'Type your email to confirm' : 'Type DELETE to confirm'}</Text>
+      <TextInput value={typed} onChangeText={setTyped} onSubmitEditing={() => { void go(); }} placeholder={word} placeholderTextColor={c.muted}
+        autoCapitalize="none" autoCorrect={false} keyboardType={email ? 'email-address' : 'default'} accessibilityLabel={email ? 'Type your email to confirm' : 'Type DELETE to confirm'}
         style={[styles.field, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, noOutline]} />
       {error ? <Text style={[styles.msg, { color: c.danger }]}>{error}</Text> : null}
       <Bouncy accessibilityRole="button" aria-disabled={!ok || busy} onPress={() => { void go(); }}
@@ -460,7 +464,7 @@ function PendingStep() {
     <>
       <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">Your account is set to be deleted</Text>
       <Text style={[styles.sub, { color: c.ink }]}>
-        It will be erased on {at ? erasedOn(at) : 'in a week'} (in {days} {days === 1 ? 'day' : 'days'}). Syncing is paused until you choose.
+        It will be erased after {at ? erasedOn(at) : 'a week'} (in {days} {days === 1 ? 'day' : 'days'}). Syncing is paused until you choose.
       </Text>
       {error ? <Text style={[styles.msg, { color: c.danger }]}>{error}</Text> : null}
       <Bouncy accessibilityRole="button" aria-disabled={busy} onPress={() => { setBusy(true); void cancelDeletion().finally(() => setBusy(false)); }}

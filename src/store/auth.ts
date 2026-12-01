@@ -143,12 +143,17 @@ async function loadProfile(userId: string) {
 }
 
 /** True when the signed-in account is set to be deleted (sync pauses until the person chooses). */
+// Read from the server every time (one tiny row): another device may have asked to delete the account since this one
+// loaded the profile. When it has, this device learns about it and asks too.
 export async function isDeletionPending(userId: string): Promise<boolean> {
-  const p = useAuth.getState().profile;
-  if (p && p.id === userId) return !!p.deletion_requested_at;
   if (!supabase) return false;
-  const { data } = await supabase.from('profiles').select('deletion_requested_at').eq('id', userId).maybeSingle();
-  return !!data?.deletion_requested_at;
+  const { data, error } = await supabase.from('profiles').select('deletion_requested_at').eq('id', userId).maybeSingle();
+  if (error || useAuth.getState().session?.user.id !== userId) return false;
+  const at = data?.deletion_requested_at ?? null;
+  const st = useAuth.getState();
+  if (st.profile && st.profile.deletion_requested_at !== at) useAuth.setState({ profile: { ...st.profile, deletion_requested_at: at } });
+  if (at && (st.sheet === 'closed' || st.sheet === 'account')) useAuth.setState({ sheet: 'pending', error: '' });
+  return !!at;
 }
 
 // follow Supabase's session: restored on load, signed in by link or code, refreshed, or signed out

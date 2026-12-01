@@ -14,7 +14,7 @@ import { scheduleReminder } from '../lib/reminders';
 import type { Json } from '../lib/database.types';
 import {
   applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepListDevice, keepNoteDevice, keepTaskDevice,
-  listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
+  afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
   type Incoming, type LocalNote, type LocalTask, type Sent,
 } from '../lib/sync';
 import { foldStarter, type TaskList } from '../lib/lists';
@@ -29,6 +29,7 @@ const EPOCH = '1970-01-01T00:00:00.000Z';
 const BATCH = 100;
 const PAGE = 500;
 const OVERLAP_MS = 5_000;
+const SETTLE_MS = 60_000;
 const DEBOUNCE_MS = 3_000;
 const EVERY_MS = 30_000;
 
@@ -45,6 +46,8 @@ type SyncState = {
   userId: string | null;
   sent: Record<Table, Sent>;
   cursor: Record<Table, string>;
+  /** the id of the last row pulled at the cursor time, and when it was pulled (to resume exactly after it) */
+  after: Record<Table, { id: string; at: number } | null>;
   settingsChangedAt: number;
   settingsSentAt: number;
   // not saved
@@ -56,8 +59,9 @@ type SyncState = {
 };
 
 type Table = 'lists' | 'tasks' | 'notes';
-const fresh: Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'settingsSentAt'> = {
-  userId: null, sent: { lists: {}, tasks: {}, notes: {} }, cursor: { lists: EPOCH, tasks: EPOCH, notes: EPOCH }, settingsSentAt: 0,
+const fresh: Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'after' | 'settingsSentAt'> = {
+  userId: null, sent: { lists: {}, tasks: {}, notes: {} }, cursor: { lists: EPOCH, tasks: EPOCH, notes: EPOCH },
+  after: { lists: null, tasks: null, notes: null }, settingsSentAt: 0,
 };
 
 export const useSync = create<SyncState>()(
@@ -71,16 +75,19 @@ export const useSync = create<SyncState>()(
       conflict: null,
     }),
     persisted('sync', {
-      version: 2,
-      partialize: ({ userId, sent, cursor, settingsChangedAt, settingsSentAt }) =>
-        ({ userId, sent, cursor, settingsChangedAt, settingsSentAt }),
+      version: 3,
+      partialize: ({ userId, sent, cursor, after, settingsChangedAt, settingsSentAt }) =>
+        ({ userId, sent, cursor, after, settingsChangedAt, settingsSentAt }),
       // v2: lists sync too (their sent records and cursor start empty, so every list is pulled once)
-      migrate: (saved) => {
-        const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'settingsChangedAt' | 'settingsSentAt'>>;
+      // v3: pulls could skip rows saved at the same moment as a page boundary; start the cursors over so anything
+      //     missed comes down once (pulling a row already here changes nothing)
+      migrate: (saved, from) => {
+        const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'sent' | 'cursor' | 'after' | 'settingsChangedAt' | 'settingsSentAt'>>;
         return {
           userId: v.userId ?? null,
-          sent: { lists: {}, tasks: v.sent?.tasks ?? {}, notes: v.sent?.notes ?? {} },
-          cursor: { lists: EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: v.cursor?.notes ?? EPOCH },
+          sent: { lists: v.sent?.lists ?? {}, tasks: v.sent?.tasks ?? {}, notes: v.sent?.notes ?? {} },
+          cursor: from < 3 ? { lists: EPOCH, tasks: EPOCH, notes: EPOCH } : { lists: v.cursor?.lists ?? EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: v.cursor?.notes ?? EPOCH },
+          after: from < 3 ? { lists: null, tasks: null, notes: null } : { lists: v.after?.lists ?? null, tasks: v.after?.tasks ?? null, notes: v.after?.notes ?? null },
           settingsChangedAt: v.settingsChangedAt ?? 0,
           settingsSentAt: v.settingsSentAt ?? 0,
         };
@@ -111,12 +118,20 @@ const COLS: Record<Table, string> = {
 };
 
 async function pullTable(table: Table): Promise<{ live: number; added: number }> {
-  let since = new Date(Math.max(0, Date.parse(useSync.getState().cursor[table]) - OVERLAP_MS)).toISOString();
+  const { cursor, after } = useSync.getState();
+  // Recent rows may still be committing with slightly earlier times, so re-read a few seconds back. Once the last row
+  // seen is a minute old, that can't happen any more: resume exactly after it instead of re-reading the same rows.
+  const mark = after[table];
+  const settled = !!mark && mark.at - Date.parse(cursor[table]) > SETTLE_MS;
+  let since = new Date(Math.max(0, Date.parse(cursor[table]) - OVERLAP_MS)).toISOString();
+  let last: { ts: string; id: string } | null = settled ? { ts: cursor[table], id: mark!.id } : null;
   let live = 0;
   let added = 0;
   for (;;) {
-    const { data, error } = await supabase!.from(table).select(COLS[table]).gt('server_updated_at', since)
-      .order('server_updated_at').limit(PAGE);
+    // first page: everything changed since the cursor; then strictly after the last row seen (time, then id)
+    const base = supabase!.from(table).select(COLS[table]);
+    const { data, error } = await (last ? base.or(afterRow(last.ts, last.id)) : base.gt('server_updated_at', since))
+      .order('server_updated_at').order('id').limit(PAGE);
     if (error) throw error;
     const rows = (data ?? []) as unknown as ({ server_updated_at: string; deleted_at: string | null } & Record<string, unknown>)[];
     if (!rows.length) break;
@@ -149,7 +164,9 @@ async function pullTable(table: Table): Promise<{ live: number; added: number }>
     }
 
     since = rows[rows.length - 1].server_updated_at;
-    useSync.setState((s) => ({ cursor: { ...s.cursor, [table]: since } }));
+    last = { ts: since, id: rows[rows.length - 1].id as string };
+    const seen = { id: last.id, at: Date.now() };
+    useSync.setState((s) => ({ cursor: { ...s.cursor, [table]: since }, after: { ...s.after, [table]: seen } }));
     if (rows.length < PAGE) break;
   }
   return { live, added };

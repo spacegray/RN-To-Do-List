@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, dedupeById, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, dedupeById, afterRow, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
@@ -198,4 +198,9 @@ test('dedupeById keeps one copy, the newest', () => {
   assert.deepEqual(out.map((t) => [t.id, t.changedAt]), [['b', 1], ['a', 5]]);
   const same = [task('a', 1)];
   assert.equal(dedupeById(same), same);
+});
+
+test('the next page starts strictly after the last row by time, then id', () => {
+  assert.equal(afterRow('2026-12-01T10:47:15.076151+00:00', 'abc'),
+    'server_updated_at.gt."2026-12-01T10:47:15.076151+00:00",and(server_updated_at.eq."2026-12-01T10:47:15.076151+00:00",id.gt.abc)');
 });

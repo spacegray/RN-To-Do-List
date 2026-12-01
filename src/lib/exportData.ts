@@ -86,7 +86,8 @@ export function toMarkdown(d: ExportData): string {
 
 /** One CSV cell: quoted when needed, and never read as a spreadsheet formula. */
 export function csvCell(v: string): string {
-  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  // leading spaces don't hide a formula either ("  =cmd")
+  const safe = /^\s*[=+\-@]/.test(v) || /^[\t\r]/.test(v) ? `'${v}` : v;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

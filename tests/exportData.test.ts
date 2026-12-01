@@ -44,6 +44,9 @@ test('CSV cells never run as spreadsheet formulas', () => {
   assert.equal(csvCell('+1 call'), "'+1 call");
   assert.equal(csvCell('-5 kg'), "'-5 kg");
   assert.equal(csvCell('plain'), 'plain');
+  assert.equal(csvCell('   =cmd|calc'), "'   =cmd|calc", 'spaces before a formula do not hide it');
+  assert.equal(csvCell('\tTabbed'), "'\tTabbed");
+  assert.equal(csvCell('a = b'), 'a = b', 'an equals sign later on is fine');
 });
 
 test('JSON keeps everything, with readable dates', () => {

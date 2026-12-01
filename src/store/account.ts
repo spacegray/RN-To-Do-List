@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 import { supabase } from '../lib/supabase';
+import { readAll } from '../lib/pages';
 import { buildExport, exportFile, type ExportData, type ExportFormat, type ExportNote } from '../lib/exportData';
 import { rowToList, rowToNote, rowToTask, type LocalNote } from '../lib/sync';
 import { useAuth } from './auth';
@@ -14,18 +15,30 @@ import { forgetAccount, syncNow } from './sync';
  * Signed in, the download comes from the account on the server, so it includes changes made on other devices.
  */
 
+/** How much is in the account (for the delete sheet); null when it can't be read. */
+export async function accountCounts(): Promise<{ lists: number; tasks: number; notes: number } | null> {
+  if (!supabase) return null;
+  const count = (t: 'lists' | 'tasks' | 'notes') =>
+    supabase!.from(t).select('id', { count: 'exact', head: true }).is('deleted_at', null).then((r) => { if (r.error) throw r.error; return r.count ?? 0; });
+  try {
+    const [lists, tasks, notes] = await Promise.all([count('lists'), count('tasks'), count('notes')]);
+    return { lists, tasks, notes };
+  } catch { return null; }
+}
+
 const noteOut = (n: LocalNote): ExportNote => ({ title: n.title, body: n.body, calc: n.calc, reminder: n.reminder, pinned: n.pinned, createdAt: n.createdAt, changedAt: n.changedAt });
 
 /** Everything to download: from the account when signed in, otherwise from this device. */
 export async function gatherExport(): Promise<ExportData> {
   const session = useAuth.getState().session;
   if (supabase && session) {
-    const live = <T,>(q: PromiseLike<{ data: T[] | null; error: unknown }>) => q.then((r) => { if (r.error) throw r.error; return r.data ?? []; });
+    const db = supabase;
+    // ordered by id so pages never overlap or skip
     const [lists, tasks, notes, settings] = await Promise.all([
-      live(supabase.from('lists').select('id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at').is('deleted_at', null).limit(10000)),
-      live(supabase.from('tasks').select('id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at').is('deleted_at', null).limit(100000)),
-      live(supabase.from('notes').select('id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null).limit(100000)),
-      live(supabase.from('settings').select('prefs').limit(1)),
+      readAll((a, b) => db.from('lists').select('id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
+      readAll((a, b) => db.from('tasks').select('id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
+      readAll((a, b) => db.from('notes').select('id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null).order('id').range(a, b)),
+      db.from('settings').select('prefs').limit(1).then((r) => { if (r.error) throw r.error; return r.data ?? []; }),
     ]);
     return buildExport({
       from: 'account',
@@ -47,9 +60,17 @@ export async function gatherExport(): Promise<ExportData> {
   });
 }
 
+/** Gives up after `ms`, so a network that never answers shows an error instead of "Preparing…" forever. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((done, fail) => {
+    const t = setTimeout(() => fail(new Error('timed out')), ms);
+    p.then((v) => { clearTimeout(t); done(v); }, (e) => { clearTimeout(t); fail(e); });
+  });
+}
+
 /** Saves the file (web) or opens the share sheet with its text (phones). */
 export async function downloadData(format: ExportFormat): Promise<string> {
-  const file = exportFile(await gatherExport(), format);
+  const file = exportFile(await within(gatherExport(), 30_000), format);
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
     const url = URL.createObjectURL(new Blob([file.text], { type: `${file.type};charset=utf-8` }));
     const a = document.createElement('a');
@@ -91,7 +112,7 @@ export async function requestDeletion(alsoClearDevice: boolean): Promise<boolean
   forgetAccount();
   if (alsoClearDevice) clearDevice();
   tabs?.postMessage(alsoClearDevice ? 'clear-device' : 'forget-account');
-  useUI.getState().showToast({ message: `Your account will be erased on ${day(when)}. Sign back in before then to keep it.` });
+  useUI.getState().showToast({ message: `Your account will be erased after ${day(when)}. Sign back in before then to keep it.` });
   return true;
 }
 
@@ -106,5 +127,5 @@ export async function cancelDeletion(): Promise<boolean> {
   return true;
 }
 
-/** The date an account marked for deletion will be erased. */
+/** The date an account marked for deletion becomes due (the nightly job erases it on its first run after). */
 export const erasedOn = (requestedAt: string) => day(Date.parse(requestedAt) + 7 * 86_400_000);
