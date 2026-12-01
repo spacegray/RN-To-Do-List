@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTask, formatDue, splitTasks } from '../src/lib/parseTask.ts';
+import { parseTask, formatDue, splitTasks, isItemList } from '../src/lib/parseTask.ts';
 
 const now = new Date(2026, 10, 25, 9, 30); // Wed Nov 25 2026, 9:30 am
 
@@ -59,4 +59,17 @@ test('splitTasks keeps one task together when it should', () => {
   assert.deepEqual(splitTasks('Pick up J. from school'), ['Pick up J. from school']);
   assert.deepEqual(splitTasks('Water plants.'), ['Water plants']);
   assert.deepEqual(splitTasks('   '), []);
+});
+
+test('comma lists split into items', () => {
+  assert.deepEqual(splitTasks('Lettuce, tomato, breakfast items, bread, yogurt'), ['Lettuce', 'tomato', 'breakfast items', 'bread', 'yogurt']);
+  assert.deepEqual(splitTasks('milk, eggs, and bread'), ['milk', 'eggs', 'bread']);
+  assert.deepEqual(splitTasks('milk, eggs', { itemList: true }), ['milk', 'eggs'], 'item lists split even two');
+  assert.deepEqual(splitTasks('milk, eggs'), ['milk, eggs'], 'two short pieces elsewhere could be one thought');
+  assert.deepEqual(splitTasks('Email the landlord about the leak, then call the plumber, then wait'), ['Email the landlord about the leak, then call the plumber, then wait']);
+});
+
+test('item lists are recognised by name', () => {
+  for (const n of ['Groceries', 'Groceries copy', 'Shopping', 'Costco shop', 'Beach packing', 'Art supplies', 'Gift ideas']) assert.equal(isItemList(n), true, n);
+  for (const n of ['Tasks', 'Work', 'Bio 201', 'Workshop prep']) assert.equal(isItemList(n), false, n);
 });

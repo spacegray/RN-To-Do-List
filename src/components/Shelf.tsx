@@ -25,6 +25,7 @@ import {
 
 const toast = (message: string, action?: { label: string; run: () => void }) => useUI.getState().showToast({ message, action });
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const SUGGEST: Record<ListKind, string> = { personal: 'Groceries', work: 'Client follow-ups', school: 'Homework' };
 const KIND_NAME: Record<ListKind | 'saved', string> = { personal: 'Personal', work: 'Work', school: 'School', saved: 'Saved' };
 
 export function ListDot({ color, size = 12 }: { color: string; size?: number }) {
@@ -71,7 +72,14 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
   const saved = savedLists(lists);
   const pickedList = saved.find((l) => l.id === picked) ?? null;
   const shown: ShelfLook = look === 'books' || look === 'cabinet' ? look : 'list';
-  const props = { active, saved, counts, currentId: current?.id, act, picked, setPicked };
+  // a list just saved: show it in Saved for a moment, so the save is visible
+  const flash = useUI((s) => s.shelfFlash);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => useUI.getState().flashShelf(null), 2500);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const props = { active, saved, counts, currentId: current?.id, act, picked, setPicked, flash };
 
   return (
     <View>
@@ -96,9 +104,11 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
 type LookProps = {
   active: TaskList[]; saved: TaskList[]; counts: Record<string, { done: number; total: number }>; currentId?: string;
   act: ReturnType<typeof useShelfActions>; picked: string | null; setPicked: (id: string | null) => void;
+  /** a list just saved to the shelf, shown lit up */
+  flash: string | null;
 };
 
-function ListLook({ active, saved, counts, currentId, act }: LookProps) {
+function ListLook({ active, saved, counts, currentId, act, flash }: LookProps) {
   const c = useTheme();
   const row = (l: TaskList, isSaved: boolean) => {
     const n = counts[l.id] ?? { done: 0, total: 0 };
@@ -107,7 +117,9 @@ function ListLook({ active, saved, counts, currentId, act }: LookProps) {
       <View key={l.id}>
         <Bouncy accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done${isSaved ? ', saved' : ''}`}
           aria-selected={on} onPress={() => (isSaved ? act.takeOut(l.id) : act.open(l.id))} scaleTo={0.98}
-          style={[styles.listRow, { borderColor: on ? c.edge : 'transparent', backgroundColor: on ? c.card : 'transparent', opacity: isSaved ? 0.8 : 1 }]}>
+          style={[styles.listRow, l.id === flash
+            ? { borderColor: c.violet, backgroundColor: c.card }
+            : { borderColor: on ? c.edge : 'transparent', backgroundColor: on ? c.card : 'transparent', opacity: isSaved ? 0.8 : 1 }]}>
           <ListDot color={l.color} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>{label(l)}</Text>
@@ -153,7 +165,7 @@ function Spine({ l, counts, lifted, faded, onPress }: { l: TaskList; counts: Loo
   );
 }
 
-function BookLook({ active, saved, counts, currentId, act, picked, setPicked }: LookProps) {
+function BookLook({ active, saved, counts, currentId, act, picked, setPicked, flash }: LookProps) {
   const c = useTheme();
   const plank = <View style={[styles.plank, { borderColor: c.edge }]} />;
   return (
@@ -169,7 +181,7 @@ function BookLook({ active, saved, counts, currentId, act, picked, setPicked }: 
       {saved.length ? (
         <>
           <View style={styles.books}>
-            {saved.map((l) => <Spine key={l.id} l={l} counts={counts} faded lifted={l.id === picked} onPress={() => setPicked(picked === l.id ? null : l.id)} />)}
+            {saved.map((l) => <Spine key={l.id} l={l} counts={counts} faded lifted={l.id === picked || l.id === flash} onPress={() => setPicked(picked === l.id ? null : l.id)} />)}
           </View>
           {plank}
         </>
@@ -179,9 +191,11 @@ function BookLook({ active, saved, counts, currentId, act, picked, setPicked }: 
   );
 }
 
-function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked }: LookProps) {
+function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked, flash }: LookProps) {
   const c = useTheme();
   const [savedOpen, setSavedOpen] = useState(false);
+  // a list just saved opens the Saved drawer, and it stays open (derived during render, no extra pass)
+  if (flash && !savedOpen && saved.some((l) => l.id === flash)) setSavedOpen(true);
   const groups = drawers([...active, ...saved]);
   return (
     <View>
@@ -201,11 +215,11 @@ function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked 
                 {g.lists.map((l) => {
                   const n = counts[l.id] ?? { done: 0, total: 0 };
                   const sw = listSwatch(isSaved ? 'taupe' : l.color, c.mode);
-                  const on = isSaved ? l.id === picked : l.id === currentId;
+                  const on = isSaved ? l.id === picked || l.id === flash : l.id === currentId;
                   return (
                     <Bouncy key={l.id} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={on}
                       onPress={() => (isSaved ? setPicked(picked === l.id ? null : l.id) : act.open(l.id))}
-                      style={[styles.file, { backgroundColor: sw.fill, borderColor: c.edge, borderWidth: on ? 3 : stroke }]}>
+                      style={[styles.file, { backgroundColor: sw.fill, borderColor: l.id === flash ? c.violet : c.edge, borderWidth: on ? 3 : stroke }]}>
                       <Text style={[styles.fileText, { color: sw.ink }]} numberOfLines={1}>{label(l)} · {n.done}/{n.total}</Text>
                     </Bouncy>
                   );
@@ -318,8 +332,17 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
   const [kind, setKind] = useState<ListKind>(existing?.kind ?? startKind ?? 'personal');
   const close = useListSheets((s) => s.close);
   const input = useRef<TextInputInstance>(null);
-  // focus once the sheet has slid in (autoFocus loses out to the press that opened it on web)
-  useEffect(() => { const t = setTimeout(() => input.current?.focus(), 300); return () => clearTimeout(t); }, []);
+  const suggestion = SUGGEST[kind];
+  // focus once the sheet has slid in: autoFocus loses out to the press that opened it on web, and the field can't take
+  // focus while the slide-in still hides it, so keep trying for about a second
+  useEffect(() => {
+    let tries = 0;
+    const t = setInterval(() => {
+      input.current?.focus();
+      if (input.current?.isFocused() || ++tries >= 8) clearInterval(t);
+    }, 150);
+    return () => clearInterval(t);
+  }, []);
   const save = () => {
     if (existing) { useLists.getState().update(existing.id, { name, color, kind }); close(); return; }
     const r = useLists.getState().create({ name: name || 'New list', color, kind });
@@ -330,9 +353,16 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
   return (
     <SheetFrame title={existing ? 'Edit list' : 'New list'} onClose={close}>
       <Text style={[type.label, styles.section, { color: c.muted }]}>Name</Text>
-      <TextInput ref={input} value={name} onChangeText={setName} onSubmitEditing={save} placeholder="Groceries" placeholderTextColor={c.muted}
+      <TextInput ref={input} value={name} onChangeText={setName} onSubmitEditing={save} placeholder={suggestion} placeholderTextColor={c.muted}
+        onKeyPress={(e) => {
+          // Tab takes the suggested name when the field is empty
+          if (e.nativeEvent.key === 'Tab' && !name.trim()) { e.preventDefault(); setName(suggestion); }
+        }}
         maxLength={100} returnKeyType="done" accessibilityLabel="List name"
         style={[styles.field, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+      {Platform.OS === 'web' && !name.trim() ? (
+        <Text style={[styles.hint, { color: c.muted, marginTop: 6 }]}>Press Tab to use “{suggestion}”.</Text>
+      ) : null}
       <Text style={[type.label, styles.section, { color: c.muted }]}>Colour</Text>
       <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel="Colour">
         {LIST_COLORS.map((k) => (

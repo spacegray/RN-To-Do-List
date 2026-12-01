@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
@@ -15,7 +15,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
 import { useTasks, visibleTasks, isToday, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
-import { formatDue, parseTask, splitTasks } from '../lib/parseTask';
+import { formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
 import { useNow } from "../lib/useNow";
 
 function greeting(d = new Date()) {
@@ -75,7 +75,9 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const done = mine.filter((t) => t.done).length;
   const total = mine.length;
   const todayCount = mine.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now))).length;
-  const pieces = useMemo(() => splitTasks(text), [text]);
+  const itemList = isItemList(current?.name ?? '');
+  const pieces = useMemo(() => splitTasks(text, { itemList }), [text, itemList]);
+  const composer = useRef<TextInputInstance>(null);
   const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
   const hasExtras = pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high'));
 
@@ -95,6 +97,10 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
 
   const submit = () => {
     const made = addMany(pieces, listId);
+    // stay in the field, so items can go in one after another (the + button would otherwise take the focus, and
+    // the web blurs a field just after Enter)
+    composer.current?.focus();
+    requestAnimationFrame(() => composer.current?.focus());
     if (!made.length) return;
     setText('');
     if (filter !== 'all') setFilter('all');
@@ -118,6 +124,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
     { label: 'Duplicate', run: () => { const r = lists.duplicate(current.id); showToast({ message: r.ok ? `Copied "${current.name}"` : r.reason }); } },
     { label: 'Save to shelf', run: () => {
       const r = useLists.getState().archive(current.id);
+      if (r.ok) useUI.getState().flashShelf(current.id);
       showToast(r.ok ? { message: `"${current.name}" is on the shelf`, action: { label: 'Undo', run: () => useLists.getState().restore(current.id) } } : { message: r.reason });
     } },
     { label: 'Delete list', danger: true, run: () => {
@@ -262,13 +269,15 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
         ) : null}
         <View ref={useTourTarget('tasks.composer')} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: `3px 3px 0px ${c.edge}` }]}>
           <TextInput
+            ref={composer}
             value={text}
             onChangeText={setText}
             onSubmitEditing={submit}
-            placeholder={`Add to ${current?.name ?? 'this list'}… "call mom 5pm"`}
+            placeholder={`Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
             placeholderTextColor={c.muted}
             returnKeyType="done"
             submitBehavior="submit"
+            blurOnSubmit={false}
             accessibilityLabel={`New task in ${current?.name ?? 'this list'}`}
             style={[styles.input, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />

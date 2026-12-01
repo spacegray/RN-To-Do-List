@@ -78,12 +78,26 @@ export function formatDue(ts: number, now: Date = new Date()): string {
 // words that end in a period without ending a sentence ("Dr. Lee", "St. Louis", "e.g. milk")
 const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'vs', 'etc', 'e.g', 'i.e', 'a.m', 'p.m', 'no', 'approx', 'appt', 'ave', 'mt', 'ft']);
 
+/** List names that hold items rather than to-dos, where "milk, eggs, bread" always means three things. */
+export const isItemList = (name: string) => /grocer|shopping|\bshop\b|market|pantry|packing|\bpack\b|supplies|ingredients|to buy|wish ?list|gifts?\b/i.test(name);
+
+/**
+ * Commas split a sentence into items when it reads like a list: always on item lists (groceries, packing), and
+ * elsewhere when there are 3 or more short pieces ("lettuce, tomato, bread"). "Call mom, ask about Sunday" stays whole.
+ */
+function splitCommas(sentence: string, itemList: boolean): string[] {
+  const parts = sentence.split(/\s*,\s*/).map((p) => p.replace(/^(?:and|or|&)\s+/i, '').trim()).filter(Boolean);
+  if (parts.length < 2) return [sentence];
+  const listLike = parts.length >= 3 && parts.every((p) => p.split(/\s+/).length <= 3);
+  return itemList || listLike ? parts : [sentence];
+}
+
 /**
  * Splits typed or pasted text into separate tasks: one per line, per ";", and per sentence ("Buy stamps. Call the
- * bank tomorrow. Water plants"). List bullets ("- ", "• ", "1. ") are dropped. Commas never split, since
- * "Call mom, ask about Sunday" is one task. Short words like "Dr." don't end a sentence.
+ * bank tomorrow. Water plants"), plus comma lists (see splitCommas). List bullets ("- ", "• ", "1. ") are dropped.
+ * Short words like "Dr." don't end a sentence.
  */
-export function splitTasks(input: string): string[] {
+export function splitTasks(input: string, opts: { itemList?: boolean } = {}): string[] {
   const out: string[] = [];
   for (const line of input.split(/\r?\n|;/)) {
     const text = line.replace(/^\s*(?:[-*•–]|\d{1,2}[.)])\s+/, '').trim();
@@ -100,5 +114,8 @@ export function splitTasks(input: string): string[] {
     }
     out.push(text.slice(start));
   }
-  return out.map((s) => s.trim().replace(/[.]+$/, '').trim()).filter(Boolean);
+  return out
+    .map((s) => s.trim().replace(/[.]+$/, '').trim())
+    .flatMap((s) => splitCommas(s, !!opts.itemList))
+    .filter(Boolean);
 }

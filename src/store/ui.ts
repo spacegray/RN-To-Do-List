@@ -45,6 +45,9 @@ type UIState = {
   shelfLook: ShelfLook;
   /** the shelf sheet on phones (not saved; wide screens show the shelf all the time) */
   shelfOpen: boolean;
+  /** a list just saved to the shelf: the shelf opens Saved and lights it up for a moment (not saved) */
+  shelfFlash: string | null;
+  flashShelf: (id: string | null) => void;
   setShelfLook: (l: ShelfLook) => void;
   setShelfOpen: (open: boolean) => void;
   setTab: (t: Tab) => void;
@@ -84,6 +87,8 @@ export const useUI = create<UIState>()(
       footerPinned: false,
       shelfLook: 'list',
       shelfOpen: false,
+      shelfFlash: null,
+      flashShelf: (shelfFlash) => set({ shelfFlash }),
       setShelfLook: (shelfLook) => set({ shelfLook }),
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       setTab: (tab) => set({ tab, tourStep: 0 }),
