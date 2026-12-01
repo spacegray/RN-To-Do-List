@@ -74,3 +74,31 @@ export function formatDue(ts: number, now: Date = new Date()): string {
   if (days > 1 && days < 7) return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${time}`;
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
 }
+
+// words that end in a period without ending a sentence ("Dr. Lee", "St. Louis", "e.g. milk")
+const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'vs', 'etc', 'e.g', 'i.e', 'a.m', 'p.m', 'no', 'approx', 'appt', 'ave', 'mt', 'ft']);
+
+/**
+ * Splits typed or pasted text into separate tasks: one per line, per ";", and per sentence ("Buy stamps. Call the
+ * bank tomorrow. Water plants"). List bullets ("- ", "• ", "1. ") are dropped. Commas never split, since
+ * "Call mom, ask about Sunday" is one task. Short words like "Dr." don't end a sentence.
+ */
+export function splitTasks(input: string): string[] {
+  const out: string[] = [];
+  for (const line of input.split(/\r?\n|;/)) {
+    const text = line.replace(/^\s*(?:[-*•–]|\d{1,2}[.)])\s+/, '').trim();
+    if (!text) continue;
+    let start = 0;
+    const end = /([.!?]+)\s+(?=\S)/g;
+    let m: RegExpExecArray | null;
+    while ((m = end.exec(text))) {
+      const before = text.slice(start, m.index).split(/\s+/).pop() ?? '';
+      const word = before.toLowerCase().replace(/\.$/, '');
+      if (m[1] === '.' && (ABBREVIATIONS.has(word) || /^[a-z]$/i.test(word))) continue;
+      out.push(text.slice(start, m.index));
+      start = m.index + m[0].length;
+    }
+    out.push(text.slice(start));
+  }
+  return out.map((s) => s.trim().replace(/[.]+$/, '').trim()).filter(Boolean);
+}

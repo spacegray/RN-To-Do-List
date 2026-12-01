@@ -167,6 +167,9 @@ function whenBothLoaded(fn: () => void) {
   }
 }
 whenBothLoaded(() => {
+  // save right away: an unsaved starter list gets a new ID on every load (and a different one in each tab), which
+  // strands tasks added to it
+  useLists.setState((s) => ({ currentId: s.currentId }));
   tidyLists();
   useLists.subscribe((s, p) => { if (s.lists !== p.lists) tidyLists(); });
 });

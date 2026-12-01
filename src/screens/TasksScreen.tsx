@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
@@ -15,7 +15,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
 import { useTasks, visibleTasks, isToday, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
-import { formatDue, parseTask } from '../lib/parseTask';
+import { formatDue, parseTask, splitTasks } from '../lib/parseTask';
 import { useNow } from "../lib/useNow";
 
 function greeting(d = new Date()) {
@@ -50,8 +50,8 @@ type PaneProps = { wide: boolean; detailId: string | null; onOpen?: (id: string)
 
 function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const c = useTheme();
-  const { tasks, filter, add, toggle, remove, rename, cyclePriority, setFilter, undoRemove, clearDone, removeMany, undoBatch } = useTasks(
-    useShallow((s) => ({ tasks: s.tasks, filter: s.filter, add: s.add, toggle: s.toggle, remove: s.remove, rename: s.rename, cyclePriority: s.cyclePriority, setFilter: s.setFilter, undoRemove: s.undoRemove, clearDone: s.clearDone, removeMany: s.removeMany, undoBatch: s.undoBatch })),
+  const { tasks, filter, addMany, toggle, remove, rename, cyclePriority, setFilter, undoRemove, clearDone, removeMany, undoBatch } = useTasks(
+    useShallow((s) => ({ tasks: s.tasks, filter: s.filter, addMany: s.addMany, toggle: s.toggle, remove: s.remove, rename: s.rename, cyclePriority: s.cyclePriority, setFilter: s.setFilter, undoRemove: s.undoRemove, clearDone: s.clearDone, removeMany: s.removeMany, undoBatch: s.undoBatch })),
   );
   const current = useLists(selectCurrent);
   const listId = current?.id ?? '';
@@ -75,14 +75,31 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const done = mine.filter((t) => t.done).length;
   const total = mine.length;
   const todayCount = mine.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now))).length;
-  const preview = text.trim() ? parseTask(text) : null;
-  const hasExtras = preview && (preview.due || preview.tag || preview.priority === 'high');
+  const pieces = useMemo(() => splitTasks(text), [text]);
+  const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
+  const hasExtras = pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high'));
+
+  // new tasks light up briefly and scroll into view, since the smart order can place them further down
+  const scroller = useRef<ScrollViewInstance>(null);
+  const rowY = useRef(new Map<string, number>());
+  const [fresh, setFresh] = useState<string[]>([]);
+  useEffect(() => {
+    if (!fresh.length) return;
+    const scroll = setTimeout(() => {
+      const ys = fresh.map((id) => rowY.current.get(id)).filter((y): y is number => y != null);
+      if (ys.length) scroller.current?.scrollTo({ y: Math.max(0, Math.min(...ys) - 12), animated: true });
+    }, 80);
+    const clear = setTimeout(() => setFresh([]), 1800);
+    return () => { clearTimeout(scroll); clearTimeout(clear); };
+  }, [fresh]);
 
   const submit = () => {
-    const t = add(text, listId);
-    if (!t) return;
+    const made = addMany(pieces, listId);
+    if (!made.length) return;
     setText('');
-    if (filter === 'done') setFilter('all');
+    if (filter !== 'all') setFilter('all');
+    setFresh(made.map((t) => t.id));
+    if (made.length > 1) showToast({ message: `Added ${made.length} tasks to ${current?.name ?? 'this list'}` });
   };
 
   const onDelete = useCallback((id: string) => {
@@ -134,6 +151,10 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             <Text style={[styles.title, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
             {wide ? null : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
           </Pressable>
+          <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
+            style={[styles.pill, styles.newPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
+            <Text style={[styles.chipText, { color: c.onAccent }]}>+ List</Text>
+          </Bouncy>
           <Bouncy accessibilityRole="button" onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
             style={[styles.pill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
             <Text style={[styles.chipText, { color: selecting ? c.inverseInk : c.ink }]}>{selecting ? 'Done' : 'Select'}</Text>
@@ -194,6 +215,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
         <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge, boxShadow: `5px 5px 0px ${c.edge}` }]}>
           <View style={[styles.margin, { backgroundColor: c.pink }]} aria-hidden />
           <ScrollView
+            ref={scroller}
             style={{ flex: 1 }}
             contentContainerStyle={styles.sheetScroll}
             keyboardShouldPersistTaps="handled"
@@ -206,8 +228,10 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             </View>
             <View ref={useTourTarget('tasks.list')} style={{ minHeight: 60 }}>
               {list.map((t, i) => (
-                <TaskItem key={t.id} now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
-                  selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId} />
+                <View key={t.id} onLayout={(e) => { rowY.current.set(t.id, e.nativeEvent.layout.y); }}>
+                  <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
+                    selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)} />
+                </View>
               ))}
               {list.length === 0 ? (
                 <Animated.View entering={FadeIn} style={[styles.empty, { borderColor: c.muted }]}>
@@ -230,7 +254,9 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
         {hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
-              {[preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null].filter(Boolean).join('  ·  ')}
+              {pieces.length > 1
+                ? `Adds ${pieces.length} tasks`
+                : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null].filter(Boolean).join('  ·  ')}
             </Text>
           </Animated.View>
         ) : null}
@@ -363,6 +389,7 @@ const styles = StyleSheet.create({
   titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   title: { fontFamily: font.black, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, flexShrink: 1 },
   chev: { fontFamily: font.black, fontSize: 18 },
+  newPill: { paddingHorizontal: 10 },
   pill: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   menu: { position: 'absolute', top: '100%', right: 0, marginTop: 6, minWidth: 180, borderWidth: stroke, borderRadius: 14, paddingVertical: 6, zIndex: 11 },
   menuItem: { paddingVertical: 9, paddingHorizontal: 16 },

@@ -32,6 +32,8 @@ type TasksState = {
   filter: TaskFilter;
   lastDeleted: { task: Task; index: number } | null;
   add: (input: string, listId: string) => Task | null;
+  /** several at once ("Buy stamps. Call the bank"), shown in the order they were typed */
+  addMany: (inputs: string[], listId: string) => Task[];
   toggle: (id: string) => void;
   rename: (id: string, title: string) => void;
   cyclePriority: (id: string) => void;
@@ -75,21 +77,27 @@ export const useTasks = create<TasksState>()(
       lastDeleted: null,
       lastBatch: null,
 
-      add: (input, listId) => {
-        const text = input.trim();
-        if (!text) return null; // the original app saved blank tasks
-        const p = parseTask(text);
-        const task: Task = {
-          id: uuid(), listId, title: p.title, done: false, due: p.due, tag: p.tag, priority: p.priority,
-          createdAt: Date.now(), changedAt: Date.now(), completedAt: null, notifId: null, fired: false,
-        };
-        set((s) => ({ tasks: [task, ...s.tasks] }));
-        if (task.due) {
+      add: (input, listId) => get().addMany([input], listId)[0] ?? null,
+
+      addMany: (inputs, listId) => {
+        const now = Date.now();
+        const made = inputs.map((s) => s.trim()).filter(Boolean).map((text, i): Task => {
+          const p = parseTask(text);
+          // the first one typed is the newest, so ties sort in typed order
+          return {
+            id: uuid(), listId, title: p.title, done: false, due: p.due, tag: p.tag, priority: p.priority,
+            createdAt: now - i, changedAt: now, completedAt: null, notifId: null, fired: false,
+          };
+        });
+        if (!made.length) return made; // the original app saved blank tasks
+        set((s) => ({ tasks: [...made, ...s.tasks] }));
+        for (const task of made) {
+          if (!task.due) continue;
           scheduleReminder({ title: 'Task due', body: task.title, at: task.due }).then((notifId) => {
             if (notifId) set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, notifId } : t)) }));
           });
         }
-        return task;
+        return made;
       },
 
       toggle: (id) =>

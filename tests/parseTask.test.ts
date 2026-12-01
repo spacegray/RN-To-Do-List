@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTask, formatDue } from '../src/lib/parseTask.ts';
+import { parseTask, formatDue, splitTasks } from '../src/lib/parseTask.ts';
 
 const now = new Date(2026, 10, 25, 9, 30); // Wed Nov 25 2026, 9:30 am
 
@@ -44,4 +44,19 @@ test('formatDue reads naturally', () => {
   assert.equal(formatDue(new Date(2026, 10, 25, 17, 0).getTime(), now), 'Today 5:00 pm');
   assert.equal(formatDue(new Date(2026, 10, 26, 9, 0).getTime(), now), 'Tomorrow 9:00 am');
   assert.equal(formatDue(new Date(2026, 10, 27, 10, 0).getTime(), now), 'Fri 10:00 am');
+});
+
+test('splitTasks breaks sentences, lines and semicolons into separate tasks', () => {
+  assert.deepEqual(splitTasks('Buy stamps. Call the bank tomorrow. Water plants'), ['Buy stamps', 'Call the bank tomorrow', 'Water plants']);
+  assert.deepEqual(splitTasks('milk\neggs\n\n- bread\n2. jam'), ['milk', 'eggs', 'bread', 'jam']);
+  assert.deepEqual(splitTasks('Email Sam; book flights! Pay rent?  Done'), ['Email Sam', 'book flights', 'Pay rent', 'Done']);
+});
+
+test('splitTasks keeps one task together when it should', () => {
+  assert.deepEqual(splitTasks('Call mom, ask about Sunday'), ['Call mom, ask about Sunday']);
+  assert.deepEqual(splitTasks('See Dr. Lee at 5pm'), ['See Dr. Lee at 5pm']);
+  assert.deepEqual(splitTasks('Run 5.5 km'), ['Run 5.5 km']);
+  assert.deepEqual(splitTasks('Pick up J. from school'), ['Pick up J. from school']);
+  assert.deepEqual(splitTasks('Water plants.'), ['Water plants']);
+  assert.deepEqual(splitTasks('   '), []);
 });
