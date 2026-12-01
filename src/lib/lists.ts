@@ -7,6 +7,8 @@ export const LIST_COLORS = ['violet', 'coral', 'pink', 'lime', 'sky', 'mint', 's
 export type ListColor = (typeof LIST_COLORS)[number];
 export const LIST_KINDS = ['personal', 'work', 'school'] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
+export type SortMode = 'smart' | 'manual';
+export const isSortMode = (v: unknown): v is SortMode => v === 'smart' || v === 'manual';
 
 /**
  * How many lists can be active at once; null means no limit. Off for now: there's no paid plan to upgrade to, and
@@ -22,6 +24,8 @@ export type TaskList = {
   emoji: string | null;
   kind: ListKind;
   position: number;
+  /** 'smart' (priority, then due time) or 'manual' (the person's own order, by task position) */
+  sortMode: SortMode;
   /** saved to the shelf (archived) at this time; null while active */
   archivedAt: number | null;
   createdAt: number;

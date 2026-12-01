@@ -6,7 +6,7 @@ import {
 } from '../src/lib/lists.ts';
 
 const list = (id: string, extra: Partial<TaskList> = {}): TaskList => ({
-  id, name: `List ${id}`, color: 'violet', emoji: null, kind: 'personal', position: 0, archivedAt: null, createdAt: 1000, changedAt: 1000, ...extra,
+  id, name: `List ${id}`, color: 'violet', emoji: null, kind: 'personal', position: 0, sortMode: 'smart', archivedAt: null, createdAt: 1000, changedAt: 1000, ...extra,
 });
 
 test('active lists sort by position; saved lists newest-saved first', () => {

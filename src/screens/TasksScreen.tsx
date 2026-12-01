@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
 import { ListDot, ShelfBody, TextLink, useListSheets } from '../components/Shelf';
+import { CalendarView, MiniCalendar, WeekAgenda, WeekStrip, type OpenTask } from '../components/Calendar';
+import { CalendarIcon, Chevron, Grip } from '../components/Icons';
+import { listAt, measureTargets, useDrag } from '../components/drag';
+import { moveTo as orderMove, seed, topPosition, unordered } from '../lib/order';
 import { useLists, selectCurrent } from '../store/lists';
 import { useFooterScroll } from '../components/Footer';
 import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
-import { font, motion, radius, stroke, type } from '../theme/tokens';
-import { useTasks, visibleTasks, isToday, type TaskFilter } from '../store/tasks';
+import { font, listSwatch, motion, radius, stroke, type } from '../theme/tokens';
+import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
 import { useNow } from "../lib/useNow";
@@ -46,6 +50,49 @@ function Progress({ value }: { value: number }) {
   );
 }
 
+/** The ⋮⋮ handle: drag to reorder, or onto a list on the shelf to move there. Screen readers get Move up / Move down. */
+function DragHandle({ task, onStart, onMove, onEnd, onStep, ty }: {
+  task: Task; onStart: (id: string) => void; onMove: (dy: number, x: number, y: number) => void; onEnd: () => void;
+  onStep: (id: string, by: number) => void; ty: SharedValue<number>;
+}) {
+  const c = useTheme();
+  // PanResponder rather than a gesture-handler Pan: it works the same with a mouse on the web and with touch on phones
+  const responder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onStartShouldSetPanResponderCapture: () => true,
+    onMoveShouldSetPanResponderCapture: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => onStart(task.id),
+    onPanResponderMove: (_e, g) => { ty.set(g.dy); onMove(g.dy, g.moveX, g.moveY); },
+    onPanResponderRelease: () => onEnd(),
+    onPanResponderTerminate: () => onEnd(),
+  }), [task.id, onStart, onMove, onEnd, ty]);
+  return (
+      <View
+        {...responder.panHandlers}
+        accessible
+        role="button"
+        accessibilityLabel={`Reorder ${task.title}`}
+        accessibilityHint="Drag to move it, or drop it on a list"
+        accessibilityActions={[{ name: 'decrement', label: 'Move up' }, { name: 'increment', label: 'Move down' }]}
+        onAccessibilityAction={(e) => onStep(task.id, e.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+        style={[styles.grip, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
+      >
+        <Grip size={16} color={c.muted} />
+      </View>
+  );
+}
+
+function DragRow({ dragging, ty, children }: { dragging: boolean; ty: SharedValue<number>; children: ReactNode }) {
+  const c = useTheme();
+  const moved = useAnimatedStyle(() => (dragging ? { transform: [{ translateY: ty.value }, { rotate: '-1deg' }] } : { transform: [] }));
+  return (
+    <Animated.View style={[styles.dragRow, dragging && { zIndex: 20, opacity: 0.95, boxShadow: `4px 4px 0px ${c.lime}`, borderRadius: radius.md + 2 }, moved]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 type PaneProps = { wide: boolean; detailId: string | null; onOpen?: (id: string) => void };
 
 function ListPane({ wide, detailId, onOpen }: PaneProps) {
@@ -70,21 +117,38 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const [selFor, setSelFor] = useState(listId);
   if (selFor !== listId) { setSelFor(listId); setSelecting(false); setPicked([]); }
 
+  const mode = current?.sortMode ?? 'smart';
   const mine = useMemo(() => tasks.filter((t) => t.listId === listId), [tasks, listId]);
-  const list = useMemo(() => visibleTasks(mine, filter, now), [mine, filter, now]);
+  const list = useMemo(() => visibleTasks(mine, filter, now, mode), [mine, filter, now, mode]);
   const done = mine.filter((t) => t.done).length;
   const total = mine.length;
   const todayCount = mine.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now))).length;
   const itemList = isItemList(current?.name ?? '');
-  const pieces = useMemo(() => splitTasks(text, { itemList }), [text, itemList]);
+  const split = useMemo(() => splitTasks(text, { itemList }), [text, itemList]);
+  // "Keep as one": add the text as a single task instead of splitting it (resets once the field is empty)
+  const [whole, setWhole] = useState(false);
+  if (whole && !text.trim()) setWhole(false);
+  const pieces = whole ? [text.trim()] : split;
+  const [focused, setFocused] = useState(false);
   const composer = useRef<TextInputInstance>(null);
   const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
   const hasExtras = pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high'));
+  // the add field stands out: a light fill in both themes, with a lime ring while typing
+  const field = { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
 
   // new tasks light up briefly and scroll into view, since the smart order can place them further down
   const scroller = useRef<ScrollViewInstance>(null);
   const rowY = useRef(new Map<string, number>());
-  const [fresh, setFresh] = useState<string[]>([]);
+  // a task picked in the calendar or the week panel lights up here (it may be picked before this pane opens)
+  const [fresh, setFresh] = useState<string[]>(() => { const f = useUI.getState().focusTask; return f ? [f] : []; });
+  useEffect(() => {
+    if (useUI.getState().focusTask) useUI.setState({ focusTask: null });
+    return useUI.subscribe((st) => {
+      if (!st.focusTask) return;
+      setFresh([st.focusTask]);
+      useUI.setState({ focusTask: null });
+    });
+  }, []);
   useEffect(() => {
     if (!fresh.length) return;
     const scroll = setTimeout(() => {
@@ -96,7 +160,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   }, [fresh]);
 
   const submit = () => {
-    const made = addMany(pieces, listId);
+    const made = addMany(pieces, listId, mode === 'manual' ? { position: topPosition(mine) - pieces.length } : undefined);
     // stay in the field, so items can go in one after another (the + button would otherwise take the focus, and
     // the web blurs a field just after Enter)
     composer.current?.focus();
@@ -106,6 +170,81 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
     if (filter !== 'all') setFilter('all');
     setFresh(made.map((t) => t.id));
     if (made.length > 1) showToast({ message: `Added ${made.length} tasks to ${current?.name ?? 'this list'}` });
+  };
+
+  // ---- drag to reorder, or onto a list on the shelf ----
+  const ty = useSharedValue(0);
+  const rowH = useRef(new Map<string, number>());
+  const listRef = useRef(list);
+  useLayoutEffect(() => { listRef.current = list; });
+  type Drag = { id: string; to: number; lineY: number | null };
+  const drag = useRef<Drag | null>(null);
+  const [dragging, setDragging] = useState<Drag | null>(null);
+  const over = useDrag((s) => s.overList);
+
+  const reorder = useCallback((id: string, to: number) => {
+    const shown = listRef.current;
+    const positions = orderMove(shown, id, to);
+    if (!positions.size) return;
+    if (useLists.getState().lists.find((l) => l.id === listId)?.sortMode !== 'manual') useLists.getState().setSortMode(listId, 'manual');
+    useTasks.getState().setPositions(positions);
+  }, [listId]);
+
+  const onDragStart = useCallback((id: string) => {
+    const from = listRef.current.findIndex((t) => t.id === id);
+    drag.current = { id, to: from, lineY: null };
+    setDragging(drag.current);
+    useDrag.setState({ taskId: id, overList: null });
+    if (wide) measureTargets();
+  }, [wide]);
+
+  const onDragMove = useCallback((dy: number, x: number, y: number) => {
+    const d = drag.current;
+    if (!d) return;
+    const hit = wide ? listAt(x, y) : null;
+    const overList = hit && hit !== listId ? hit : null;
+    if (useDrag.getState().overList !== overList) useDrag.setState({ overList });
+    // where it would land: how many other rows sit above the dragged row's middle
+    const mid = (rowY.current.get(d.id) ?? 0) + dy + (rowH.current.get(d.id) ?? 0) / 2;
+    const rest = listRef.current.filter((t) => t.id !== d.id);
+    const to = rest.filter((t) => (rowY.current.get(t.id) ?? 0) + (rowH.current.get(t.id) ?? 0) / 2 < mid).length;
+    if (to === d.to) return;
+    // the lime line shows where it will land (none when it would land where it started)
+    const from = listRef.current.findIndex((t) => t.id === d.id);
+    const at = rest[to];
+    const last = rest[rest.length - 1];
+    d.to = to;
+    d.lineY = to === from ? null : at ? (rowY.current.get(at.id) ?? 0) - 6 : last ? (rowY.current.get(last.id) ?? 0) + (rowH.current.get(last.id) ?? 0) - 6 : null;
+    setDragging({ ...d });
+  }, [wide, listId]);
+
+  const onDragEnd = useCallback(() => {
+    const d = drag.current;
+    const target = useDrag.getState().overList;
+    drag.current = null;
+    setDragging(null);
+    useDrag.setState({ taskId: null, overList: null });
+    ty.set(0);
+    if (!d) return;
+    if (target) {
+      const name = useLists.getState().lists.find((l) => l.id === target)?.name ?? 'that list';
+      useTasks.getState().moveTo([d.id], target);
+      showToast({ message: `Moved to ${name}`, action: { label: 'Undo', run: () => useTasks.getState().moveTo([d.id], listId) } });
+      return;
+    }
+    reorder(d.id, d.to);
+  }, [listId, reorder, showToast, ty]);
+
+  const onStep = useCallback((id: string, by: number) => {
+    const from = listRef.current.findIndex((t) => t.id === id);
+    if (from >= 0) reorder(id, from + by);
+  }, [reorder]);
+
+  const setOrder = (next: 'smart' | 'manual') => {
+    if (next === mode) return;
+    // the first switch to "Mine" starts from the order on screen
+    if (next === 'manual' && unordered(mine)) useTasks.getState().setPositions(seed(list));
+    useLists.getState().setSortMode(listId, next);
   };
 
   const onDelete = useCallback((id: string) => {
@@ -155,16 +294,20 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             style={styles.titleBtn}
           >
             <ListDot color={current?.color ?? 'violet'} size={16} />
-            <Text style={[styles.title, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
+            <Text style={[styles.title, !wide && styles.titleNarrow, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
             {wide ? null : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
           </Pressable>
-          <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
-            style={[styles.pill, styles.newPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
-            <Text style={[styles.chipText, { color: c.onAccent }]}>+ List</Text>
+          <Bouncy accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
+            style={[styles.iconPill, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <CalendarIcon size={16} color={c.ink} />
           </Bouncy>
-          <Bouncy accessibilityRole="button" onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
-            style={[styles.pill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
-            <Text style={[styles.chipText, { color: selecting ? c.inverseInk : c.ink }]}>{selecting ? 'Done' : 'Select'}</Text>
+          <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
+            style={[wide ? [styles.pill, styles.newPill] : styles.iconPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
+            <Text style={[styles.chipText, { color: c.onAccent }, !wide && styles.iconText]}>{wide ? '+ List' : '+'}</Text>
+          </Bouncy>
+          <Bouncy accessibilityRole="button" accessibilityLabel={selecting ? 'Done selecting' : 'Select tasks'} onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
+            style={[wide || selecting ? styles.pill : styles.iconPill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
+            <Text style={[styles.chipText, { color: selecting ? c.inverseInk : c.ink }, !wide && !selecting && styles.iconText]}>{selecting ? 'Done' : wide ? 'Select' : '✓'}</Text>
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel="List actions" aria-expanded={menuOpen} onPress={() => setMenuOpen(!menuOpen)}
             style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
@@ -207,6 +350,14 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
               </Bouncy>
             );
           })}
+          <View style={styles.orderToggle} accessibilityRole="radiogroup" accessibilityLabel="Order">
+            {(['smart', 'manual'] as const).map((m) => (
+              <Bouncy key={m} accessibilityRole="radio" aria-checked={mode === m} accessibilityLabel={m === 'smart' ? 'Smart order' : 'My order'} onPress={() => setOrder(m)}
+                style={[styles.orderChip, { borderColor: c.edge, backgroundColor: mode === m ? c.ink : c.card }]}>
+                <Text style={[styles.orderText, { color: mode === m ? c.inverseInk : c.ink }]}>{m === 'smart' ? 'Smart' : 'Mine'}</Text>
+              </Bouncy>
+            ))}
+          </View>
           {filter === 'done' && done > 0 ? (
             <Bouncy onPress={() => { const n = clearDone(listId); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); }}
               accessibilityRole="button" style={[styles.chip, { borderColor: c.edge, marginLeft: 'auto' }]}>
@@ -235,11 +386,25 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             </View>
             <View ref={useTourTarget('tasks.list')} style={{ minHeight: 60 }}>
               {list.map((t, i) => (
-                <View key={t.id} onLayout={(e) => { rowY.current.set(t.id, e.nativeEvent.layout.y); }}>
-                  <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
-                    selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)} />
+                <View key={t.id} onLayout={(e) => { rowY.current.set(t.id, e.nativeEvent.layout.y); rowH.current.set(t.id, e.nativeEvent.layout.height); }}
+                  style={dragging?.id === t.id ? { zIndex: 20 } : null}>
+                  <DragRow dragging={dragging?.id === t.id} ty={ty}>
+                    {selecting ? null : <DragHandle task={t} onStart={onDragStart} onMove={onDragMove} onEnd={onDragEnd} onStep={onStep} ty={ty} />}
+                    <View style={{ flex: 1 }}>
+                      <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
+                        selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)} />
+                    </View>
+                  </DragRow>
                 </View>
               ))}
+              {dragging && !over && dragging.lineY != null ? (
+                <View style={[styles.dropLine, { top: dragging.lineY, backgroundColor: c.lime, borderColor: c.edge, pointerEvents: 'none' }]} aria-hidden />
+              ) : null}
+              {dragging && over ? (
+                <View style={[styles.dropNote, { backgroundColor: c.lime, borderColor: c.edge, pointerEvents: 'none' }]}>
+                  <Text style={[styles.previewText, { color: c.onAccent }]}>Drop to move to {useLists.getState().lists.find((l) => l.id === over)?.name}</Text>
+                </View>
+              ) : null}
               {list.length === 0 ? (
                 <Animated.View entering={FadeIn} style={[styles.empty, { borderColor: c.muted }]}>
                   <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>
@@ -262,9 +427,21 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
-                ? `Adds ${pieces.length} tasks`
+                ? `Adds ${pieces.length} ${itemList ? 'items' : 'tasks'}`
                 : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null].filter(Boolean).join('  ·  ')}
             </Text>
+            {pieces.length > 1 ? (
+              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as one task" onPress={() => { setWhole(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onAccent }]}>
+                <Text style={[styles.previewText, { color: c.lime }]}>Keep as one ✕</Text>
+              </Bouncy>
+            ) : null}
+          </Animated.View>
+        ) : whole && split.length > 1 ? (
+          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.card, borderColor: c.edge }]}>
+            <Text style={[styles.previewText, { color: c.ink }]}>As one task</Text>
+            <Bouncy accessibilityRole="button" accessibilityLabel={`Split into ${split.length}`} onPress={() => { setWhole(false); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.ink }]}>
+              <Text style={[styles.previewText, { color: c.inverseInk }]}>Split into {split.length}</Text>
+            </Bouncy>
           </Animated.View>
         ) : null}
         <View ref={useTourTarget('tasks.composer')} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: `3px 3px 0px ${c.edge}` }]}>
@@ -274,12 +451,14 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             onChangeText={setText}
             onSubmitEditing={submit}
             placeholder={`Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
-            placeholderTextColor={c.muted}
+            placeholderTextColor={field.hint}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             returnKeyType="done"
             submitBehavior="submit"
             blurOnSubmit={false}
             accessibilityLabel={`New task in ${current?.name ?? 'this list'}`}
-            style={[styles.input, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+            style={[styles.input, { color: field.ink, borderColor: c.edge, backgroundColor: field.bg }, focused && { boxShadow: `0px 0px 0px 3px ${c.lime}` }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />
           <Bouncy
             accessibilityRole="button"
@@ -297,7 +476,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
 }
 
 /** Desktop: everything about the selected task. */
-function Details({ id }: { id: string | null }) {
+function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
   const c = useTheme();
   const currentId = useLists((s) => selectCurrent(s)?.id);
   // only tasks on the open list show here, so switching lists clears the pane
@@ -305,7 +484,11 @@ function Details({ id }: { id: string | null }) {
   const list = useLists((s) => s.lists.find((l) => l.id === task?.listId));
   const showToast = useUI((s) => s.showToast);
   if (!task) {
-    return <Text style={[type.small, { color: c.muted, marginTop: 6 }]}>Pick a task to see its details here.</Text>;
+    return (
+      <Pressable accessibilityRole="button" onPress={onClose}>
+        <Text style={[type.small, { color: c.muted, marginTop: 6 }]}>That task isn{"\u2019"}t on this list. Show your week.</Text>
+      </Pressable>
+    );
   }
   const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
   const field = (k: string, v: ReactNode) => (
@@ -316,8 +499,7 @@ function Details({ id }: { id: string | null }) {
   );
   return (
     <ScrollView>
-      <Text style={[type.label, { color: c.muted }]}>Task</Text>
-      <Text style={[type.title, { color: c.ink, marginTop: 4, marginBottom: 14 }]}>{task.title}</Text>
+      <Text style={[type.title, { color: c.ink, marginBottom: 14 }]}>{task.title}</Text>
       {field('List', (
         <View style={[styles.detailList]}>
           <ListDot color={list?.color ?? 'violet'} size={10} />
@@ -352,37 +534,99 @@ function Details({ id }: { id: string | null }) {
 export const WIDE = 768;
 export const ROOMY = 1200;
 
+/** Shelf folded to a rail: list dots to switch lists, and buttons to unfold or open the calendar. */
+function ShelfRail() {
+  const c = useTheme();
+  const all = useLists((s) => s.lists);
+  const lists = useMemo(() => all.filter((l) => l.archivedAt == null), [all]);
+  const currentId = useLists((s) => selectCurrent(s)?.id);
+  return (
+    <View style={[styles.rail, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
+      <Bouncy accessibilityRole="button" accessibilityLabel="Show your shelf" onPress={() => useUI.getState().setFolded({ shelf: false })} style={[styles.foldBtn, { borderColor: c.edge }]}>
+        <Chevron size={14} color={c.ink} />
+      </Bouncy>
+      {lists.map((l) => (
+        <Bouncy key={l.id} accessibilityRole="button" accessibilityLabel={`Open ${l.name}`} aria-selected={l.id === currentId} onPress={() => { useLists.getState().select(l.id); useUI.getState().closeCalendar(); }}
+          style={{ width: 20, height: 20, borderRadius: 10, borderWidth: l.id === currentId ? 3 : 1.5, borderColor: c.edge, backgroundColor: listSwatch(l.color, c.mode).fill }} />
+      ))}
+      <View style={{ flex: 1 }} />
+      <Bouncy accessibilityRole="button" accessibilityLabel="Open the calendar" onPress={() => useUI.getState().openCalendar('month', Date.now(), null)} style={[styles.foldBtn, { borderColor: c.edge }]}>
+        <CalendarIcon size={14} color={c.ink} />
+      </Bouncy>
+    </View>
+  );
+}
+
 export function TasksScreen() {
   const c = useTheme();
   const { width } = useWindowDimensions();
   const [detailId, setDetailId] = useState<string | null>(null);
+  const calendar = useUI((s) => s.calendar);
+  const shelfFolded = useUI((s) => s.shelfFolded);
+  const sideFolded = useUI((s) => s.sideFolded);
   const date = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const roomy = width >= ROOMY;
+
+  // a task picked in the calendar or the week: open its list, close the calendar, light it up (and show its details)
+  const openTask: OpenTask = useCallback((t: Task) => {
+    useLists.getState().select(t.listId);
+    useUI.getState().closeCalendar();
+    useUI.setState({ focusTask: t.id });
+    if (roomy) setDetailId(t.id);
+  }, [roomy]);
 
   if (width < WIDE) {
     return (
       <View style={{ flex: 1 }}>
         <Header label={date} />
-        <ListPane wide={false} detailId={null} />
+        {calendar ? <View style={[styles.pad, { flex: 1 }]}><CalendarView onOpen={openTask} /></View> : <ListPane wide={false} detailId={null} />}
       </View>
     );
   }
-  const roomy = width >= ROOMY;
   return (
     <View style={{ flex: 1 }}>
       <Header label={date} />
       <View style={styles.panes}>
-        <View style={[styles.side, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
-          <Text style={[type.title, { color: c.ink, marginBottom: 10 }]} accessibilityRole="header">Your shelf</Text>
-          <ScrollView showsVerticalScrollIndicator={false}><ShelfBody /></ScrollView>
-        </View>
-        <View style={styles.main}>
-          <ListPane wide detailId={roomy ? detailId : null} onOpen={roomy ? setDetailId : undefined} />
-        </View>
-        {roomy ? (
-          <View style={[styles.side, styles.details, { borderColor: c.edge, backgroundColor: c.card }]}>
-            <Details id={detailId} />
+        {shelfFolded ? <ShelfRail /> : (
+          <View style={[styles.side, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
+            <View style={styles.sideHead}>
+              <Text style={[type.title, { color: c.ink, flex: 1 }]} accessibilityRole="header">Your shelf</Text>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Fold the shelf" onPress={() => useUI.getState().setFolded({ shelf: true })} style={[styles.foldBtn, { borderColor: c.edge }]}>
+                <Chevron dir="left" size={14} color={c.ink} />
+              </Bouncy>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <ShelfBody />
+              <MiniCalendar />
+            </ScrollView>
           </View>
-        ) : null}
+        )}
+        <View style={[styles.main, (shelfFolded || sideFolded) && styles.mainRoomy, calendar && styles.mainWide]}>
+          {calendar ? <CalendarView onOpen={openTask} /> : <ListPane wide detailId={roomy ? detailId : null} onOpen={roomy ? setDetailId : undefined} />}
+        </View>
+        {roomy ? (sideFolded ? (
+          <View style={[styles.rail, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <Bouncy accessibilityRole="button" accessibilityLabel="Show the side panel" onPress={() => useUI.getState().setFolded({ side: false })} style={[styles.foldBtn, { borderColor: c.edge }]}>
+              <Chevron dir="left" size={14} color={c.ink} />
+            </Bouncy>
+            <WeekStrip vertical onPress={() => { useUI.getState().setFolded({ side: false }); setDetailId(null); }} />
+          </View>
+        ) : (
+          <View style={[styles.side, styles.details, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <View style={styles.sideHead}>
+              <Text style={[type.label, { color: c.muted, flex: 1 }]}>{detailId ? 'Task' : 'Your week'}</Text>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Fold the side panel" onPress={() => useUI.getState().setFolded({ side: true })} style={[styles.foldBtn, { borderColor: c.edge }]}>
+                <Chevron size={14} color={c.ink} />
+              </Bouncy>
+            </View>
+            {detailId ? (
+              <View style={{ flex: 1 }}>
+                <View style={{ flex: 1 }}><Details id={detailId} onClose={() => setDetailId(null)} /></View>
+                <WeekStrip onPress={() => setDetailId(null)} />
+              </View>
+            ) : <WeekAgenda onOpen={openTask} />}
+          </View>
+        )) : null}
       </View>
     </View>
   );
@@ -399,6 +643,20 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.black, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, flexShrink: 1 },
   chev: { fontFamily: font.black, fontSize: 18 },
   newPill: { paddingHorizontal: 10 },
+  iconText: { fontSize: 16, lineHeight: 18 },
+  titleNarrow: { fontSize: 26, lineHeight: 30 },
+  iconPill: { width: 34, height: 34, borderRadius: 17, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
+  orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },
+  orderText: { fontFamily: font.bold, fontSize: 11 },
+  keepBtn: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 },
+  grip: { width: 22, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', marginBottom: 10 },
+  dragRow: { flexDirection: 'row', alignItems: 'stretch' },
+  dropLine: { position: 'absolute', left: 0, right: 0, height: 5, borderRadius: 3, borderWidth: 1 },
+  dropNote: { position: 'absolute', top: 4, alignSelf: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  rail: { width: 46, borderWidth: stroke, borderRadius: radius.lg, paddingVertical: 10, alignItems: 'center', gap: 12, marginBottom: 6 },
+  foldBtn: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  sideHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   pill: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   menu: { position: 'absolute', top: '100%', right: 0, marginTop: 6, minWidth: 180, borderWidth: stroke, borderRadius: 14, paddingVertical: 6, zIndex: 11 },
   menuItem: { paddingVertical: 9, paddingHorizontal: 16 },
@@ -410,6 +668,8 @@ const styles = StyleSheet.create({
   side: { width: 280, borderWidth: stroke, borderRadius: radius.lg, padding: 14, marginBottom: 6 },
   details: { width: 300 },
   main: { flex: 1, maxWidth: 640 },
+  mainWide: { maxWidth: 1100 },
+  mainRoomy: { maxWidth: 860 },
   detailList: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   sheetPad: { flex: 1, paddingLeft: 16, paddingRight: 21, paddingBottom: 6 },
   sheet: { flex: 1, borderWidth: stroke, borderRadius: radius.lg, overflow: 'hidden' },
@@ -426,7 +686,7 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: font.bold, fontSize: 13 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
   composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10 },
-  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6 },
+  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6 },
   previewText: { fontFamily: font.bold, fontSize: 12 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
   input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 15 },

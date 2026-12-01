@@ -105,8 +105,8 @@ const ownItems = () => ({
 
 /** Pulls rows changed since the last pull; returns how many live (not deleted) rows arrived. */
 const COLS: Record<Table, string> = {
-  lists: 'id, name, color, emoji, kind, position, archived_at, created_at, updated_at, deleted_at, server_updated_at',
-  tasks: 'id, list_id, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
+  lists: 'id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at, server_updated_at',
+  tasks: 'id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
   notes: 'id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
 };
 

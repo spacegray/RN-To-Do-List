@@ -49,6 +49,19 @@ type UIState = {
   shelfFlash: string | null;
   flashShelf: (id: string | null) => void;
   setShelfLook: (l: ShelfLook) => void;
+  /** wide screens: the shelf and the right panel fold to slim rails (saved) */
+  shelfFolded: boolean;
+  sideFolded: boolean;
+  setFolded: (p: { shelf?: boolean; side?: boolean }) => void;
+  /** the calendar in the middle pane: month or week, or closed (not saved) */
+  calendar: 'month' | 'week' | null;
+  /** the day the calendar is looking at, and the day picked in it */
+  calendarAt: number;
+  calendarDay: number | null;
+  openCalendar: (view?: 'month' | 'week', at?: number, day?: number | null) => void;
+  closeCalendar: () => void;
+  /** a task to light up and scroll to in the list (from the calendar or the week panel) */
+  focusTask: string | null;
   setShelfOpen: (open: boolean) => void;
   setTab: (t: Tab) => void;
   setTheme: (t: ThemePref) => void;
@@ -90,6 +103,17 @@ export const useUI = create<UIState>()(
       shelfFlash: null,
       flashShelf: (shelfFlash) => set({ shelfFlash }),
       setShelfLook: (shelfLook) => set({ shelfLook }),
+      shelfFolded: false,
+      sideFolded: false,
+      setFolded: ({ shelf, side }) => set((s) => ({ shelfFolded: shelf ?? s.shelfFolded, sideFolded: side ?? s.sideFolded })),
+      calendar: null,
+      calendarAt: Date.now(),
+      calendarDay: null,
+      openCalendar: (view, at, day) => set((s) => ({
+        calendar: view ?? s.calendar ?? 'month', calendarAt: at ?? s.calendarAt, calendarDay: day === undefined ? s.calendarDay : day,
+      })),
+      closeCalendar: () => set({ calendar: null, calendarDay: null }),
+      focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       setTab: (tab) => set({ tab, tourStep: 0 }),
       setTheme: (theme) => set({ theme }),
@@ -119,8 +143,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook }) =>
-        ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook }),
+      partialize: ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
+        ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
     }),
   ),
 );

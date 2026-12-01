@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, dedupeById, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
 const task = (id: string, changedAt: number, extra: Partial<LocalTask> = {}): LocalTask => ({
-  id, listId: 'list-a', title: `Task ${id}`, done: false, due: null, tag: null, priority: 'normal',
+  id, listId: 'list-a', position: 0, title: `Task ${id}`, done: false, due: null, tag: null, priority: 'normal',
   createdAt: 1000, completedAt: null, changedAt, notifId: null, fired: false, ...extra,
 });
 const keep = (r: LocalTask, l?: LocalTask) => keepTaskDevice(r, l);
@@ -98,6 +98,7 @@ test('task rows round-trip', () => {
   const t = task(randomUUID(), Date.UTC(2026, 10, 27, 9), { due: Date.UTC(2026, 10, 28, 14), tag: 'work', priority: 'high' });
   const row = taskToRow(t, 'user');
   assert.equal(row.list_id, 'list-a', 'a task goes up with its own list');
+  assert.equal(rowToTask({ ...row, position: 512 }).item.position, 512);
   assert.equal(row.due_at, '2026-11-28T14:00:00.000Z');
   const back = rowToTask(row, Date.UTC(2026, 10, 27)).item;
   assert.equal(back.due, t.due);
@@ -113,18 +114,19 @@ test('a task with no list yet falls back to the given list', () => {
 });
 
 test('list rows round-trip, and unknown colours or kinds fall back safely', () => {
-  const l: TaskList = { id: randomUUID(), name: 'Bio 201', color: 'coral', emoji: null, kind: 'school', position: 2, archivedAt: Date.UTC(2026, 10, 30), createdAt: 1000, changedAt: 2000 };
+  const l: TaskList = { id: randomUUID(), name: 'Bio 201', color: 'coral', emoji: null, kind: 'school', position: 2, sortMode: 'manual', archivedAt: Date.UTC(2026, 10, 30), createdAt: 1000, changedAt: 2000 };
   const row = listToRow(l, 'user');
   assert.equal(row.archived_at, '2026-11-30T00:00:00.000Z');
   assert.deepEqual(rowToList(row).item, l);
-  const odd = rowToList({ ...row, color: 'neon', kind: 'hobby' }).item;
+  const odd = rowToList({ ...row, color: 'neon', kind: 'hobby', sort_mode: 'random' }).item;
+  assert.equal(odd.sortMode, 'smart');
   assert.equal(odd.color, 'violet');
   assert.equal(odd.kind, 'personal');
   assert.equal(listToRow({ ...l, name: '' }, 'u').name, 'Untitled list');
 });
 
 test('a list pulled from the account keeps knowing it was this device\'s starter', () => {
-  const l: TaskList = { id: 'a', name: 'Tasks', color: 'violet', emoji: null, kind: 'personal', position: 0, archivedAt: null, createdAt: 1, changedAt: 5 };
+  const l: TaskList = { id: 'a', name: 'Tasks', color: 'violet', emoji: null, kind: 'personal', position: 0, sortMode: 'smart', archivedAt: null, createdAt: 1, changedAt: 5 };
   assert.equal(keepListDevice(l, { ...l, starter: true }).starter, true);
   assert.equal(keepListDevice(l, undefined).starter, undefined);
 });
@@ -181,4 +183,19 @@ test('"Add them to my account" copies everything with new IDs and keeps tasks on
   assert.equal(r.tasks[1].listId, r.lists[0].id);
   assert.equal(r.lists[0].starter, undefined, 'a copied list is never folded away');
   assert.ok([...r.lists, ...r.tasks, ...r.notes].every((x) => x.changedAt === 500));
+});
+
+test('a task deleted here but not sent yet is not pulled back from the server', () => {
+  const sent = { a: 10 };
+  const r = applyPull([], [{ item: task('a', 10), deleted: false }], sent, keep);
+  assert.equal(r.items.length, 0);
+  const edited = applyPull([], [{ item: task('a', 20), deleted: false }], sent, keep);
+  assert.equal(edited.items.length, 1, 'an edit made elsewhere after the last send still comes back');
+});
+
+test('dedupeById keeps one copy, the newest', () => {
+  const out = dedupeById([task('a', 1), task('b', 1), task('a', 5)]);
+  assert.deepEqual(out.map((t) => [t.id, t.changedAt]), [['b', 1], ['a', 5]]);
+  const same = [task('a', 1)];
+  assert.equal(dedupeById(same), same);
 });

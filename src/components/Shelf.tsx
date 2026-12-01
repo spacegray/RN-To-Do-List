@@ -8,6 +8,7 @@ import { Close, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, radius, stroke, type } from '../theme/tokens';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
+import { dropTarget, useDrag } from './drag';
 import { useTasks } from '../store/tasks';
 import { useUI, type ShelfLook } from '../store/ui';
 import {
@@ -79,7 +80,8 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
     const t = setTimeout(() => useUI.getState().flashShelf(null), 2500);
     return () => clearTimeout(t);
   }, [flash]);
-  const props = { active, saved, counts, currentId: current?.id, act, picked, setPicked, flash };
+  const over = useDrag((s) => s.overList);
+  const props = { active, saved, counts, currentId: current?.id, act, picked, setPicked, flash, over };
 
   return (
     <View>
@@ -106,18 +108,22 @@ type LookProps = {
   act: ReturnType<typeof useShelfActions>; picked: string | null; setPicked: (id: string | null) => void;
   /** a list just saved to the shelf, shown lit up */
   flash: string | null;
+  /** the list a dragged task is over (it moves there on drop) */
+  over: string | null;
 };
 
-function ListLook({ active, saved, counts, currentId, act, flash }: LookProps) {
+function ListLook({ active, saved, counts, currentId, act, flash, over }: LookProps) {
   const c = useTheme();
   const row = (l: TaskList, isSaved: boolean) => {
     const n = counts[l.id] ?? { done: 0, total: 0 };
     const on = l.id === currentId;
     return (
-      <View key={l.id}>
+      <View key={l.id} ref={isSaved ? undefined : dropTarget(l.id)}>
         <Bouncy accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done${isSaved ? ', saved' : ''}`}
           aria-selected={on} onPress={() => (isSaved ? act.takeOut(l.id) : act.open(l.id))} scaleTo={0.98}
-          style={[styles.listRow, l.id === flash
+          style={[styles.listRow, l.id === over
+            ? { borderColor: c.lime, backgroundColor: c.card, borderStyle: 'dashed' }
+            : l.id === flash
             ? { borderColor: c.violet, backgroundColor: c.card }
             : { borderColor: on ? c.edge : 'transparent', backgroundColor: on ? c.card : 'transparent', opacity: isSaved ? 0.8 : 1 }]}>
           <ListDot color={l.color} />
@@ -149,14 +155,14 @@ function ListLook({ active, saved, counts, currentId, act, flash }: LookProps) {
   );
 }
 
-function Spine({ l, counts, lifted, faded, onPress }: { l: TaskList; counts: LookProps['counts']; lifted: boolean; faded?: boolean; onPress: () => void }) {
+function Spine({ l, counts, lifted, faded, onPress, over }: { l: TaskList; counts: LookProps['counts']; lifted: boolean; faded?: boolean; onPress: () => void; over?: boolean }) {
   const c = useTheme();
   const n = counts[l.id] ?? { done: 0, total: 0 };
   const h = 104 + Math.min(n.total, 10) * 3;
   const sw = listSwatch(faded ? 'taupe' : l.color, c.mode);
   return (
-    <Bouncy accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={lifted} onPress={onPress} scaleTo={0.96}
-      style={[styles.spine, { height: h, backgroundColor: sw.fill, borderColor: c.edge, transform: [{ translateY: lifted ? -8 : 0 }] }]}>
+    <Bouncy ref={faded ? undefined : dropTarget(l.id)} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={lifted} onPress={onPress} scaleTo={0.96}
+      style={[styles.spine, { height: h, backgroundColor: sw.fill, borderColor: over ? c.lime : c.edge, borderWidth: over ? 3 : stroke, transform: [{ translateY: lifted || over ? -8 : 0 }] }]}>
       <View style={[styles.spineBand, { height: n.total ? Math.round((n.done / n.total) * 30) : 0 }]} />
       <View style={[styles.spineTextBox, { width: h - 14, transform: [{ rotate: '-90deg' }] }]}>
         <Text style={[styles.spineText, { color: sw.ink }]} numberOfLines={1}>{label(l)}</Text>
@@ -165,13 +171,13 @@ function Spine({ l, counts, lifted, faded, onPress }: { l: TaskList; counts: Loo
   );
 }
 
-function BookLook({ active, saved, counts, currentId, act, picked, setPicked, flash }: LookProps) {
+function BookLook({ active, saved, counts, currentId, act, picked, setPicked, flash, over }: LookProps) {
   const c = useTheme();
   const plank = <View style={[styles.plank, { borderColor: c.edge }]} />;
   return (
     <View>
       <View style={styles.books}>
-        {active.map((l) => <Spine key={l.id} l={l} counts={counts} lifted={l.id === currentId} onPress={() => act.open(l.id)} />)}
+        {active.map((l) => <Spine key={l.id} l={l} counts={counts} lifted={l.id === currentId} over={l.id === over} onPress={() => act.open(l.id)} />)}
         <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={act.add} style={[styles.spine, styles.addSpine, { borderColor: c.edge }]}>
           <Text style={[styles.plus, { color: c.ink }]}>+</Text>
         </Bouncy>
@@ -191,7 +197,7 @@ function BookLook({ active, saved, counts, currentId, act, picked, setPicked, fl
   );
 }
 
-function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked, flash }: LookProps) {
+function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked, flash, over }: LookProps) {
   const c = useTheme();
   const [savedOpen, setSavedOpen] = useState(false);
   // a list just saved opens the Saved drawer, and it stays open (derived during render, no extra pass)
@@ -217,9 +223,9 @@ function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked,
                   const sw = listSwatch(isSaved ? 'taupe' : l.color, c.mode);
                   const on = isSaved ? l.id === picked || l.id === flash : l.id === currentId;
                   return (
-                    <Bouncy key={l.id} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={on}
+                    <Bouncy key={l.id} ref={isSaved ? undefined : dropTarget(l.id)} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={on}
                       onPress={() => (isSaved ? setPicked(picked === l.id ? null : l.id) : act.open(l.id))}
-                      style={[styles.file, { backgroundColor: sw.fill, borderColor: l.id === flash ? c.violet : c.edge, borderWidth: on ? 3 : stroke }]}>
+                      style={[styles.file, { backgroundColor: sw.fill, borderColor: l.id === over ? c.lime : l.id === flash ? c.violet : c.edge, borderWidth: on || l.id === over ? 3 : stroke }]}>
                       <Text style={[styles.fileText, { color: sw.ink }]} numberOfLines={1}>{label(l)} · {n.done}/{n.total}</Text>
                     </Bouncy>
                   );

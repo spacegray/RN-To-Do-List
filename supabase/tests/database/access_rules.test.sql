@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(23);
 
 -- Two users. Creating them fires handle_new_user (profile, settings and a "Tasks" list).
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -72,6 +72,11 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.lists (name, kind) values ('Side gig', 'hobby') $$,
   '23514', null, 'a list kind must be personal, work or school');
+
+select is((select sort_mode from public.lists where name = 'Tasks'), 'smart', 'lists start in smart order');
+select throws_ok(
+  $$ insert into public.lists (name, sort_mode) values ('Odd', 'random') $$,
+  '23514', null, 'a list order must be smart or manual');
 
 select lives_ok(
   $$ update public.profiles set display_name = 'Ana B.' where id = '11111111-1111-1111-1111-111111111111' $$,

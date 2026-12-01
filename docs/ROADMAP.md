@@ -96,7 +96,7 @@ this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work
 | Optional "what helps you" presets (ADHD, dyslexia, autism, Type A, neurotypical) | 🟡 | Ask about needs before diagnoses; private, encrypted, never in analytics |
 | Settings page for all of the above | 🟢 | Everything changeable later |
 | Multiple task lists, moving tasks, the shelf | — | Moved to [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3) |
-| Smart order (overdue, due soon, priority), with pinning and reset | 🟢 / 🟡 | Drag-to-reorder across web and phone is the hard part |
+| Smart order (overdue, due soon, priority), with pinning and reset | 🟢 / 🟡 | **Built:** Smart / Mine toggle, drag to reorder (mouse and touch), drag onto a shelf list to move |
 | Folders for notes | 🟢 | |
 | Location on tasks and notes, with "Open in Maps" | 🟢 | Mapbox or OpenStreetMap search |
 | Recycle bin (30 days) | 🟢 | |
@@ -145,7 +145,7 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Calendar view of tasks with due dates | 🟢 | |
+| Calendar view of tasks with due dates | 🟢 | **Built:** month and week views, mini month on the shelf, week agenda panel, add a task on a picked day |
 | Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus) |
 | Outlook and Teams calendar | 🟡 | Microsoft Graph (Plus) |
 | iCloud calendar | 🔴 | No web API; use a subscription link, or the device calendar in the phone app |

@@ -3,9 +3,10 @@ import { persist } from 'zustand/middleware';
 import { uuid } from './storage';
 import { persisted } from './persist';
 import { useTasks, type Task } from './tasks';
+import { dedupeById } from '../lib/sync';
 import {
   activeLists, canAddActive, cleanListName, fullMessage, homeStrays, isColor, isKind, nextPosition,
-  type ListColor, type ListKind, type TaskList,
+  type ListColor, type ListKind, type SortMode, type TaskList,
 } from '../lib/lists';
 
 export type { TaskList } from '../lib/lists';
@@ -30,11 +31,12 @@ type ListsState = {
   restore: (id: string) => Result;
   remove: (id: string) => Result;
   undoRemove: () => void;
+  setSortMode: (id: string, mode: SortMode) => void;
 };
 
 const starter = (): TaskList => {
   const now = Date.now();
-  return { id: uuid(), name: 'Tasks', color: 'violet', emoji: null, kind: 'personal', position: 0, archivedAt: null, createdAt: now, changedAt: now, starter: true };
+  return { id: uuid(), name: 'Tasks', color: 'violet', emoji: null, kind: 'personal', position: 0, sortMode: 'smart', archivedAt: null, createdAt: now, changedAt: now, starter: true };
 };
 
 /** Another active list to open when the current one goes away. */
@@ -56,7 +58,7 @@ export const useLists = create<ListsState>()(
           if (!canAddActive(lists)) return { ok: false, reason: fullMessage() };
           const now = Date.now();
           const list: TaskList = {
-            id: uuid(), name: cleanListName(name, lists), color, kind, emoji, position: nextPosition(lists),
+            id: uuid(), name: cleanListName(name, lists), color, kind, emoji, position: nextPosition(lists), sortMode: 'smart',
             archivedAt: null, createdAt: now, changedAt: now,
           };
           set({ lists: [...lists, list], currentId: list.id });
@@ -125,6 +127,10 @@ export const useLists = create<ListsState>()(
           return { ok: true, id };
         },
 
+        setSortMode: (id, sortMode) => set((s) => ({
+          lists: s.lists.map((l) => (l.id === id && l.sortMode !== sortMode ? { ...l, sortMode, changedAt: Date.now() } : l)),
+        })),
+
         undoRemove: () => {
           const last = get().lastDeleted;
           if (!last) return;
@@ -136,8 +142,16 @@ export const useLists = create<ListsState>()(
       };
     },
     persisted('lists', {
-      version: 1,
+      version: 2,
       partialize: ({ lists, currentId }) => ({ lists, currentId }),
+      // v2: lists remember smart or hand order
+      migrate: (saved) => {
+        const v = (saved ?? {}) as { lists?: TaskList[]; currentId?: string };
+        return {
+          lists: Array.isArray(v.lists) ? v.lists.map((l) => ({ ...l, sortMode: l.sortMode ?? 'smart' })) : [],
+          currentId: v.currentId ?? '',
+        };
+      },
     }),
   ),
 );
@@ -154,7 +168,7 @@ export function tidyLists() {
     useLists.setState({ lists: [first], currentId: first.id });
   }
   const tasks = useTasks.getState().tasks;
-  const homed = homeStrays(tasks, useLists.getState().lists);
+  const homed = homeStrays(dedupeById(tasks), useLists.getState().lists);
   if (homed !== tasks) useTasks.setState({ tasks: homed });
 }
 

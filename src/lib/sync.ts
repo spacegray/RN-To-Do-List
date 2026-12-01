@@ -7,7 +7,7 @@
  * than that, and is due to be sent as deleted when it was sent before but is gone locally.
  */
 
-import { isColor, isKind, type TaskList } from './lists.ts';
+import { isColor, isKind, isSortMode, type TaskList } from './lists.ts';
 
 export type Sent = Record<string, number>;
 export type Syncable = { id: string; changedAt: number; createdAt: number };
@@ -86,6 +86,8 @@ export function applyPull<T extends Syncable>(
       continue;
     }
     if (!mine) {
+      // deleted here and not sent yet: the server's copy is one we already had, so don't bring it back
+      if (remote.id in next && remote.changedAt <= next[remote.id]) continue;
       const item = keepDevice(remote, undefined);
       byId.set(remote.id, item);
       added.push(item);
@@ -112,6 +114,18 @@ export function applyPull<T extends Syncable>(
   return { items, sent: next, added, changed, removed };
 }
 
+/** One copy per ID (the newest change wins), in case two copies ever end up in a list. */
+export function dedupeById<T extends { id: string; changedAt: number }>(items: T[]): T[] {
+  const seen = new Map<string, number>();
+  items.forEach((it, i) => {
+    const j = seen.get(it.id);
+    if (j === undefined || items[j].changedAt < it.changedAt) seen.set(it.id, i);
+  });
+  if (seen.size === items.length) return items;
+  const keep = new Set(seen.values());
+  return items.filter((_, i) => keep.has(i));
+}
+
 // ---- First sync on a device --------------------------------------------------------------------------------------
 
 /** Daypad's starter items, if nobody has touched them since. */
@@ -128,17 +142,17 @@ const iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString
 const ms = (s: string | null) => (s == null ? null : Date.parse(s));
 
 export type LocalTask = Syncable & {
-  listId: string; title: string; done: boolean; due: number | null; tag: string | null; priority: 'low' | 'normal' | 'high';
+  listId: string; position: number; title: string; done: boolean; due: number | null; tag: string | null; priority: 'low' | 'normal' | 'high';
   completedAt: number | null; notifId: string | null; fired: boolean; sample?: boolean;
 };
 export type TaskRow = {
-  id: string; user_id: string; list_id: string; title: string; done: boolean; due_at: string | null; tag: string | null;
+  id: string; user_id: string; list_id: string; position: number; title: string; done: boolean; due_at: string | null; tag: string | null;
   priority: 'low' | 'normal' | 'high'; created_at: string; completed_at: string | null; updated_at: string; deleted_at: string | null;
 };
 
 /** `fallbackListId` is only used for a task that has no list yet. */
 export const taskToRow = (t: LocalTask, userId: string, fallbackListId = ''): TaskRow => ({
-  id: t.id, user_id: userId, list_id: t.listId || fallbackListId, title: t.title.slice(0, 500) || 'Untitled', done: t.done,
+  id: t.id, user_id: userId, list_id: t.listId || fallbackListId, position: t.position ?? 0, title: t.title.slice(0, 500) || 'Untitled', done: t.done,
   due_at: iso(t.due), tag: t.tag ? t.tag.slice(0, 50) : null, priority: t.priority,
   created_at: iso(t.createdAt)!, completed_at: iso(t.completedAt), updated_at: iso(t.changedAt)!, deleted_at: null,
 });
@@ -148,7 +162,7 @@ export const rowToTask = (r: Omit<TaskRow, 'user_id'>, now = Date.now()): Incomi
   return {
     deleted: r.deleted_at != null,
     item: {
-      id: r.id, listId: r.list_id, title: r.title, done: r.done, due, tag: r.tag, priority: r.priority,
+      id: r.id, listId: r.list_id, position: r.position ?? 0, title: r.title, done: r.done, due, tag: r.tag, priority: r.priority,
       createdAt: ms(r.created_at)!, completedAt: ms(r.completed_at), changedAt: ms(r.updated_at)!,
       notifId: null, fired: due != null && due <= now, // don't ring for things already due elsewhere
     },
@@ -156,13 +170,13 @@ export const rowToTask = (r: Omit<TaskRow, 'user_id'>, now = Date.now()): Incomi
 };
 
 export type ListRow = {
-  id: string; user_id: string; name: string; color: string; emoji: string | null; kind: string; position: number;
+  id: string; user_id: string; name: string; color: string; emoji: string | null; kind: string; position: number; sort_mode: string;
   archived_at: string | null; created_at: string; updated_at: string; deleted_at: string | null;
 };
 
 export const listToRow = (l: TaskList, userId: string): ListRow => ({
   id: l.id, user_id: userId, name: l.name.slice(0, 100) || 'Untitled list', color: l.color, emoji: l.emoji ? l.emoji.slice(0, 8) : null,
-  kind: l.kind, position: l.position, archived_at: iso(l.archivedAt), created_at: iso(l.createdAt)!, updated_at: iso(l.changedAt)!,
+  kind: l.kind, position: l.position, sort_mode: l.sortMode ?? 'smart', archived_at: iso(l.archivedAt), created_at: iso(l.createdAt)!, updated_at: iso(l.changedAt)!,
   deleted_at: null,
 });
 
@@ -170,7 +184,7 @@ export const rowToList = (r: Omit<ListRow, 'user_id'>): Incoming<TaskList> => ({
   deleted: r.deleted_at != null,
   item: {
     id: r.id, name: r.name, color: isColor(r.color) ? r.color : 'violet', emoji: r.emoji, kind: isKind(r.kind) ? r.kind : 'personal',
-    position: r.position, archivedAt: ms(r.archived_at), createdAt: ms(r.created_at)!, changedAt: ms(r.updated_at)!,
+    position: r.position, sortMode: isSortMode(r.sort_mode) ? r.sort_mode : 'smart', archivedAt: ms(r.archived_at), createdAt: ms(r.created_at)!, changedAt: ms(r.updated_at)!,
   },
 });
 

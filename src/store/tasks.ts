@@ -10,6 +10,8 @@ export type Task = {
   id: string;
   /** the list it's on ('' until one is assigned: see tidyLists) */
   listId: string;
+  /** place in a hand-ordered list (lower first); unused in smart order */
+  position: number;
   title: string;
   done: boolean;
   due: number | null;
@@ -33,7 +35,9 @@ type TasksState = {
   lastDeleted: { task: Task; index: number } | null;
   add: (input: string, listId: string) => Task | null;
   /** several at once ("Buy stamps. Call the bank"), shown in the order they were typed */
-  addMany: (inputs: string[], listId: string) => Task[];
+  addMany: (inputs: string[], listId: string, opts?: { position?: number; due?: (parsedDue: number | null) => number | null; now?: Date }) => Task[];
+  /** saves hand-order positions (from lib/order) */
+  setPositions: (positions: Map<string, number>) => void;
   toggle: (id: string) => void;
   rename: (id: string, title: string) => void;
   cyclePriority: (id: string) => void;
@@ -60,7 +64,7 @@ const seed = (): Task[] => {
     if (d.getTime() < now) d.setDate(d.getDate() + 1);
     return d.getTime();
   };
-  const base = { listId: '', completedAt: null, notifId: null, fired: false, createdAt: now, changedAt: now, sample: true };
+  const base = { listId: '', position: 0, completedAt: null, notifId: null, fired: false, createdAt: now, changedAt: now, sample: true };
   return [
     { ...base, id: uuid(), title: 'Send the café invoice', done: false, due: at(14), tag: 'work', priority: 'high' },
     { ...base, id: uuid(), title: 'Pick up film from the lab', done: false, due: null, tag: 'errands', priority: 'normal' },
@@ -79,13 +83,14 @@ export const useTasks = create<TasksState>()(
 
       add: (input, listId) => get().addMany([input], listId)[0] ?? null,
 
-      addMany: (inputs, listId) => {
+      addMany: (inputs, listId, opts = {}) => {
         const now = Date.now();
         const made = inputs.map((s) => s.trim()).filter(Boolean).map((text, i): Task => {
-          const p = parseTask(text);
-          // the first one typed is the newest, so ties sort in typed order
+          const p = parseTask(text, opts.now);
+          const due = opts.due ? opts.due(p.due) : p.due;
+          // the first one typed is the newest, so ties sort in typed order (and in hand order, typed order too)
           return {
-            id: uuid(), listId, title: p.title, done: false, due: p.due, tag: p.tag, priority: p.priority,
+            id: uuid(), listId, position: (opts.position ?? 0) + i, title: p.title, done: false, due, tag: p.tag, priority: p.priority,
             createdAt: now - i, changedAt: now, completedAt: null, notifId: null, fired: false,
           };
         });
@@ -135,7 +140,10 @@ export const useTasks = create<TasksState>()(
         set((s) => {
           const tasks = [...s.tasks];
           // a fresh stamp, so the restore wins over a delete that may already have synced
-          tasks.splice(Math.min(last.index, tasks.length), 0, { ...last.task, changedAt: Date.now() });
+          const back = { ...last.task, changedAt: Date.now() };
+          const already = tasks.findIndex((t) => t.id === back.id);
+          if (already >= 0) tasks[already] = back; // never two copies
+          else tasks.splice(Math.min(last.index, tasks.length), 0, back);
           return { tasks, lastDeleted: null };
         });
       },
@@ -145,6 +153,12 @@ export const useTasks = create<TasksState>()(
         const n = get().tasks.filter(gone).length;
         set((s) => ({ tasks: s.tasks.filter((t) => !gone(t)) }));
         return n;
+      },
+
+      setPositions: (positions) => {
+        if (!positions.size) return;
+        const now = Date.now();
+        set((s) => ({ tasks: s.tasks.map((t) => (positions.has(t.id) ? { ...t, position: positions.get(t.id)!, changedAt: now } : t)) }));
       },
 
       moveTo: (ids, listId) => {
@@ -163,14 +177,15 @@ export const useTasks = create<TasksState>()(
         const last = get().lastBatch;
         if (!last) return;
         const now = Date.now();
-        set((s) => ({ tasks: [...last.map((t) => ({ ...t, changedAt: now })), ...s.tasks], lastBatch: null }));
+        const ids = new Set(last.map((t) => t.id));
+        set((s) => ({ tasks: [...last.map((t) => ({ ...t, changedAt: now })), ...s.tasks.filter((t) => !ids.has(t.id))], lastBatch: null }));
       },
 
       setFilter: (filter) => set({ filter }),
       markFired: (id) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, fired: true } : t)) })),
     }),
     persisted('tasks', {
-      version: 3,
+      version: 4,
       partialize: (s) => ({ tasks: s.tasks, filter: s.filter }),
       // v2: UUIDs and change stamps for sync; the starter tasks are recognised by title
       // v3: tasks belong to a list; '' until tidyLists puts them on the first one
@@ -178,7 +193,7 @@ export const useTasks = create<TasksState>()(
         const v = (saved ?? {}) as { tasks?: Task[]; filter?: TaskFilter };
         const tasks = Array.isArray(v.tasks)
           ? withUuids(v.tasks).map((t) => ({
-            ...t, listId: typeof t.listId === 'string' ? t.listId : '', changedAt: t.changedAt ?? t.createdAt,
+            ...t, listId: typeof t.listId === 'string' ? t.listId : '', position: typeof t.position === 'number' ? t.position : 0, changedAt: t.changedAt ?? t.createdAt,
             sample: t.sample ?? SAMPLE_TITLES.includes(t.title),
           }))
           : seed();
@@ -197,11 +212,15 @@ export function isToday(ts: number | null) {
 
 const rank: Record<Priority, number> = { high: 0, normal: 1, low: 2 };
 
-export function visibleTasks(tasks: Task[], filter: TaskFilter, now = Date.now()): Task[] {
+export function visibleTasks(tasks: Task[], filter: TaskFilter, now = Date.now(), mode: 'smart' | 'manual' = 'smart'): Task[] {
   const list = filter === 'done' ? tasks.filter((t) => t.done)
     : filter === 'today' ? tasks.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now)))
     : tasks;
-  // open tasks first, then by priority, then by due time; finished tasks sink
+  // hand order: open tasks by position, finished tasks sink
+  if (mode === 'manual') {
+    return [...list].sort((a, b) => Number(a.done) - Number(b.done) || a.position - b.position || b.createdAt - a.createdAt);
+  }
+  // smart order: open tasks first, then by priority, then by due time; finished tasks sink
   return [...list].sort((a, b) =>
     Number(a.done) - Number(b.done)
     || (a.done ? (b.completedAt ?? 0) - (a.completedAt ?? 0) : rank[a.priority] - rank[b.priority])

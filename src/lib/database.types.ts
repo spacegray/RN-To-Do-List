@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "lists": {
                   Row: {
-                    "archived_at": string | null,"color": string,"created_at": string,"deleted_at": string | null,"emoji": string | null,"id": string,"kind": string,"name": string,"position": number,"server_updated_at": string,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"color": string,"created_at": string,"deleted_at": string | null,"emoji": string | null,"id": string,"kind": string,"name": string,"position": number,"server_updated_at": string,"sort_mode": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name": string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name": string,"position"?: number,"server_updated_at"?: string,"sort_mode"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"position"?: number,"server_updated_at"?: string,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"color"?: string,"created_at"?: string,"deleted_at"?: string | null,"emoji"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"position"?: number,"server_updated_at"?: string,"sort_mode"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -81,14 +81,14 @@ export type Database = {
                   ]
                 },"tasks": {
                   Row: {
-                    "completed_at": string | null,"created_at": string,"deleted_at": string | null,"done": boolean,"due_at": string | null,"id": string,"list_id": string,"priority": Database["public"]['Enums']["task_priority"],"server_updated_at": string,"tag": string | null,"title": string,"updated_at": string,"user_id": string
+                    "completed_at": string | null,"created_at": string,"deleted_at": string | null,"done": boolean,"due_at": string | null,"id": string,"list_id": string,"position": number,"priority": Database["public"]['Enums']["task_priority"],"server_updated_at": string,"tag": string | null,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "completed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_at"?: string | null,"id"?: string,"list_id": string,"priority"?: Database["public"]['Enums']["task_priority"],"server_updated_at"?: string,"tag"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
+                    "completed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_at"?: string | null,"id"?: string,"list_id": string,"position"?: number,"priority"?: Database["public"]['Enums']["task_priority"],"server_updated_at"?: string,"tag"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "completed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_at"?: string | null,"id"?: string,"list_id"?: string,"priority"?: Database["public"]['Enums']["task_priority"],"server_updated_at"?: string,"tag"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "completed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"done"?: boolean,"due_at"?: string | null,"id"?: string,"list_id"?: string,"position"?: number,"priority"?: Database["public"]['Enums']["task_priority"],"server_updated_at"?: string,"tag"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
