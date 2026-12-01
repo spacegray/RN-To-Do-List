@@ -1,0 +1,36 @@
+/* Daypad's privacy and terms pages: the app's paper look, readable at any width. Fonts are self-hosted. */
+@font-face { font-family: 'Bricolage'; src: url('/fonts/BricolageGrotesque_500Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Bricolage'; src: url('/fonts/BricolageGrotesque_800ExtraBold.ttf') format('truetype'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'JetBrains'; src: url('/fonts/JetBrainsMono_400Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+:root { --ink: #111111; --muted: #5F5E66; --paper: #FAF8F3; --card: #FFFFFF; --lime: #D8F55B; --violet: #4B2BFF; --edge: #111111; --grid: rgba(17, 17, 17, 0.06); }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #F4F1EA; --muted: #A9A6B6; --paper: #0E0D14; --card: #1A1824; --violet: #8A75FF; --edge: #F4F1EA; --grid: rgba(255, 255, 255, 0.05); }
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body {
+  margin: 0; color: var(--ink); font: 500 17px/1.6 'Bricolage', Helvetica, Arial, sans-serif;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 22px 64px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 28px; }
+nav .spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--edge); border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 14px; color: var(--ink); background: var(--card); text-decoration: none; }
+.pill.on { background: var(--ink); color: var(--paper); }
+.pill img { width: 22px; height: 22px; border-radius: 6px; }
+.label { font: 400 12px 'JetBrains', ui-monospace, monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+h1 { font-weight: 800; font-size: clamp(38px, 8vw, 58px); line-height: 1; letter-spacing: -1.5px; margin: 6px 0 10px; }
+h1 span { color: var(--violet); }
+.lede { color: var(--muted); margin: 0 0 22px; font-size: 18px; }
+.short { background: var(--lime); color: #111; border: 2px solid #111; border-radius: 18px; padding: 16px 20px; box-shadow: 5px 5px 0 #111; margin-bottom: 30px; }
+.short .label { color: #111; }
+.short ul { margin: 8px 0 0; padding-left: 20px; }
+h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.3px; margin: 30px 0 6px; }
+p, li { margin: 0 0 10px; }
+a { color: var(--violet); }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1.5px solid var(--edge); background: var(--card); }
+th { font-weight: 800; }
+footer { margin-top: 40px; padding-top: 16px; border-top: 2px solid var(--edge); font-size: 14px; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }

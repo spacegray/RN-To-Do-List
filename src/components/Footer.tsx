@@ -6,6 +6,7 @@ import { ChevronUp, GitHub, LinkedIn, Mail } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, stroke, type } from '../theme/tokens';
 import { useUI } from '../store/ui';
+import { openLegal } from '../lib/legal';
 
 export const FOOTER_H = 88;
 
@@ -55,6 +56,11 @@ export function Footer({ inset }: { inset: number }) {
           <View accessibilityRole="text">
             <Text style={[type.label, { color: c.muted }]}>Developed by</Text>
             <Text style={[styles.name, { color: c.ink }]}>Ayla Basha</Text>
+            <View style={styles.legal}>
+              <Text accessibilityRole="link" disabled={!open} onPress={() => openLegal('privacy')} style={[styles.legalText, { color: c.ink }]}>Privacy</Text>
+              <Text style={[styles.legalText, { color: c.muted, textDecorationLine: 'none' }]}>·</Text>
+              <Text accessibilityRole="link" disabled={!open} onPress={() => openLegal('terms')} style={[styles.legalText, { color: c.ink }]}>Terms</Text>
+            </View>
           </View>
           <View style={styles.links}>
             {links.map(({ label, a11y, url, Icon, accent }) => (
@@ -100,6 +106,8 @@ const styles = StyleSheet.create({
   panel: { borderTopWidth: stroke, paddingTop: 20 },
   inner: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 20, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   name: { fontFamily: font.black, fontSize: 17, marginTop: 2 },
+  legal: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  legalText: { fontFamily: font.bold, fontSize: 12, textDecorationLine: 'underline' },
   links: { flexDirection: 'row', gap: 8 },
   link: { width: 44, height: 44, borderRadius: 22, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 54, height: 54, borderRadius: 27, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy } from './Bouncy';
 import { Close, GitHub, GoogleG, LogOut, Mail, Pencil } from './Icons';
 import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
+import { openLegal } from '../lib/legal';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useAuth } from '../store/auth';
@@ -189,6 +190,12 @@ function SignIn() {
       <Bouncy accessibilityRole="button" onPress={closeSheet} hitSlop={8} style={styles.link}>
         <Text style={[styles.linkText, { color: c.ink }]}>Keep using without an account</Text>
       </Bouncy>
+      <Text style={[styles.fine, { color: c.muted }]}>
+        By continuing you agree to the{' '}
+        <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={[styles.underline, { color: c.ink }]}>Terms</Text>
+        {' '}and{' '}
+        <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={[styles.underline, { color: c.ink }]}>Privacy Policy</Text>.
+      </Text>
     </>
   );
 }
@@ -314,6 +321,12 @@ function Account() {
         <Text style={[styles.primaryText, { color: c.ink }]}>Sign out</Text>
       </Bouncy>
       <Text style={[styles.small, { color: c.muted, marginTop: 10 }]}>Signing out keeps everything on this device.</Text>
+      <Text style={[styles.fine, { color: c.muted }]}>
+        <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={[styles.underline, { color: c.ink }]}>Privacy</Text>
+        {'  ·  '}
+        <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={[styles.underline, { color: c.ink }]}>Terms</Text>
+        {'  ·  To export or delete your data, email daypad-support@googlegroups.com'}
+      </Text>
     </>
   );
 }
@@ -378,6 +391,7 @@ const styles = StyleSheet.create({
   codeInput: { opacity: 0.02, color: 'transparent', fontSize: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
   small: { fontFamily: font.medium, fontSize: 13, lineHeight: 18 },
+  fine: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 10 },
   underline: { textDecorationLine: 'underline', fontFamily: font.bold },
   who: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingRight: 40 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
