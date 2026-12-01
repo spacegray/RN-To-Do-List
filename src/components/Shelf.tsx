@@ -11,7 +11,7 @@ import { useLists, selectCurrent, type TaskList } from '../store/lists';
 import { useTasks } from '../store/tasks';
 import { useUI, type ShelfLook } from '../store/ui';
 import {
-  activeLists, canAddActive, drawers, LIST_COLORS, LIST_KINDS, listCounts, MAX_ACTIVE, savedLists,
+  activeLists, canAddActive, drawers, fullMessage, LIST_COLORS, LIST_KINDS, listCounts, MAX_ACTIVE, savedLists,
   type ListColor, type ListKind,
 } from '../lib/lists';
 
@@ -51,7 +51,7 @@ function useShelfActions(onPicked?: () => void) {
     takeOut: (id: string) => { const r = restore(id); if (!r.ok) toast(r.reason); else onPicked?.(); },
     useAgain: (id: string) => { const r = duplicate(id, true); if (!r.ok) toast(r.reason); else { toast('Fresh copy made, all unchecked.'); onPicked?.(); } },
     remove: (id: string) => { const r = remove(id); if (!r.ok) toast(r.reason); else toast('List deleted', { label: 'Undo', run: undoRemove }); },
-    add: () => { if (canAddActive(useLists.getState().lists)) useListSheets.getState().openEditor(); else toast(`You have ${MAX_ACTIVE} lists. Save one to the shelf to make room.`); },
+    add: () => { if (canAddActive(useLists.getState().lists)) useListSheets.getState().openEditor(); else toast(fullMessage()); },
   };
 }
 
@@ -86,7 +86,7 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
           );
         })}
       </View>
-      <Text style={[type.label, styles.section, { color: c.muted }]}>Active · {active.length > MAX_ACTIVE ? `${active.length} · over the limit of ${MAX_ACTIVE}` : `${active.length} of ${MAX_ACTIVE}`}</Text>
+      <Text style={[type.label, styles.section, { color: c.muted }]}>Active · {MAX_ACTIVE == null ? active.length : active.length > MAX_ACTIVE ? `${active.length} · over the limit of ${MAX_ACTIVE}` : `${active.length} of ${MAX_ACTIVE}`}</Text>
       {shown === 'list' ? <ListLook {...props} /> : shown === 'books' ? <BookLook {...props} /> : <CabinetLook {...props} />}
       {pickedList && shown !== 'list' ? <SavedActions list={pickedList} act={act} onDone={() => setPicked(null)} /> : null}
     </View>
@@ -244,7 +244,7 @@ function SavedActions({ list, act, onDone }: { list: TaskList; act: LookProps['a
 
 function EmptySaved() {
   const c = useTheme();
-  return <Text style={[styles.hint, { color: c.muted, marginTop: 0 }]}>Save a list from its ··· menu to keep it here. Saved lists don{'\u2019'}t count towards your {MAX_ACTIVE}.</Text>;
+  return <Text style={[styles.hint, { color: c.muted, marginTop: 0 }]}>Save a list from its ··· menu to keep it here, out of the way until you need it again.</Text>;
 }
 
 export function TextLink({ onPress, children, style, color }: { onPress: () => void; children: ReactNode; style?: object; color?: string }) {

@@ -8,8 +8,12 @@ export type ListColor = (typeof LIST_COLORS)[number];
 export const LIST_KINDS = ['personal', 'work', 'school'] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
 
-/** Active lists allowed on the free plan. Lists saved to the shelf don't count. */
-export const MAX_ACTIVE = 5;
+/**
+ * How many lists can be active at once; null means no limit. Off for now: there's no paid plan to upgrade to, and
+ * lists cost next to nothing to store. Revisit with subscription tiers (phase 7.5) or settings (see docs/ROADMAP.md).
+ * Lists saved to the shelf never count.
+ */
+export const MAX_ACTIVE: number | null = null;
 
 export type TaskList = {
   id: string;
@@ -38,7 +42,10 @@ export function savedLists(lists: TaskList[]): TaskList[] {
   return lists.filter((l) => l.archivedAt != null).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
 }
 
-export const canAddActive = (lists: TaskList[]) => activeLists(lists).length < MAX_ACTIVE;
+export const canAddActive = (lists: TaskList[], max: number | null = MAX_ACTIVE) => max == null || activeLists(lists).length < max;
+
+/** What to say when the limit stops a new active list. */
+export const fullMessage = (max: number | null = MAX_ACTIVE) => `You have ${max} lists. Save one to the shelf to make room.`;
 export const nextPosition = (lists: TaskList[]) => lists.reduce((m, l) => Math.max(m, l.position), -1) + 1;
 
 /** A list name that isn't blank or overlong, and doesn't repeat another list's name exactly. */

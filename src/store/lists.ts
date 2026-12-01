@@ -4,7 +4,7 @@ import { uuid } from './storage';
 import { persisted } from './persist';
 import { useTasks, type Task } from './tasks';
 import {
-  activeLists, canAddActive, cleanListName, homeStrays, isColor, isKind, MAX_ACTIVE, nextPosition,
+  activeLists, canAddActive, cleanListName, fullMessage, homeStrays, isColor, isKind, nextPosition,
   type ListColor, type ListKind, type TaskList,
 } from '../lib/lists';
 
@@ -16,7 +16,6 @@ export type { TaskList } from '../lib/lists';
  */
 
 type Result = { ok: true; id: string } | { ok: false; reason: string };
-const FULL = `You have ${MAX_ACTIVE} lists. Save one to the shelf to make room.`;
 
 type ListsState = {
   lists: TaskList[];
@@ -54,7 +53,7 @@ export const useLists = create<ListsState>()(
 
         create: ({ name, color, kind, emoji = null }) => {
           const { lists } = get();
-          if (!canAddActive(lists)) return { ok: false, reason: FULL };
+          if (!canAddActive(lists)) return { ok: false, reason: fullMessage() };
           const now = Date.now();
           const list: TaskList = {
             id: uuid(), name: cleanListName(name, lists), color, kind, emoji, position: nextPosition(lists),
@@ -79,7 +78,7 @@ export const useLists = create<ListsState>()(
           const { lists } = get();
           const src = lists.find((l) => l.id === id);
           if (!src) return { ok: false, reason: 'That list is gone.' };
-          if (!canAddActive(lists)) return { ok: false, reason: FULL };
+          if (!canAddActive(lists)) return { ok: false, reason: fullMessage() };
           const now = Date.now();
           const copy: TaskList = {
             ...src, id: uuid(), name: cleanListName(fresh ? src.name : `${src.name} copy`, lists), position: nextPosition(lists),
@@ -106,7 +105,7 @@ export const useLists = create<ListsState>()(
 
         restore: (id) => {
           const { lists } = get();
-          if (!canAddActive(lists)) return { ok: false, reason: FULL };
+          if (!canAddActive(lists)) return { ok: false, reason: fullMessage() };
           set({
             lists: lists.map((l) => (l.id === id ? { ...l, archivedAt: null, position: nextPosition(lists), changedAt: Date.now() } : l)),
             currentId: id,

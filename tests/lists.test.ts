@@ -16,10 +16,15 @@ test('active lists sort by position; saved lists newest-saved first', () => {
   assert.equal(nextPosition(ls), 3);
 });
 
-test(`only ${MAX_ACTIVE} lists can be active, and saved lists don't count`, () => {
-  const five = Array.from({ length: MAX_ACTIVE }, (_, i) => list(String(i)));
-  assert.equal(canAddActive(five), false);
-  assert.equal(canAddActive([...five.slice(1), list('x', { archivedAt: 5 })]), true);
+test('no list limit for now', () => {
+  assert.equal(MAX_ACTIVE, null);
+  assert.equal(canAddActive(Array.from({ length: 50 }, (_, i) => list(String(i)))), true);
+});
+
+test("when a limit is set, saved lists don't count towards it", () => {
+  const five = Array.from({ length: 5 }, (_, i) => list(String(i)));
+  assert.equal(canAddActive(five, 5), false);
+  assert.equal(canAddActive([...five.slice(1), list('x', { archivedAt: 5 })], 5), true);
 });
 
 test('list names are tidied and never repeat exactly', () => {

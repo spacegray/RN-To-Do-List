@@ -37,14 +37,19 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 **Built on the `lists-shelf` branch (Nov 30, 2026):** multiple lists, moving and bulk-deleting tasks, the shelf in all
 three looks, save / take out / use again, and the tablet and desktop layouts, all syncing. Voice to text is next.
 
+> **Revisit: list limit.** The planned free-plan cap of 5 active lists is switched off (`MAX_ACTIVE` in
+> `src/lib/lists.ts` is `null`). There's no paid plan to upgrade to yet, and lists cost almost nothing to store.
+> Decide again when building subscription tiers (phase 7.5) or the settings page (phase 2): keep it off, bring it
+> back for Free, or set a high safety cap (around 50). Better reasons to pay are sync, AI, sharing and storage.
+
 The database already has a `lists` table (name, position, soft delete) and every task already belongs to a list, so
 this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work, school, personal) and `archived_at`.
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Multiple to-do lists: create, rename, recolour, delete, duplicate | 🟢 | Each list gets a name, colour and optional emoji. Delete goes to the recycle bin with Undo. Free: up to 5 active lists; Plus: unlimited |
+| Multiple to-do lists: create, rename, recolour, delete, duplicate | 🟢 | Each list gets a name, colour and optional emoji. Delete goes to the recycle bin with Undo. No limit for now (see the note below) |
 | Move tasks between lists; select and select all | 🟢 | Long-press or checkbox mode; "Move to…" and "Delete" for the selection |
-| The shelf: where saved lists live | 🟡 | One place for active and saved (archived) lists. Three looks, same data: **List** (default, plain and accessible), **Bookshelf** (each list is a spine in its colour, with a progress band), **File cabinet** (drawers by work, school, personal). Saved lists don't count towards the 5 |
+| The shelf: where saved lists live | 🟡 | One place for active and saved (archived) lists. Three looks, same data: **List** (default, plain and accessible), **Bookshelf** (each list is a spine in its colour, with a progress band), **File cabinet** (drawers by work, school, personal). Saved lists would never count towards a limit |
 | Save (archive) and restore a list; "Use again" | 🟢 | "Use again" copies a saved list with everything unchecked, so packing or grocery lists become reusable templates |
 | Wide screens show more | 🟡 | Phone: one column, as now. Tablet (768 px+): shelf + list side by side. Desktop (1200 px+): shelf, list, and a details pane for the selected task (notes, due date, priority, tag, created and done times) |
 | Voice to text | 🟢 | Mic button on the add-task field and in the note editor. Says several tasks at once ("milk, eggs, and call mom Friday") and splits them with the existing task parser. Browser speech recognition (Chrome, Edge, Safari; not Firefox, where the button hides); phones use built-in dictation until phase 12 |
@@ -249,9 +254,11 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 ## Tiers and Stripe
 
+> **Revisit:** list limit is off for now; see the note under [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3).
+
 | Daypad Free | Daypad Plus (about $3–4 a month or $30 a year) |
 |---|---|
-| Tasks, up to 5 active lists (saved lists unlimited), the shelf, notes, folders, journal | Unlimited active lists, shared lists |
+| Tasks, unlimited lists, the shelf, notes, folders, journal | Shared lists |
 | Dream journal with the symbol guide and theme charts | Dream interpretation with AI |
 | Calendar view, calendar file export, reminders | Two-way Google and Outlook sync |
 | Voice input, read aloud, focus timer | |
