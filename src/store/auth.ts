@@ -11,8 +11,9 @@ import type { Database } from '../lib/database.types';
  * button doesn't appear.
  */
 
-type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'display_name' | 'avatar_url' | 'role'>;
-export type AuthSheet = 'closed' | 'signin' | 'code' | 'account';
+type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'display_name' | 'avatar_url' | 'role' | 'deletion_requested_at'>;
+/** 'export': pick a download format; 'delete': confirm deleting the account; 'pending': the account is set to be deleted */
+export type AuthSheet = 'closed' | 'signin' | 'code' | 'account' | 'export' | 'delete' | 'pending';
 
 type AuthState = {
   /** true once the saved session has been read, so the toolbar doesn't flash "signed out" on load */
@@ -54,7 +55,10 @@ export const useAuth = create<AuthState>()((set, get) => ({
   busy: false,
   error: '',
 
-  openAccount: () => set({ sheet: get().session ? 'account' : get().sentAt && get().email ? 'code' : 'signin', error: '' }),
+  openAccount: () => set({
+    sheet: get().session ? (get().profile?.deletion_requested_at ? 'pending' : 'account') : get().sentAt && get().email ? 'code' : 'signin',
+    error: '',
+  }),
   closeSheet: () => set({ sheet: 'closed', error: '' }),
   backToEmail: () => set({ sheet: 'signin', error: '', sentAt: null }),
 
@@ -131,8 +135,20 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
 async function loadProfile(userId: string) {
   if (!supabase) return;
-  const { data } = await supabase.from('profiles').select('id, display_name, avatar_url, role').eq('id', userId).maybeSingle();
-  if (useAuth.getState().session?.user.id === userId) useAuth.setState({ profile: data ?? null });
+  const { data } = await supabase.from('profiles').select('id, display_name, avatar_url, role, deletion_requested_at').eq('id', userId).maybeSingle();
+  if (useAuth.getState().session?.user.id !== userId) return;
+  useAuth.setState({ profile: data ?? null });
+  // signed back in during the 7-day grace period: ask whether to keep the account
+  if (data?.deletion_requested_at) useAuth.setState({ sheet: 'pending', error: '' });
+}
+
+/** True when the signed-in account is set to be deleted (sync pauses until the person chooses). */
+export async function isDeletionPending(userId: string): Promise<boolean> {
+  const p = useAuth.getState().profile;
+  if (p && p.id === userId) return !!p.deletion_requested_at;
+  if (!supabase) return false;
+  const { data } = await supabase.from('profiles').select('deletion_requested_at').eq('id', userId).maybeSingle();
+  return !!data?.deletion_requested_at;
 }
 
 // follow Supabase's session: restored on load, signed in by link or code, refreshed, or signed out

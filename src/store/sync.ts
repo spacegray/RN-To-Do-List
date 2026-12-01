@@ -2,7 +2,7 @@ import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persisted } from './persist';
-import { useAuth } from './auth';
+import { isDeletionPending, useAuth } from './auth';
 import { useTasks, type Task } from './tasks';
 import { useNotes, type Note } from './notes';
 import { uuid } from './storage';
@@ -244,6 +244,8 @@ export async function syncNow(): Promise<void> {
   running = true;
   await whenLoaded();
   if (useSync.getState().conflict) { running = false; return; } // waiting for the person to choose
+  // the account is set to be deleted: don't sync until they keep it (or the deletion goes ahead)
+  if (await isDeletionPending(session.user.id).catch(() => false)) { useSync.setState({ status: 'idle' }); running = false; return; }
   if (retry) { clearTimeout(retry); retry = null; }
   useSync.setState({ status: 'syncing' });
   const userId = session.user.id;
@@ -306,6 +308,11 @@ function schedule() {
   if (useSync.getState().status !== 'syncing') useSync.setState({ status: 'pending' });
   if (debounce) clearTimeout(debounce);
   debounce = setTimeout(() => { debounce = null; void syncNow(); }, DEBOUNCE_MS);
+}
+
+/** Forget which account this device synced with (after deleting the account), so a new one starts cleanly. */
+export function forgetAccount() {
+  useSync.setState({ ...fresh, conflict: null, status: 'idle', failures: 0 });
 }
 
 /** "Add them to my account" or "Start fresh" when the device holds another account's items. */

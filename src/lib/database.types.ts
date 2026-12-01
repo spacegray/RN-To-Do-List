@@ -53,14 +53,14 @@ export type Database = {
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"display_name": string | null,"id": string,"role": Database["public"]['Enums']["app_role"],"updated_at": string
+                    "avatar_url": string | null,"created_at": string,"deletion_requested_at": string | null,"display_name": string | null,"id": string,"role": Database["public"]['Enums']["app_role"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id": string,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"deletion_requested_at"?: string | null,"display_name"?: string | null,"id": string,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id"?: string,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"deletion_requested_at"?: string | null,"display_name"?: string | null,"id"?: string,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -105,8 +105,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "purge_deleted":
+            "cancel_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"purge_deleted":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"purge_deleted_accounts":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"request_account_deletion":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "set_user_role":
 { Args: { "new_role": Database["public"]['Enums']["app_role"],"target": string }; Returns: undefined
