@@ -116,3 +116,27 @@ test('QA: numbers with commas stay whole; a lone "!" is priority, not a sentence
   assert.deepEqual(splitTasks('Call mom ! tomorrow 5pm'), ['Call mom ! tomorrow 5pm']);
   assert.equal(parseTask('! call bank').priority, 'high');
 });
+
+test('a date after "about", "from" or "last" is the topic, not the due date', () => {
+  for (const s of ['Ask about Friday', 'Talk about tomorrow', 'Ask about Dec 31', 'Notes from Monday', 'Recap last Friday', 'Follow up re 12/3'])
+    assert.deepEqual(parseTask(s, now), { title: s, due: null, tag: null, priority: 'normal' }, s);
+});
+
+test('a topic date still allows a time and tag', () => {
+  const p = parseTask('Ask about Friday 3pm #work', now);
+  assert.equal(p.title, 'Ask about Friday');
+  assert.equal(p.tag, 'work');
+  assert.equal(new Date(p.due!).getHours(), 15);
+});
+
+test('a word left hanging by the date is dropped', () => {
+  const p = parseTask('Book table for Friday 7pm', now);
+  assert.equal(p.title, 'Book table');
+  assert.equal(new Date(p.due!).getDay(), 5);
+  assert.equal(parseTask('Report due tomorrow', now).title, 'Report');
+});
+
+test('a trailing "on" or "for" stays when no date was read', () => {
+  assert.equal(parseTask('Turn the lights on', now).title, 'Turn the lights on');
+  assert.equal(parseTask('Something to wait for', now).title, 'Something to wait for');
+});

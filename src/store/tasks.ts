@@ -35,7 +35,7 @@ type TasksState = {
   lastDeleted: { task: Task; index: number } | null;
   add: (input: string, listId: string) => Task | null;
   /** several at once ("Buy stamps. Call the bank"), shown in the order they were typed */
-  addMany: (inputs: string[], listId: string, opts?: { position?: number; due?: (parsedDue: number | null) => number | null; now?: Date }) => Task[];
+  addMany: (inputs: string[], listId: string, opts?: { position?: number; due?: (parsedDue: number | null) => number | null; now?: Date; asTyped?: boolean }) => Task[];
   /** saves hand-order positions (from lib/order) */
   setPositions: (positions: Map<string, number>) => void;
   toggle: (id: string) => void;
@@ -86,7 +86,8 @@ export const useTasks = create<TasksState>()(
       addMany: (inputs, listId, opts = {}) => {
         const now = Date.now();
         const made = inputs.map((s) => s.trim()).filter(Boolean).map((text, i): Task => {
-          const p = parseTask(text, opts.now);
+          // "Keep as typed": the words stay exactly as written, with no date, tag or priority read from them
+          const p = opts.asTyped ? { title: text, due: null, tag: null, priority: 'normal' as Priority } : parseTask(text, opts.now);
           const due = opts.due ? opts.due(p.due) : p.due;
           // the first one typed is the newest, so ties sort in typed order (and in hand order, typed order too)
           return {

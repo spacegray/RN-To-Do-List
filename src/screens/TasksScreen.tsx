@@ -136,7 +136,12 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const [focused, setFocused] = useState(false);
   const composer = useRef<TextInputInstance>(null);
   const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
-  const hasExtras = pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high'));
+  // "Keep as typed": save the words as written, without the date read from them (resets once the field is empty)
+  const [asTyped, setAsTyped] = useState(false);
+  if (asTyped && !text.trim()) setAsTyped(false);
+  const guessed = !!preview?.due && preview.title !== pieces[0];
+  const keepTyped = asTyped && guessed;
+  const hasExtras = !keepTyped && (pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high')));
   // the add field stands out: a light fill in both themes, with a lime ring while typing
   const field = { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
 
@@ -164,7 +169,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   }, [fresh]);
 
   const submit = () => {
-    const made = addMany(pieces, listId, mode === 'manual' ? { position: topPosition(mine) - pieces.length } : undefined);
+    const made = addMany(pieces, listId, { ...(mode === 'manual' ? { position: topPosition(mine) - pieces.length } : {}), asTyped: keepTyped });
     // stay in the field, so items can go in one after another (the + button would otherwise take the focus, and
     // the web blurs a field just after Enter)
     composer.current?.focus();
@@ -437,16 +442,28 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
       <View style={[styles.composerWrap, wide && styles.composerWide]}>
         {hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.lime, borderColor: c.edge }]}>
-            <Text style={[styles.previewText, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
+            <Text style={[styles.previewText, styles.previewGrow, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
                 ? `Adds ${pieces.length} ${itemList ? 'items' : 'tasks'}`
-                : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null].filter(Boolean).join('  ·  ')}
+                : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
             </Text>
+            {guessed && pieces.length === 1 ? (
+              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as typed, with no due date" onPress={() => { setAsTyped(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onAccent }]}>
+                <Text style={[styles.previewText, { color: c.lime }]}>Keep as typed ✕</Text>
+              </Bouncy>
+            ) : null}
             {pieces.length > 1 ? (
               <Bouncy accessibilityRole="button" accessibilityLabel="Keep as one task" onPress={() => { setWhole(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onAccent }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>Keep as one ✕</Text>
               </Bouncy>
             ) : null}
+          </Animated.View>
+        ) : keepTyped ? (
+          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.card, borderColor: c.edge }]}>
+            <Text style={[styles.previewText, styles.previewGrow, { color: c.ink }]} numberOfLines={1} accessibilityLiveRegion="polite">Saves as typed, no date</Text>
+            <Bouncy accessibilityRole="button" accessibilityLabel={`Use the due date ${formatDue(preview!.due!)}`} onPress={() => { setAsTyped(false); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.ink }]}>
+              <Text style={[styles.previewText, { color: c.inverseInk }]}>Use {formatDue(preview!.due!)}</Text>
+            </Bouncy>
           </Animated.View>
         ) : whole && split.length > 1 ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.card, borderColor: c.edge }]}>
@@ -702,8 +719,9 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: font.bold, fontSize: 13 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
   composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10 },
-  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6 },
+  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6, maxWidth: '94%' },
   previewText: { fontFamily: font.bold, fontSize: 12 },
+  previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
   input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 15 },
   add: { width: 46, height: 46, borderRadius: 23, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },

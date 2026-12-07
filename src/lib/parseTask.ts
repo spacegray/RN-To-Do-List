@@ -22,6 +22,9 @@ const DAY_MONTH = new RegExp(`${B}(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS})\\.?(
 const NUMERIC_DATE = new RegExp(`${B}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?${A}`, 'u');
 const MONTH_INDEX = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const TAG = /(?:^|\s)#([\p{L}\p{N}_-]+)/u;
+// a date after one of these words is what the task is about, not when it's due: "Ask about Friday", "Notes from Monday"
+const TOPIC = /(?:^|\s)(?:about|re|regarding|from|since|last|past)\s*$/i;
+const isTopic = (text: string, m: RegExpMatchArray) => TOPIC.test(text.slice(0, m.index));
 const PRIORITY = /(?:^|\s)(!{1,2})(?=\s|$)/;
 
 /** A real calendar date (no Feb 30), this year or, once it has passed, next year; null when it isn't one. */
@@ -48,7 +51,8 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   const t = text.match(TAG);
   if (t) { tag = t[1].toLowerCase(); text = text.replace(TAG, ' '); }
 
-  const d = text.match(DAY);
+  const dm0 = text.match(DAY);
+  const d = dm0 && !isTopic(text, dm0) ? dm0 : null;
   if (d) {
     const word = d[1].toLowerCase();
     dayOffset = word === 'tomorrow' || word === 'tmrw' ? 1 : 0;
@@ -58,9 +62,10 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
 
   // a date: "Dec 31", "31 Dec", "12/31"
   if (dayOffset === null) {
-    const md = text.match(MONTH_DAY);
-    const dm = md ? null : text.match(DAY_MONTH);
-    const nd = md || dm ? null : text.match(NUMERIC_DATE);
+    const real = (m: RegExpMatchArray | null) => (m && !isTopic(text, m) ? m : null);
+    const md = real(text.match(MONTH_DAY));
+    const dm = md ? null : real(text.match(DAY_MONTH));
+    const nd = md || dm ? null : real(text.match(NUMERIC_DATE));
     const found = md
       ? { re: MONTH_DAY, month: MONTH_INDEX.indexOf(md[1].slice(0, 3).toLowerCase()), day: Number(md[2]), year: md[3] }
       : dm
@@ -76,7 +81,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   // a weekday, when no day or date was given: the next one coming (today only if the time is still ahead)
   let sameWeekday = false;
   const w = dayOffset === null && !onDate ? text.match(WEEKDAY) : null;
-  if (w && !(/^(sat|sun)$/i.test(w[2]) && !w[1])) {
+  if (w && !isTopic(text, w) && !(/^(sat|sun)$/i.test(w[2]) && !w[1])) {
     const target = WEEKDAY_INDEX[w[2].slice(0, 3).toLowerCase()];
     const diff = (target - now.getDay() + 7) % 7;
     const next = w[1]?.toLowerCase() === 'next';
@@ -125,7 +130,8 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
     due = date.getTime();
   }
 
-  const title = text.replace(/\s+/g, ' ').trim().replace(/\s+(at|by|on)$/i, '').trim();
+  // drop a word left hanging by the date or time taken out ("Book table for Friday" → "Book table"), but only then
+  const title = text.replace(/\s+/g, ' ').trim().replace(due !== null ? /\s+(at|by|on|for|due)$/i : /$^/, '').trim();
   return { title: title || input.trim(), due, tag, priority };
 }
 
