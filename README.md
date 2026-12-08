@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="assets/icon.png" width="96" alt="Daypad app icon: a gradient checkbox on a white tile with a thick black outline">
+<img src="assets/icon.png" width="96" alt="Plan &amp; Figure app icon: a black ampersand on a lime calculator key">
 
-# Daypad
+# Plan & Figure
 
 **Tasks, a calculator with a running tape, and notes with reminders, in one app.**
 
-[Live demo](https://daypad.vercel.app) · [Feature walkthrough](#feature-walkthrough)
+[Live app](https://planandfigure.com) · [Feature walkthrough](#feature-walkthrough)
 
 ![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?logo=react&logoColor=black)
 ![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-92_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-96_passing-1E7A5E)
 
 </div>
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-Daypad is a small productivity app for the things you jot down during a day: what to do, a quick sum, and a note to remember it by. A task typed as "Call mom tomorrow 5pm #family !" gets its due time, tag and priority automatically. A calculation can be saved to a note with one tap, as just the answer or the whole tape, and you can write underneath it. Notes can carry a reminder.
+Plan & Figure (formerly Daypad) is a small productivity app for the things you jot down during a day: what to do, a quick sum, and a note to remember it by. A task typed as "Call mom tomorrow 5pm #family !" gets its due time, tag and priority automatically. A calculation can be saved to a note with one tap, as just the answer or the whole tape, and you can write underneath it. Notes can carry a reminder.
 
 It runs on iOS, Android and the web from one TypeScript codebase. It works offline, follows the device's light or dark setting, and has a **"?" button** on every screen that walks through each control and explains how it works under the hood.
 

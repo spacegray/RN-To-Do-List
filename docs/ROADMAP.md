@@ -1,4 +1,4 @@
-# Daypad roadmap
+# Plan & Figure roadmap
 
 Last updated: December 1, 2026 (added Google Calendar events and suggested lists, mocked up; marked privacy, terms, export and delete account done). Planning only: nothing below is built unless marked **Done**.
 Every phase gets a mockup and a plan before it's built.
@@ -206,7 +206,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 | Photos and screenshots in notes | 🟡 | File picker, paste, drag and drop; camera and library on phones; shrunk before upload; Supabase Storage (Plus storage limit) |
 | Free image library | 🟢 | Unsplash or Pexels, with photographer credit |
 | Dream journal as its own app | — | Not now; kept separate in the code so it can split off later |
-| App name | — | Keeping **Daypad**. Researched Smart Planner, Capeable, Chop Chop, Nag & Brag, Grindstone and others; the campy ideas became characters (phase 3.5) instead |
+| App name | Dec 2026 | Renamed from Daypad to **Plan & Figure**, at planandfigure.com, with the "&" calculator key as the logo. Earlier research: Smart Planner, Capeable, Chop Chop, Nag & Brag, Grindstone and others; the campy ideas became characters (phase 3.5) |
 
 ### Phase 9: calculator suite
 
@@ -259,7 +259,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 > **Revisit:** list limit is off for now; see the note under [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3).
 
-| Daypad Free | Daypad Plus (about $3–4 a month or $30 a year) |
+| Plan & Figure Free | Plan & Figure Plus (about $3–4 a month or $30 a year) |
 |---|---|
 | Tasks, unlimited lists, the shelf, notes, folders, journal | Shared lists |
 | Dream journal with the symbol guide and theme charts | Dream interpretation with AI |

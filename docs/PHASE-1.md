@@ -271,3 +271,17 @@ team. Changing the email design also needs a custom sender (SMTP). The design is
 | 2026-12-01 | Custom SMTP switched off; sends still returned 500 afterwards | Check the Auth log for the reason (for example the built-in sender refusing an address outside the team, or a template error). Google sign-in works meanwhile |
 | 2026-12-01 | App now says "Daypad's server had a problem. Try again in a few minutes." for 5xx errors, instead of blaming the connection | supabase-js reports 500 as a retryable fetch error; `authErrorText` checks the status first |
 | Next | After a day: new app password, type the username by hand (Esc on autofill), paste the password, Save, wait for "Reloading api with new configuration" in the logs, test | If it's still `535`, switch to a domain plus Resend (3,000 free emails a month, sender like `signin@<domain>`) |
+
+## Moving to planandfigure.com (Dec 2026)
+
+Daypad was renamed Plan & Figure. The code now uses `https://planandfigure.com` (`src/lib/legal.ts`, page metadata,
+legal pages, sign-in email). Before deploying it, the outside services need the new address; the steps above that
+name `daypad.vercel.app` are kept as they were done.
+
+- [ ] Vercel: add `planandfigure.com` (and `www`) to the `daypad` project; redirect `daypad.vercel.app` to it.
+- [ ] Registrar DNS: the records Vercel lists for the domain.
+- [ ] Supabase → Authentication → URL Configuration: Site URL `https://planandfigure.com`; keep `https://daypad.vercel.app` and `http://localhost:8090` as redirect URLs.
+- [ ] Supabase: push `supabase/config.jsonc` (email subjects) and `supabase/templates/sign_in.html`.
+- [ ] Google Cloud → OAuth client: add `https://planandfigure.com` to Authorized JavaScript origins; consent screen name **Plan & Figure**, homepage and privacy/terms links on the new domain, authorized domain `planandfigure.com`, and the new logo (`assets/brand/google-logo-120.png`).
+- [ ] Google Search Console: add and verify `https://planandfigure.com/`.
+- [ ] LinkedIn Post Inspector: refresh the new link preview.
