@@ -25,7 +25,7 @@ test('lists come in order, saved last, with their tasks open-first', () => {
 
 test('Markdown reads like checklists and notes', () => {
   const md = toMarkdown(data);
-  assert.match(md, /^# Daypad export · Dec 1, 2026/);
+  assert.match(md, /^# Plan & Figure export · Dec 1, 2026/);
   assert.match(md, /## Groceries\n\n- \[ \] milk\n- \[x\] bread/);
   assert.match(md, /- \[ \] Email Sam, re: "deck" \(due 2026-12-03 14:00 · high priority · #work\)/);
   assert.match(md, /## Beach packing \(saved\)\n\n_No tasks_/);
@@ -59,6 +59,6 @@ test('JSON keeps everything, with readable dates', () => {
 });
 
 test('files are named by date', () => {
-  assert.equal(exportFile(data, 'md').name, 'daypad-export-2026-12-01.md');
+  assert.equal(exportFile(data, 'md').name, 'plan-and-figure-export-2026-12-01.md');
   assert.equal(exportFile(data, 'csv').type, 'text/csv');
 });

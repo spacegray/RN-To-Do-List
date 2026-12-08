@@ -31,7 +31,7 @@ export type TaskList = {
   createdAt: number;
   /** last change that should sync (ms); the newest change wins */
   changedAt: number;
-  /** the list Daypad made on its own, so the first sync can fold it into the account's own first list */
+  /** the list the app made on its own, so the first sync can fold it into the account's own first list */
   starter?: boolean;
 };
 
@@ -82,7 +82,7 @@ export function homeStrays<T extends { listId: string }>(tasks: T[], lists: Task
 }
 
 /**
- * On sync: if this device still has only Daypad's own untouched starter list (never sent), and the account already
+ * On sync: if this device still has only the app's own untouched starter list (never sent), and the account already
  * has lists, the starter folds into the account's first list instead of adding a second "Tasks". Returns null when
  * there's nothing to fold.
  */

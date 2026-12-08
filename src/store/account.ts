@@ -96,7 +96,7 @@ function clearDevice() {
   useNotes.setState({ notes: [] });
 }
 
-// Other open Daypad tabs clear too: otherwise a tab still holding the old copy can write it back.
+// Other open tabs of the app clear too: otherwise a tab still holding the old copy can write it back.
 const tabs = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('daypad') : null;
 tabs?.addEventListener('message', (e: MessageEvent) => {
   if (e.data === 'clear-device') { forgetAccount(); clearDevice(); }

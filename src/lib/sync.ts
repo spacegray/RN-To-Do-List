@@ -140,7 +140,7 @@ export function afterRow(ts: string, id: string): string {
 
 // ---- First sync on a device --------------------------------------------------------------------------------------
 
-/** Daypad's starter items, if nobody has touched them since. */
+/** The app's starter items, if nobody has touched them since. */
 export const isUntouchedSample = (i: Syncable & { sample?: boolean }) => !!i.sample && i.changedAt <= i.createdAt;
 
 /** When the account already has things, untouched starter items are dropped so they don't pile up across devices. */

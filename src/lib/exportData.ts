@@ -65,7 +65,7 @@ export function toJSON(d: ExportData): string {
 
 export function toMarkdown(d: ExportData): string {
   const day = new Date(d.exported).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const out = [`# Daypad export · ${day}`, ''];
+  const out = [`# Plan & Figure export · ${day}`, ''];
   if (d.account) out.push(`${d.account.name ? `${d.account.name} · ` : ''}${d.account.email}`, '');
   for (const l of d.lists) {
     out.push(`## ${l.name}${l.saved ? ' (saved)' : ''}`, '');
@@ -107,7 +107,7 @@ export function toCSV(d: ExportData): string {
 
 export type ExportFormat = 'md' | 'csv' | 'json';
 export const exportFile = (d: ExportData, f: ExportFormat) => ({
-  name: `daypad-export-${stamp(d.exported, false)}.${f}`,
+  name: `plan-and-figure-export-${stamp(d.exported, false)}.${f}`,
   type: f === 'json' ? 'application/json' : f === 'csv' ? 'text/csv' : 'text/markdown',
   text: f === 'json' ? toJSON(d) : f === 'csv' ? toCSV(d) : toMarkdown(d),
 });

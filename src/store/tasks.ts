@@ -23,7 +23,7 @@ export type Task = {
   fired: boolean;
   /** last change that should sync (ms); the newest change wins */
   changedAt: number;
-  /** one of Daypad's starter tasks */
+  /** one of the app's starter tasks */
   sample?: boolean;
 };
 

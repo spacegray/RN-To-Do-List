@@ -102,7 +102,7 @@ function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
 }
 
 /**
- * Web: Google's own button, so Google's screen names Daypad's site instead of the Supabase project address. If Google's
+ * Web: Google's own button, so Google's screen names the app's own site instead of the Supabase project address. If Google's
  * script can't load (blocked or offline), a note points to email sign-in instead.
  */
 function GoogleButton() {

@@ -11,7 +11,7 @@ import { openLegal } from '../lib/legal';
 export const FOOTER_H = 88;
 
 const links = [
-  { label: 'Code', a11y: 'Daypad code on GitHub', url: 'https://github.com/spacegray/RN-To-Do-List', Icon: GitHub, accent: false },
+  { label: 'Code', a11y: 'Plan & Figure code on GitHub', url: 'https://github.com/spacegray/RN-To-Do-List', Icon: GitHub, accent: false },
   { label: 'LinkedIn', a11y: 'Ayla Basha on LinkedIn', url: 'https://www.linkedin.com/in/aylabasha/', Icon: LinkedIn, accent: false },
   { label: 'Contact', a11y: 'Contact Ayla Basha', url: 'https://ayla-basha-portfolio.vercel.app/#contact', Icon: Mail, accent: true },
 ];

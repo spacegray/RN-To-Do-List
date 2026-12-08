@@ -1,7 +1,7 @@
 /*
  * Web only: Google's own "Sign in with Google" button (Google Identity Services). Google hands the app an ID token in
  * a popup, and the app passes it to Supabase (signInWithIdToken). Nobody is sent through the Supabase project's
- * address, so Google's screen names Daypad's own site instead of "<project>.supabase.co".
+ * address, so Google's screen names the app's own site instead of "<project>.supabase.co".
  *
  * A one-time nonce ties each token to this page: Google gets its SHA-256 hash, Supabase gets the original and checks
  * that they match, so a token copied from elsewhere can't be replayed here.

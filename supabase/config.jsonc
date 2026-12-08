@@ -282,10 +282,10 @@
       //   "sender_name": "Admin"
       // },
 
-      // Daypad: sign-in emails carry both a link and a 6-digit code (new users get "confirmation", returning users "magic_link")
+      // Plan & Figure: sign-in emails carry both a link and a 6-digit code (new users get "confirmation", returning users "magic_link")
       "template": {
-        "magic_link": { "subject": "Your Daypad sign-in", "content_path": "./supabase/templates/sign_in.html" },
-        "confirmation": { "subject": "Your Daypad sign-in", "content_path": "./supabase/templates/sign_in.html" }
+        "magic_link": { "subject": "Your Plan & Figure sign-in", "content_path": "./supabase/templates/sign_in.html" },
+        "confirmation": { "subject": "Your Plan & Figure sign-in", "content_path": "./supabase/templates/sign_in.html" }
       },
 
       // Uncomment to customize notification email template

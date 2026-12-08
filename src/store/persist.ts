@@ -12,6 +12,8 @@ import { createBatchedWriter, parseSaved, safeMerge } from '../lib/persistence';
  * AsyncStorage is localStorage on web.
  */
 
+// The app was called Daypad before Plan & Figure. The prefix keeps the old name on purpose: changing it would
+// leave everyone's saved tasks, lists and notes behind under the old keys.
 const PREFIX = 'daypad.';
 const keys = new Set<string>();
 const writer = createBatchedWriter((key, value) => { AsyncStorage.setItem(key, value).catch(() => {}); }, 250);
@@ -72,7 +74,7 @@ export function syncAcrossTabs(stores: Rehydratable[]) {
   return () => window.removeEventListener('storage', onStorage);
 }
 
-/** Clears everything Daypad has saved. The current screens keep their state until the app reloads. */
+/** Clears everything the app has saved. The current screens keep their state until the app reloads. */
 export async function resetAll() {
   writer.cancel();
   await Promise.all([...keys].map((k) => AsyncStorage.removeItem(k).catch(() => {})));

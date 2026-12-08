@@ -20,7 +20,7 @@ export type Note = {
   updatedAt: number;
   /** last change that should sync (ms); the newest change wins */
   changedAt: number;
-  /** one of Daypad's starter notes */
+  /** one of the app's starter notes */
   sample?: boolean;
 };
 
@@ -83,7 +83,7 @@ export const useNotes = create<NotesState>()(
         if (note.notifId) cancelReminder(note.notifId);
         set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, reminder: at, notifId: null, fired: false, changedAt: Date.now() } : n)) }));
         if (at) {
-          scheduleReminder({ title: note.title || 'Note reminder', body: note.body.slice(0, 120) || 'Open Daypad to see your note.', at })
+          scheduleReminder({ title: note.title || 'Note reminder', body: note.body.slice(0, 120) || 'Open Plan & Figure to see your note.', at })
             .then((notifId) => notifId && set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, notifId } : n)) })));
         }
       },
