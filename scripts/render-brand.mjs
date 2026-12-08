@@ -1,9 +1,10 @@
-// Draws Daypad's brand assets as SVG and renders PNGs with headless Chrome (so the real fonts are used).
+// Draws Plan & Figure's brand assets as SVG and renders PNGs with headless Chrome (so the real fonts are used).
 // Run: node scripts/render-brand.mjs   (needs Google Chrome installed; writes into assets/, public/ and assets/brand/)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { glyphPath } from './glyph-path.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -16,14 +17,20 @@ const grad = (id) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><st
 const grid = (id, size, op = 0.07) => `<pattern id="${id}" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><path d="M${size} 0H0V${size}" fill="none" stroke="${INK}" stroke-opacity="${op}" stroke-width="${size / 28}"/></pattern>`;
 const bgGlow = (id) => `<radialGradient id="${id}" cx="1" cy="0" r="1.05"><stop offset="0" stop-color="#C7A5F2"/><stop offset=".45" stop-color="#E9C6E4" stop-opacity=".75"/><stop offset="1" stop-color="${SAGE}" stop-opacity="0"/></radialGradient>`;
 
-/** The primary mark: a gradient check tile with a black offset shadow, on lime (120-unit box). */
-function markBody({ rounded = true } = {}) {
-  return `${rounded ? `<rect width="120" height="120" rx="28" fill="${LIME}"/>` : `<rect width="120" height="120" fill="${LIME}"/>`}
-  <rect x="25" y="29" width="76" height="76" rx="19" fill="${INK}"/>
-  <rect x="18" y="20" width="76" height="76" rx="19" fill="url(#mg)" stroke="${INK}" stroke-width="6"/>
-  <path d="M36 58 L50 72 L77 42" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+// The brand's "&", taken from the font as a shape (so it needs no font to show), centred on (cx, cy) at height h.
+const AMP = glyphPath(join(ROOT, 'node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf'), '&');
+function amp(cx, cy, h, fill = INK) {
+  const { xMin, xMax, yMin, yMax } = AMP.box, k = h / (yMax - yMin);
+  return `<path transform="translate(${cx} ${cy}) scale(${k}) translate(${-(xMin + xMax) / 2} ${(yMin + yMax) / 2})" d="${AMP.d}" fill="${fill}"/>`;
 }
-const markSvg = (opts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs>${grad('mg')}</defs>${markBody(opts)}</svg>`;
+
+/** The primary mark: the "&" calculator key, a lime key with a black offset shadow (120-unit box). */
+function markBody({ rounded = true } = {}) {
+  if (!rounded) return `<rect width="120" height="120" fill="${LIME}"/>${amp(60, 60, 76)}`;
+  return `<rect x="15" y="15" width="98" height="98" rx="24" fill="${INK}"/>
+  <rect x="9" y="9" width="98" height="98" rx="24" fill="${LIME}" stroke="${INK}" stroke-width="6"/>${amp(58, 58, 62)}`;
+}
+const markSvg = (opts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${markBody(opts)}</svg>`;
 
 /** The landing's cluster: notepad, calculator, sticky note and pencil coin (236 × 150 box, like the app). */
 function cluster() {
@@ -52,46 +59,40 @@ function cluster() {
   return notepad + calc + sticky + pencil;
 }
 
-/** App icon: the cluster on Daypad's sage-and-lilac paper (square, full bleed; phones round the corners). */
+/** App icon: the "&" key filling a lime square on a faint grid (full bleed; phones round the corners). */
 function sceneIconSvg({ transparent = false, safe = 1 } = {}) {
-  const s = (0.78 * safe * 1024) / 236;
-  const w = 236 * s, h = 150 * s;
-  const bg = transparent ? '' : `<rect width="1024" height="1024" fill="${SAGE}"/><rect width="1024" height="1024" fill="url(#glow)"/><rect width="1024" height="1024" fill="url(#gp)"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>${bgGlow('glow')}${grid('gp', 64)}</defs>${bg}
-    <g transform="translate(${(1024 - w) / 2 - 6 * s} ${(1024 - h) / 2}) scale(${s})">${cluster()}</g></svg>`;
+  const bg = transparent ? '' : `<rect width="1024" height="1024" fill="${LIME}"/><rect width="1024" height="1024" fill="url(#gp)"/>`;
+  const h = 600 * safe;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>${grid('gp', 64, 0.08)}</defs>${bg}
+    ${amp(512 + 0.05 * h, 512 + 0.05 * h, h, VIOLET)}${amp(512, 512, h)}</svg>`;
 }
 
-/** Favicon: the same art cut down to a notepad and a sticky note with a check, readable at 16 px. */
-const miniSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs>${grad('cg')}</defs>
-  <rect width="120" height="120" rx="28" fill="${CREAM}"/>
-  <g transform="rotate(-8 56 56)"><rect x="25" y="17" width="62" height="80" rx="9" fill="${INK}"/><rect x="21" y="13" width="62" height="80" rx="9" fill="#fff" stroke="${INK}" stroke-width="5"/>
-    <line x1="34" y1="14" x2="34" y2="92" stroke="${PINK}" stroke-width="3.5"/><circle cx="46" cy="25" r="4.5" fill="${HOLE}"/><circle cx="62" cy="25" r="4.5" fill="${HOLE}"/></g>
-  <rect x="52" y="62" width="56" height="38" rx="9" fill="${INK}"/><rect x="46" y="56" width="56" height="38" rx="9" fill="${LIME}" stroke="${INK}" stroke-width="5"/>
-  <path d="M59 75 L68 84 L89 63" fill="none" stroke="url(#cg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/** Favicon: the lime key with a bold "&", readable at 16 px. */
+const miniSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="${LIME}" stroke="${INK}" stroke-width="8"/>${amp(60, 60, 78)}</svg>`;
 
-/** Android monochrome icon: the mark's check tile as a single colour on transparent. */
-const monoSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <rect x="30" y="30" width="60" height="60" rx="15" fill="none" stroke="#000" stroke-width="7"/>
-  <path d="M44 61 L55 72 L77 48" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/** Android monochrome icon: the "&" in one colour on transparent. */
+const monoSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${amp(60, 60, 54, '#000')}</svg>`;
 
 /** Link preview card, 1200 × 630, in the landing's style. */
 function ogSvg() {
   const s = 2.15;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs>${bgGlow('glow')}${grid('gp', 32, 0.06)}${grad('mg')}</defs>
   <rect width="1200" height="630" fill="${SAGE}"/><rect width="1200" height="630" fill="url(#glow)"/><rect width="1200" height="630" fill="url(#gp)"/>
-  <text x="84" y="104" font-family="JetBrains Mono" font-size="22" letter-spacing="7" fill="#2B2B2B">TASKS · CALC · NOTES</text>
-  <text x="70" y="318" font-family="Bricolage Grotesque" font-weight="800" font-size="236" letter-spacing="-12" fill="${INK}">Day</text>
-  <text x="290" y="470" font-family="Bricolage Grotesque" font-weight="800" font-size="176" letter-spacing="-8" fill="${VIOLET}">pad.</text>
-  <text x="84" y="566" font-family="Bricolage Grotesque" font-weight="700" font-size="25" fill="${INK}">Smart lists, a calc that keeps the tape, notes that remind you.</text>
+  <text x="84" y="104" font-family="JetBrains Mono" font-size="22" letter-spacing="7" fill="#2B2B2B">TASKS · CALCULATOR · NOTES</text>
+  <text x="74" y="290" font-family="Bricolage Grotesque" font-weight="800" font-size="190" letter-spacing="-9" fill="${INK}">Plan</text>
+  <g transform="translate(84 330)"><rect x="8" y="8" width="128" height="128" rx="30" fill="${INK}"/><rect width="128" height="128" rx="30" fill="${LIME}" stroke="${INK}" stroke-width="5"/>${amp(64, 64, 90)}</g>
+  <text x="240" y="458" font-family="Bricolage Grotesque" font-weight="800" font-size="150" letter-spacing="-7" fill="${VIOLET}">Figure.</text>
+  <text x="84" y="566" font-family="Bricolage Grotesque" font-weight="700" font-size="25" fill="${INK}">Smart lists, a calculator tape, notes that remind you.</text>
   <g transform="translate(640 150) scale(${s})">${cluster()}</g>
   <g transform="translate(1062 34) scale(0.85)">${markBody()}</g>
   <rect x="902" y="540" width="252" height="50" rx="25" fill="${INK}"/><rect x="898" y="536" width="252" height="50" rx="25" fill="${CREAM}" stroke="${INK}" stroke-width="3"/>
-  <text x="1024" y="569" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="21" fill="${INK}">daypad.vercel.app</text></svg>`;
+  <text x="1024" y="569" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="21" fill="${INK}">planandfigure.com</text></svg>`;
 }
 
 // ---- rendering ----------------------------------------------------------------------------------------------------
 
-const work = mkdtempSync(join(tmpdir(), 'daypad-brand-'));
+const work = mkdtempSync(join(tmpdir(), 'pf-brand-'));
 function png(svg, out, w, h = w, transparent = false) {
   const html = join(work, `${out.replace(/[^a-z0-9]/gi, '_')}.html`);
   writeFileSync(html, `<!doctype html><html><head><link rel="stylesheet" href="${FONTS}"><style>html,body{margin:0;background:${transparent ? 'transparent' : '#fff'}}svg{display:block;width:${w}px;height:${h}px}</style></head><body>${svg}</body></html>`);
@@ -125,5 +126,5 @@ png(miniSvg(), 'assets/favicon.png', 48, 48, true);
 png(sceneIconSvg(), 'assets/icon.png', 1024);
 png(markSvg(), 'assets/splash-icon.png', 1024, 1024, true);
 png(sceneIconSvg({ transparent: true, safe: 0.62 }), 'assets/android-icon-foreground.png', 1024, 1024, true);
-png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>${bgGlow('glow')}${grid('gp', 32)}</defs><rect width="512" height="512" fill="${SAGE}"/><rect width="512" height="512" fill="url(#glow)"/><rect width="512" height="512" fill="url(#gp)"/></svg>`, 'assets/android-icon-background.png', 512);
+png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>${grid('gp', 32, 0.08)}</defs><rect width="512" height="512" fill="${LIME}"/><rect width="512" height="512" fill="url(#gp)"/></svg>`, 'assets/android-icon-background.png', 512);
 png(monoSvg(), 'assets/android-icon-monochrome.png', 432, 432, true);
