@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type HostInstance } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
+import { AmpKey } from './AmpKey';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, motion, stroke, type } from '../theme/tokens';
 import { useUI } from '../store/ui';
@@ -73,7 +74,10 @@ export function Header({ label, title, accent }: { label: string; title?: string
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <Text style={[type.label, { color: c.muted }]} accessibilityRole="text">{label}</Text>
+        <View style={styles.brand}>
+          <AmpKey size={30} />
+          <Text style={[type.label, { color: c.muted }]} accessibilityRole="text">{label}</Text>
+        </View>
         <View style={styles.icons}>
           <IconButton label="Colors: pick your colors" onPress={() => openColors(true)}>
             <Palette size={20} color={c.ink} />
@@ -115,6 +119,7 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   icons: { flexDirection: 'row', gap: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   btn: { width: minTap, height: minTap, borderRadius: minTap / 2, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   q: { fontFamily: font.black, fontSize: 19, lineHeight: 22 },
   icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },

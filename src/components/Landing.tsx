@@ -5,18 +5,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import Animated, {
-  Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeInUp, LinearTransition,
+  Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeInUp, LinearTransition, ZoomIn,
   interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
+import { AmpKey } from './AmpKey';
 import { Bell, Calc, ListCheck, Pencil } from './Icons';
 import { font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useAuth } from '../store/auth';
 import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
 
-/* Landing view: an ombre (Oat by default, picked in the color panel) full of the app's orbs, a giant "Day / pad." title, a small
+/* Landing view: an ombre (Oat by default, picked in the color panel) full of the app's orbs, a giant "Plan / & Figure." title, a small
    cluster of the app's tools and two ways in. Leaving it, the text lifts away, the orbs part like
    clouds (one cluster drifts into the top-right corner where the app's own orbs live) and the fill
    fades to the grid underneath. Colors here are fixed: it is art, so it looks the same in both themes. */
@@ -30,8 +31,9 @@ const ease = Easing.bezier(0.22, 1, 0.36, 1); // ease-out-quint: long, soft land
 const T = {
   orb: (i: number) => [i * 220, 2600] as const,
   kicker: [700, 1600] as const,
-  letter: (i: number) => [1000 + i * 260, 1800] as const,
-  pad: [1800, 1800] as const,
+  letter: (i: number) => [1000 + i * 220, 1800] as const,
+  key: [1700, 1500] as const,
+  pad: [1950, 1800] as const,
   card: (k: number) => [2200 + k * 260, 1700] as const,
   point: (i: number) => [3000 + i * 280, 1500] as const,
   actions: [3700, 1500] as const,
@@ -182,7 +184,7 @@ export function Landing() {
   // someone who has been here before gets a welcome back (with their first name once they're signed in)
   const [returning] = useState(() => useUI.getState().seenLanding);
   const firstName = useAuth((s) => s.profile?.display_name?.trim().split(/\s+/)[0] ?? null);
-  const kicker = returning ? (firstName ? `Welcome back, ${firstName}` : 'Welcome back') : 'Tasks · Calc · Notes';
+  const kicker = returning ? (firstName ? `Welcome back, ${firstName}` : 'Welcome back') : 'Tasks · Calculator · Notes';
   const out = useSharedValue(0);
   const drift = useSharedValue(0.5);
   const appear = useSharedValue(0); // color-panel fade-in
@@ -214,7 +216,8 @@ export function Landing() {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   const wide = W >= 860 && W / H >= 1.15; // title moves left of the cluster, list and buttons
   const g = wide ? Math.min(W / 1280, H / 800) : Math.min(W / 390, H / 820);
-  const day = wide ? clamp(Math.min(W * 0.17, H * 0.3), 150, 300) : Math.min(W * 0.36, H * 0.19, 250); // title
+  // "Plan" over "& Figure.": both lines one size, small enough that the second line fits a phone
+  const pf = wide ? clamp(Math.min(W * 0.1, H * 0.17), 96, 170) : Math.min(W * 0.185, H * 0.11, 120);
   const s = wide ? clamp(g * 1.5, 1.15, 2) * 1.15 : clamp(g, 0.85, 1.7) * 1.15; // tool cluster, 15% fuller at rest
   const t = wide ? clamp(g * 1.1, 1, 1.45) : clamp(g, 0.95, 1.3); // body text and buttons
   const gap = clamp(g, 0.85, 1.4); // vertical spacing
@@ -279,20 +282,25 @@ export function Landing() {
       <Animated.View style={[styles.column, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }, content]}>
         <View style={{ flex: wide ? 1.15 : 1.35 }} />
         <Animated.View layout={glide} style={wide ? [styles.row, { gap: clamp(W * 0.06, 48, 120) }] : { alignItems: 'center' }}>
-          {/* title block: kicker, giant "Day", smaller "pad." */}
+          {/* title block: kicker, "Plan", then the "&" key and "Figure." */}
           <Animated.View
             layout={glide}
             entering={wide ? FadeInRight.delay(T.kicker[0]).duration(T.pad[1] + 800).easing(ease) : undefined}
             style={{ alignItems: wide ? 'flex-start' : 'center' }}
           >
-            <Animated.Text entering={FadeInDown.delay(T.kicker[0]).duration(T.kicker[1]).easing(ease)} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? day * 0.04 : 0 }]}>{kicker}</Animated.Text>
-            <Animated.View accessible accessibilityRole="header" accessibilityLabel="Daypad" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
+            <Animated.Text entering={FadeInDown.delay(T.kicker[0]).duration(T.kicker[1]).easing(ease)} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>
+            <Animated.View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
               <View style={{ flexDirection: 'row' }}>
-                {'Day'.split('').map((ch, i) => (
-                  <Animated.Text key={i} entering={FadeInDown.delay(T.letter(i)[0]).duration(T.letter(i)[1]).easing(ease)} style={[styles.day, { color: fg, fontSize: day, lineHeight: day * 0.95, letterSpacing: -0.06 * day }]}>{ch}</Animated.Text>
+                {'Plan'.split('').map((ch, i) => (
+                  <Animated.Text key={i} entering={FadeInDown.delay(T.letter(i)[0]).duration(T.letter(i)[1]).easing(ease)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>{ch}</Animated.Text>
                 ))}
               </View>
-              <Animated.Text entering={FadeInRight.delay(T.pad[0]).duration(T.pad[1]).easing(ease)} style={[styles.pad, { color: accent, fontSize: day * 0.46, lineHeight: day * 0.5, marginTop: -day * 0.08, marginLeft: day * 0.9, letterSpacing: -0.03 * day }]}>pad.</Animated.Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
+                <Animated.View entering={ZoomIn.delay(T.key[0]).duration(T.key[1]).easing(ease)}>
+                  <AmpKey size={pf * 0.84} />
+                </Animated.View>
+                <Animated.Text entering={FadeInRight.delay(T.pad[0]).duration(T.pad[1]).easing(ease)} style={[styles.pad, { color: accent, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Figure.</Animated.Text>
+              </View>
             </Animated.View>
           </Animated.View>
 
@@ -316,10 +324,10 @@ export function Landing() {
             </View>
 
             <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={[styles.actions, { marginTop: 26 * gap, gap: 12 * t, justifyContent: wide ? 'flex-start' : 'center' }]}>
-              <Bouncy accessibilityRole="button" accessibilityLabel="Enter Daypad" onPress={() => leave(false)} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
-                <Text style={[styles.enterText, { fontSize: 15 * t }]}>Enter Daypad →</Text>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => leave(false)} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
+                <Text style={[styles.enterText, { fontSize: 15 * t }]}>Start planning →</Text>
               </Bouncy>
-              <Bouncy accessibilityRole="button" accessibilityLabel="Watch demo: enter Daypad with a guided tour" onPress={() => leave(true)} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Watch demo: enter Plan & Figure with a guided tour" onPress={() => leave(true)} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
                 <Text style={[styles.demoText, { color: fg, fontSize: 15 * t }]}>Watch demo</Text>
               </Bouncy>
             </Animated.View>
