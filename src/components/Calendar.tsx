@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   weekTime: { fontFamily: font.mono, fontSize: 9, marginTop: 1 },
   dayBar: { borderWidth: stroke, borderRadius: radius.md, padding: 12, marginBottom: 6 },
   dayTask: { flex: 1, fontFamily: font.bold, fontSize: 13 },
-  dayInput: { flex: 1, height: 40, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 14, fontFamily: font.medium, fontSize: 14, backgroundColor: '#FFFFFF', color: '#111111' },
+  dayInput: { flex: 1, height: 40, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 14, fontFamily: font.medium, fontSize: 16, backgroundColor: '#FFFFFF', color: '#111111' },
   plus: { fontFamily: font.black, fontSize: 22, lineHeight: 24 },
   hint: { fontFamily: font.medium, fontSize: 12, marginBottom: 8 },
   mini: { borderTopWidth: 1.5, marginTop: 14, paddingTop: 10 },

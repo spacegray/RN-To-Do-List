@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
   previewText: { fontFamily: font.bold, fontSize: 12 },
   previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
-  input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 15 },
+  input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 16, fontFamily: font.medium, fontSize: 16 },
   add: { width: 46, height: 46, borderRadius: 23, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   plus: { fontFamily: font.black, fontSize: 28, lineHeight: 30 },
 });
