@@ -58,7 +58,7 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
     },
     {
       target: 'tasks.first', title: 'Check, edit, swipe',
-      body: 'Tap the box to complete a task. Press and hold the text to edit it, and tap the dot to change priority. Swipe left to delete, with Undo.',
+      body: 'Tap the box to complete a task, and the dot to change its priority. On a phone, tap the text to rename, move or delete it. Swiping left also deletes, with Undo.',
       tech: 'Swipe uses a Gesture Handler pan gesture with a spring. Rows enter, leave and reorder with Reanimated layout animations.',
     },
   ],

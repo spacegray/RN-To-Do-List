@@ -1,11 +1,11 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
-import { Pencil, Trash } from './Icons';
+import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
 import { formatDue } from '../lib/parseTask';
@@ -28,6 +28,11 @@ type Props = {
   /** wide screens: tapping opens the task in the details pane */
   onOpen?: (id: string) => void;
   active?: boolean;
+  /** phones: the row keeps its width for the title, and tapping it opens rename, priority, move and delete underneath */
+  compact?: boolean;
+  expanded?: boolean;
+  onExpand?: (id: string | null) => void;
+  onMove?: (id: string) => void;
 };
 
 function Check({ done }: { done: boolean }) {
@@ -55,9 +60,11 @@ function Pick({ on }: { on: boolean }) {
   );
 }
 
-export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now, selecting = false, selected = false, onSelect, onOpen, active = false }: Props) {
+export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now, selecting = false, selected = false, onSelect, onOpen, active = false, compact = false, expanded = false, onExpand, onMove }: Props) {
   const c = useTheme();
-  const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const open = compact && expanded && !selecting;
+  const editing = renaming || open;
   const [draft, setDraft] = useState(task.title);
   const x = useSharedValue(0);
 
@@ -81,7 +88,18 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   const meta = [task.due ? `⏰ ${formatDue(task.due)}` : null, task.tag ? `#${task.tag}` : null].filter(Boolean).join('  ·  ');
   const overdue = !task.done && task.due !== null && task.due < now;
 
-  const commit = () => { setEditing(false); if (draft.trim() && draft.trim() !== task.title) onRename(task.id, draft); else setDraft(task.title); };
+  const setEditing = (on: boolean) => {
+    if (on) setDraft(task.title);
+    if (compact) onExpand?.(on ? task.id : null); else setRenaming(on);
+  };
+  const cancelled = useRef(false); // Escape: closing the field also blurs it, which must not save
+  const save = () => {
+    if (cancelled.current) { cancelled.current = false; return; }
+    if (draft.trim() && draft.trim() !== task.title) onRename(task.id, draft); else setDraft(task.title);
+  };
+  const cancel = () => { cancelled.current = true; setDraft(task.title); setEditing(false); setTimeout(() => { cancelled.current = false; }, 50); };
+
+  const metaLine = meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null;
 
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(200)} layout={LinearTransition.springify().damping(20)} style={styles.outer}>
@@ -108,39 +126,63 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           </Bouncy>
           )}
 
-          <Pressable
-            style={styles.body}
-            onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : undefined}
-            onLongPress={selecting ? undefined : () => { setDraft(task.title); setEditing(true); }}
-            accessibilityRole="button"
-            accessibilityLabel={`${task.title}${meta ? ", " + meta : ""}`}
-            accessibilityHint={selecting ? 'Selects the task' : 'Long press to edit the text'}
-            accessibilityActions={[{ name: 'longpress', label: 'Edit' }, { name: 'delete', label: 'Delete' }]}
-            onAccessibilityAction={(e) => {
-              if (e.nativeEvent.actionName === 'delete') onDelete(task.id);
-              else setEditing(true);
-            }}
-          >
-            {editing ? (
+          {editing ? (
+            // not a button while it's open: it holds a text field and buttons of its own
+            <View style={styles.body}>
               <TextInput
                 value={draft}
                 onChangeText={setDraft}
-                onBlur={commit}
-                onSubmitEditing={commit}
-                autoFocus
+                onBlur={() => { save(); if (!compact) setEditing(false); }}
+                onSubmitEditing={() => { save(); setEditing(false); }}
+                onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') cancel(); }}
+                autoFocus={!compact}
                 returnKeyType="done"
                 accessibilityLabel="Task name"
                 style={[type.body, styles.input, { color: c.ink, borderColor: c.violet }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
               />
-            ) : (
+              {metaLine}
+              {open ? (
+                <View style={styles.options}>
+                  <Bouncy accessibilityRole="button" accessibilityLabel={`Priority ${task.priority}. Change priority`} onPress={() => onPriority(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
+                    <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />
+                    <Text style={[styles.optionText, { color: c.ink }]}>{task.priority[0].toUpperCase() + task.priority.slice(1)}</Text>
+                  </Bouncy>
+                  <Bouncy accessibilityRole="button" accessibilityLabel={`Move ${task.title} to another list`} onPress={() => onMove?.(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
+                    <Text style={[styles.optionText, { color: c.ink }]}>Move</Text>
+                  </Bouncy>
+                  <Bouncy accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} onPress={() => onDelete(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
+                    <Text style={[styles.optionText, { color: c.danger }]}>Delete</Text>
+                  </Bouncy>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Pressable
+              style={[styles.body, compact && styles.bodyTall]}
+              onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : compact ? () => setEditing(true) : undefined}
+              onLongPress={selecting ? undefined : () => setEditing(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`${task.title}${meta ? ", " + meta : ""}`}
+              aria-expanded={compact && !selecting ? false : undefined}
+              accessibilityHint={selecting ? 'Selects the task' : compact ? 'Shows rename, priority, move and delete' : 'Long press to edit the text'}
+              accessibilityActions={[{ name: 'longpress', label: 'Edit' }, { name: 'delete', label: 'Delete' }]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === 'delete') onDelete(task.id);
+                else setEditing(true);
+              }}
+            >
               <Text style={[type.body, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
                 {task.title}
               </Text>
-            )}
-            {meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null}
-          </Pressable>
+              {metaLine}
+            </Pressable>
+          )}
 
-          {selecting ? null : (<>
+          {selecting ? null : open ? (
+            <Bouncy accessibilityRole="button" accessibilityLabel={`Close options for ${task.title}`} onPress={() => { save(); setEditing(false); }} hitSlop={8} style={styles.closeHit}>
+              <View style={{ transform: [{ rotate: '-90deg' }] }}><Chevron size={18} color={c.ink} /></View>
+            </Bouncy>
+          ) : (<>
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel={`Priority ${task.priority}. Change priority`}
@@ -151,10 +193,11 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />
           </Bouncy>
 
+          {compact ? null : (<>
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel={`Edit ${task.title}`}
-            onPress={() => { setDraft(task.title); setEditing(true); }}
+            onPress={() => setEditing(true)}
             hitSlop={8}
             style={[styles.tool, { borderColor: c.edge, backgroundColor: c.card }]}
           >
@@ -169,6 +212,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           >
             <Trash size={13} color={c.danger} />
           </Bouncy>
+          </>)}
           </>)}
         </Animated.View>
       </GestureDetector>
@@ -185,8 +229,16 @@ const styles = StyleSheet.create({
   checkFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tick: { color: '#fff', fontSize: 15, fontFamily: font.black, lineHeight: 18 },
   body: { flex: 1, minHeight: 36, justifyContent: 'center' },
-  input: { borderBottomWidth: 2, paddingVertical: 2 },
-  priHit: { width: 24, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // 16 px: anything smaller makes iPhones zoom in on the field
+  input: { borderBottomWidth: 2, paddingVertical: 4, fontSize: 16 },
+  closeHit: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  // the buttons also use the space under the close arrow
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, marginRight: -36 },
+  // the whole height of the card opens it, not just the words
+  bodyTall: { alignSelf: 'stretch', marginVertical: -12, paddingVertical: 12 },
+  option: { minHeight: 40, paddingHorizontal: 12, borderWidth: stroke, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  optionText: { fontFamily: font.bold, fontSize: 13 },
+  priHit: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center' },
   tool: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   pri: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
 });
