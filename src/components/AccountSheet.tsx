@@ -8,6 +8,7 @@ import { accountCounts, cancelDeletion, downloadData, erasedOn, requestDeletion 
 import { useNow } from '../lib/useNow';
 import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
 import { openLegal } from '../lib/legal';
+import { useEscape } from '../lib/useEscape';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useAuth } from '../store/auth';
@@ -489,12 +490,7 @@ function Sheet() {
   const close = useAuth((s) => s.closeSheet);
   const conflict = useSync((s) => s.conflict);
 
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  useEscape(close);
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>

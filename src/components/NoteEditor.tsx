@@ -8,6 +8,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
+import { useEscape } from '../lib/useEscape';
 import { tapeToText } from '../lib/calc';
 import { formatDue } from '../lib/parseTask';
 
@@ -46,12 +47,7 @@ export function NoteEditor({ id }: { id: string }) {
 
   const close = () => { pruneEmpty(id); open(null); };
 
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useEscape(close);
 
   if (!note) return null;
   const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;

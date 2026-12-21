@@ -5,6 +5,7 @@ import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
 import { useUI } from '../store/ui';
+import { useEscape } from '../lib/useEscape';
 import { measureTarget, stepsFor, type Rect } from './tour';
 
 const PAD = 6;
@@ -59,11 +60,11 @@ export function HelpTour() {
   const next = () => (tourStep < steps.length - 1 ? setTourStep(tourStep + 1) : closeTour());
   const back = () => tourStep > 0 && setTourStep(tourStep - 1);
 
+  useEscape(closeTour, tourOpen);
   useEffect(() => {
     if (!tourOpen || Platform.OS !== 'web') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeTour();
-      else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); next(); }
+      if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') back();
     };
     window.addEventListener('keydown', onKey);

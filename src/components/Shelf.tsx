@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
 import { Close, Trash } from './Icons';
+import { useEscape } from '../lib/useEscape';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, radius, stroke, type } from '../theme/tokens';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
@@ -297,12 +298,7 @@ export const useListSheets = create<ListSheets>()((set) => ({
 function SheetFrame({ onClose, title, children }: { onClose: () => void; title: string; children: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
