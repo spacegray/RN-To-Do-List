@@ -50,7 +50,7 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
   );
 }
 
-export function Header({ label, title, accent }: { label: string; title?: string; accent?: string }) {
+export function Header({ label, title, accent, left }: { label: string; title?: string; accent?: string; /** shown instead of the label */ left?: ReactNode }) {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
   const openColors = useUI((s) => s.setHeroPanel);
@@ -73,7 +73,7 @@ export function Header({ label, title, accent }: { label: string; title?: string
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <Text style={[type.label, { color: c.muted }]} accessibilityRole="text">{label}</Text>
+        {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         <View style={styles.icons}>
           <IconButton label="Colors: pick your colors" onPress={() => openColors(true)}>
             <Palette size={20} color={c.ink} />

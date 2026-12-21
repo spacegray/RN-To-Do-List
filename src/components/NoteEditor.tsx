@@ -41,7 +41,13 @@ export function NoteEditor({ id }: { id: string }) {
     const t = setTimeout(() => {
       const n = useNotes.getState().notes.find((x) => x.id === id);
       if (!n) return;
-      if (n.calc) bodyRef.current?.focus();
+      if (n.calc) {
+        bodyRef.current?.focus();
+        // write after what's already there (a saved conversion starts with its rate), not in front of it
+        const end = n.body.length;
+        if (Platform.OS === 'web') (bodyRef.current as unknown as HTMLTextAreaElement | null)?.setSelectionRange(end, end);
+        else bodyRef.current?.setSelection(end, end);
+      }
       else if (!n.title) titleRef.current?.focus();
     }, 380);
     return () => clearTimeout(t);

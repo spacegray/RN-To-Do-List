@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
 import { Close, Trash } from './Icons';
 import { useEscape } from '../lib/useEscape';
+import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, radius, stroke, type } from '../theme/tokens';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
@@ -295,16 +296,17 @@ export const useListSheets = create<ListSheets>()((set) => ({
   close: () => set({ editor: null, move: null }),
 }));
 
-function SheetFrame({ onClose, title, children }: { onClose: () => void; title: string; children: ReactNode }) {
+export function SheetFrame({ onClose, title, children }: { onClose: () => void; title: string; children: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   useEscape(onClose);
+  const area = useVisibleArea(); // web: stay above the on-screen keyboard
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
       </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.kav} pointerEvents="box-none">
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, area && { flex: 0, position: 'absolute', left: 0, right: 0, top: area.top, height: area.height }]} pointerEvents="box-none">
         <Animated.View entering={SlideInDown.springify().damping(20)} exiting={SlideOutDown.duration(220)}
           style={[styles.sheet, { backgroundColor: c.bg, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 20) }]}>
           <View style={[styles.grabber, { backgroundColor: c.muted }]} />
@@ -314,7 +316,7 @@ function SheetFrame({ onClose, title, children }: { onClose: () => void; title: 
               <Close size={16} color={c.ink} />
             </Bouncy>
           </View>
-          <ScrollView style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <ScrollView style={{ maxHeight: 560, flexShrink: 1 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
     </View>
@@ -459,7 +461,7 @@ const styles = StyleSheet.create({
   addFile: { borderWidth: stroke, borderStyle: 'dashed' },
   savedBar: { borderWidth: stroke, borderRadius: 14, padding: 10, paddingBottom: 2, marginTop: 12 },
   kav: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxWidth: 520, alignSelf: 'center', borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 18, paddingTop: 10 },
+  sheet: { flexShrink: 1, marginTop: 8, width: '100%', maxWidth: 520, alignSelf: 'center', borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 18, paddingTop: 10 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 10 },
   close: { width: 36, height: 36, borderRadius: 18, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },

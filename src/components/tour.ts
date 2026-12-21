@@ -69,6 +69,11 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
       tech: 'The engine is a pure reducer (lib/calc.ts) with operator precedence and no eval(). Floating point noise is rounded, so 0.1 + 0.2 shows 0.3.',
     },
     {
+      target: 'calc.mode', title: 'Convert money',
+      body: 'Switch to Currency, pick two currencies and type an amount. Sums work too: 120 × 3 converts as you type.',
+      tech: 'Daily rates come from Frankfurter, a free service that collects them from central banks. They are saved on the device, so the converter works offline with the last ones.',
+    },
+    {
       target: 'calc.save', title: 'Save to a note',
       body: '"Save result" saves the last line. "Save tape" saves every step. Either opens a new note where you can write underneath.',
       tech: 'The tape is structured data, not text, so notes show it as a formatted block.',

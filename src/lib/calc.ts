@@ -116,6 +116,13 @@ export function displayValue(s: CalcState): string {
   return formatNumber(lastNum?.value ?? '0');
 }
 
+/** The total so far, without pressing "=": 120 × 3 is already 360. Null while it can't be worked out. */
+export function liveTotal(s: Pick<CalcState, 'tokens' | 'entry' | 'error'>): number | null {
+  if (s.error) return null;
+  const tokens: Token[] = s.entry !== '' ? [...s.tokens, { kind: 'num', value: trimEntry(s.entry) }] : s.tokens.slice(0, -1);
+  try { return Number(normalize(evaluate(tokens))); } catch { return null; }
+}
+
 function snapshot(s: CalcState): Omit<CalcState, 'past'> {
   const { past: _past, ...rest } = s;
   return rest;

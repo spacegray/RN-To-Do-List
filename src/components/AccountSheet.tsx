@@ -9,6 +9,7 @@ import { useNow } from '../lib/useNow';
 import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
 import { openLegal } from '../lib/legal';
 import { useEscape } from '../lib/useEscape';
+import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useAuth } from '../store/auth';
@@ -491,13 +492,14 @@ function Sheet() {
   const conflict = useSync((s) => s.conflict);
 
   useEscape(close);
+  const area = useVisibleArea(); // web: stay above the on-screen keyboard
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
       </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.kav} pointerEvents="box-none">
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, area && { flex: 0, position: 'absolute', left: 0, right: 0, top: area.top, height: area.height }]} pointerEvents="box-none">
         <Animated.View
           entering={SlideInDown.springify().damping(20)}
           exiting={SlideOutDown.duration(220)}

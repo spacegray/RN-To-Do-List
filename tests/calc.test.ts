@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcReducer, initialCalc, displayValue, pendingExpr, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
+import { calcReducer, initialCalc, displayValue, liveTotal, pendingExpr, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
 
 const press = (keys: string, start: CalcState = initialCalc): CalcState =>
   [...keys.replace(/\s/g, '')].reduce<CalcState>((s, k) => {
@@ -120,4 +120,13 @@ test('a loaded number acts like a result: operators continue from it, digits rep
   assert.equal(displayValue(press('*2=', s)), '185');
   assert.equal(displayValue(press('7', s)), '7');
   assert.equal(pendingExpr(press('U', s)), '8 +');
+});
+
+test('the running total is known before pressing equals', () => {
+  assert.equal(liveTotal(press('120*3')), 360);
+  assert.equal(liveTotal(press('120*')), 120);
+  assert.equal(liveTotal(press('12.')), 12);
+  assert.equal(liveTotal(initialCalc), 0);
+  assert.equal(liveTotal(press('5/0')), null);
+  assert.equal(liveTotal(press('5/0=')), null);
 });

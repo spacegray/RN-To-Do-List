@@ -23,6 +23,7 @@ import { Landing } from './src/components/Landing';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost } from './src/components/Shelf';
+import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
 import { HelpTour } from './src/components/HelpTour';
@@ -39,12 +40,13 @@ import { useLists } from './src/store/lists';
 import { useNotes } from './src/store/notes';
 import { useCalc } from './src/store/calc';
 import { useDrafts } from './src/store/drafts';
+import { useRates } from './src/store/rates';
 import { syncAcrossTabs } from './src/store/persist';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const order: Tab[] = ['tasks', 'calc', 'notes'];
-const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts];
+const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates];
 
 function useHydrated() {
   const [ok, setOk] = useState(() => stores.every((s) => s.persist.hasHydrated()));
@@ -111,6 +113,7 @@ function Shell() {
       <Footer inset={footerInset} />
       <NoteEditorHost />
       <ListSheetsHost />
+      <CurrencyPickerHost />
       <AccountSheetHost />
       <Toast bottom={60 + 18 + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}

@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-92_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-111_passing-1E7A5E)
 
 </div>
 
@@ -48,11 +48,13 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Correct maths.** Operator precedence (`2 + 3 × 4 = 14`), floating point noise removed (`0.1 + 0.2 = 0.3`), desk-calculator percent (`200 + 10 % = 220`), divide by zero handled, thousands grouped.
 - **Undo, step by step.** Undo rewinds one key press at a time (60 steps), even after "=". Long-press ⌫ clears.
 - **Save to a note.** "Save result" saves the last line and "Save tape" saves every step. Either one opens a new note with the cursor ready under the calculation.
+- **Currency converter.** Switch to Currency, pick two of 52 currencies and type an amount or a sum (`120 × 3`). Rates come from [Frankfurter](https://frankfurter.dev), show their date, and are saved for offline use. Save a conversion to a note or carry it into the calculator.
 - **Keyboard support on the web.** Numbers, `+ − * /`, Enter, Backspace, Esc and Cmd or Ctrl + Z.
 
 ### Notes and reminders
 
 - **Write under a calculation.** Saved calculations render as a formatted, copyable block with your text below.
+- **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
 - **Pin, search, delete with Undo.** Pinned notes stay on top. Search is case and accent insensitive and also searches inside saved calculations. An empty new note is discarded when you close it.
 
@@ -97,10 +99,11 @@ App.tsx                 fonts, store hydration, shell, tab transitions, overlays
 src/
   lib/
     calc.ts             calculator engine: a pure reducer with precedence, undo and tape
+    currency.ts         conversion, rounding and rate checks
     parseTask.ts        natural language quick add and due date formatting
     reminders.ts        native notifications (reminders.web.ts for browsers)
     useNow.ts           ticking clock for overdue and "today" states
-  store/                Zustand stores: tasks, notes, calc, ui (tab, theme, tour, toast)
+  store/                Zustand stores: tasks, notes, calc, rates, ui (tab, theme, tour, toast)
   screens/              TasksScreen, CalcScreen, NotesScreen
   components/           TaskItem, NoteEditor, TabBar, Header, HelpTour, Toast,
                         ThemeReveal, Backdrop, Bouncy, ReminderWatcher, tour.ts
@@ -148,7 +151,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-92 unit tests cover the calculator (precedence, rounding, percent, undo, divide by zero), natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules and account deletion. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+111 unit tests cover the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules and account deletion. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

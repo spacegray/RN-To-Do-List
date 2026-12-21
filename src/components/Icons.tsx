@@ -79,6 +79,15 @@ export function ListCheck({ size = 16, color }: P) {
   );
 }
 
+/** Up and down arrows: swap the two currencies. */
+export function Swap({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M8 4v15M4 8l4-4l4 4M16 20V5M12 16l4 4l4-4" />
+    </Svg>
+  );
+}
+
 export function Palette({ size = 20, color }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
