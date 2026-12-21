@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useRef, useEffect, useState } from "react";
+import { Platform, StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -90,13 +90,20 @@ function Shell() {
 
   const Screen = tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
   const footerOpen = useUI((s) => s.footerOpen);
+  // web: while the landing covers the app, Tab and screen readers skip what's behind it
+  const behind = useRef<ViewInstance>(null);
+  const footer = useRef<ViewInstance>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    for (const el of [behind.current, footer.current]) (el as unknown as HTMLElement | null)?.toggleAttribute('inert', landing);
+  }, [landing]);
   const footerInset = Math.max(insets.bottom, 4);
 
   return (
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <StatusBar style={c.mode === 'dark' ? 'light' : 'dark'} />
       <Backdrop />
-      <View style={[styles.column, wide && styles.columnWide, { paddingTop: insets.top + 8 }]}>
+      <View ref={behind} style={[styles.column, wide && styles.columnWide, { paddingTop: insets.top + 8 }]}>
         <Animated.View
           key={tab}
           entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(22).mass(0.7)}
@@ -110,7 +117,7 @@ function Shell() {
           <FooterToggle />
         </View>
       </View>
-      <Footer inset={footerInset} />
+      <View ref={footer}><Footer inset={footerInset} /></View>
       <NoteEditorHost />
       <ListSheetsHost />
       <CurrencyPickerHost />
