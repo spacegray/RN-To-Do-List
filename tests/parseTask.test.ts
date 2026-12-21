@@ -140,3 +140,16 @@ test('a trailing "on" or "for" stays when no date was read', () => {
   assert.equal(parseTask('Turn the lights on', now).title, 'Turn the lights on');
   assert.equal(parseTask('Something to wait for', now).title, 'Something to wait for');
 });
+
+test('fractions are not dates, and a plain number after # is not a tag', () => {
+  const now = new Date(2026, 11, 21, 13, 0);
+  const half = parseTask('Review 1/2 of the doc', now);
+  assert.equal(half.title, 'Review 1/2 of the doc');
+  assert.equal(half.due, null);
+  assert.equal(parseTask('Buy 3/4 cup flour', now).due, null);
+  assert.equal(new Date(parseTask('Dentist 1/2', now).due!).getMonth(), 0);
+  const bug = parseTask('Fix bug #12', now);
+  assert.equal(bug.title, 'Fix bug #12');
+  assert.equal(bug.tag, null);
+  assert.equal(parseTask('Plan trip #2027goals', now).tag, '2027goals');
+});
