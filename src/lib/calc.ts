@@ -18,6 +18,7 @@ export type CalcState = {
   entry: string;          // number being typed, '' when waiting for one
   tape: TapeLine[];       // finished calculations, oldest first
   justEvaluated: boolean; // last key was "=" (next digit starts fresh)
+  computed?: boolean;     // the entry came from % (next digit replaces it instead of adding to it)
   error: string | null;
   past: Omit<CalcState, 'past'>[]; // undo stack
 };
@@ -32,6 +33,7 @@ export type CalcAction =
   | { type: 'backspace' }
   | { type: 'clear' }
   | { type: 'clearTape' }
+  | { type: 'load'; value: number; line?: TapeLine }
   | { type: 'undo' };
 
 const MAX_UNDO = 60;
@@ -46,7 +48,12 @@ export function normalize(n: number): string {
   if (!Number.isFinite(n)) throw new Error('Not a number');
   if (Object.is(n, -0)) return '0';
   // 15 significant digits: enough to keep every digit a person can type, still drops 0.1 + 0.2 noise
-  const rounded = Number.parseFloat(n.toPrecision(15));
+  let rounded = Number.parseFloat(n.toPrecision(15));
+  // 1 ÷ 3 × 3 is 0.999999999999999 after rounding: when one digit less gives a short decimal, that's the answer
+  if (!Number.isInteger(rounded) && Math.abs(rounded) < 1e9) {
+    const near = Number.parseFloat(n.toPrecision(14));
+    if (String(Math.abs(near)).replace(/\D/g, '').length <= 10) rounded = near;
+  }
   const abs = Math.abs(rounded);
   if (abs !== 0 && (abs >= 1e15 || abs < 1e-9)) return rounded.toExponential(6).replace(/\.?0+e/, 'e');
   return String(rounded);
@@ -115,21 +122,24 @@ function snapshot(s: CalcState): Omit<CalcState, 'past'> {
 }
 
 function withHistory(prev: CalcState, next: Omit<CalcState, 'past'>): CalcState {
-  return { ...next, past: [...prev.past, snapshot(prev)].slice(-MAX_UNDO) };
+  return { ...next, computed: next.computed ?? false, past: [...prev.past, snapshot(prev)].slice(-MAX_UNDO) };
 }
 
 export function calcReducer(s: CalcState, a: CalcAction): CalcState {
   if (a.type === 'undo') {
     if (!s.past.length) return s;
     const prev = s.past[s.past.length - 1];
-    return { ...prev, past: s.past.slice(0, -1) };
+    // `computed` is set explicitly because the store merges: a missing key would keep the old value
+    return { ...prev, computed: prev.computed ?? false, past: s.past.slice(0, -1) };
   }
 
-  const base = s.error ? { ...snapshot(s), tokens: [], entry: '0', error: null } : snapshot(s);
+  const { computed, ...snap } = snapshot(s); // only the key right after % sees it
+  const base = s.error ? { ...snap, tokens: [], entry: '0', error: null } : snap;
 
   switch (a.type) {
     case 'digit': {
       if (base.justEvaluated) return withHistory(s, { ...base, tokens: [], entry: a.digit, justEvaluated: false });
+      if (computed) return withHistory(s, { ...base, entry: a.digit });
       const digits = base.entry.replace(/[-.]/g, '');
       if (digits.length >= MAX_DIGITS) return s;
       const entry = base.entry === '0' ? a.digit : base.entry === '-0' ? '-' + a.digit : base.entry + a.digit;
@@ -137,6 +147,7 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
     }
     case 'decimal': {
       if (base.justEvaluated) return withHistory(s, { ...base, tokens: [], entry: '0.', justEvaluated: false });
+      if (computed) return withHistory(s, { ...base, entry: '0.' });
       if (base.entry.includes('.')) return s;
       return withHistory(s, { ...base, entry: (base.entry === '' ? '0' : base.entry) + '.' });
     }
@@ -169,12 +180,13 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
       let left: number | null = null;
       if (ops.length >= 2) { try { left = evaluate(ops.slice(0, -1)); } catch { left = null; } }
       const value = lastOp?.kind === 'op' && (lastOp.value === '+' || lastOp.value === '−') && left !== null ? (left * n) / 100 : n / 100;
-      return withHistory(s, { ...base, entry: normalize(value), justEvaluated: false });
+      return withHistory(s, { ...base, entry: normalize(value), justEvaluated: false, computed: true });
     }
     case 'negate': {
       const e = base.entry === '' ? '0' : base.entry;
       const entry = e.startsWith('-') ? e.slice(1) : '-' + e;
-      return withHistory(s, { ...base, entry, justEvaluated: false });
+      // a result stays a result with its sign flipped, so the next digit still starts fresh
+      return withHistory(s, { ...base, entry, ...(computed ? { computed } : {}) });
     }
     case 'backspace': {
       if (base.justEvaluated) return withHistory(s, { ...base, entry: '0', justEvaluated: false });
@@ -192,6 +204,9 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
     }
     case 'clear':
       return withHistory(s, { ...base, tokens: [], entry: '0', error: null, justEvaluated: false });
+    case 'load':
+      // a number from elsewhere (the currency converter): behaves like a result, ready to calculate with
+      return withHistory(s, { ...base, tokens: [], entry: normalize(a.value), tape: a.line ? [...base.tape, a.line] : base.tape, justEvaluated: true });
     case 'clearTape':
       return withHistory(s, { ...base, tape: [] });
   }

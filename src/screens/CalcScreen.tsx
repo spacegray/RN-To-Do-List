@@ -11,7 +11,8 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useCalc } from '../store/calc';
 import { useNotes } from '../store/notes';
-import { useUI } from '../store/ui';
+import { useUI, selectLanding } from '../store/ui';
+import { layerOpen } from '../lib/useEscape';
 import { displayValue, pendingExpr, type CalcAction, type Op } from '../lib/calc';
 
 type Key = { label: string; action: CalcAction; kind?: 'op' | 'eq' | 'fn'; a11y?: string };
@@ -32,6 +33,9 @@ const keys: Key[] = [
   { label: '⌫', action: { type: 'backspace' }, a11y: 'Delete' },
   { label: '=', action: { type: 'equals' }, kind: 'eq', a11y: 'Equals' },
 ];
+
+/** Web: a mouse click presses the key without focusing it, so Enter still means "=" afterwards. */
+const noFocus = Platform.OS === 'web' ? ({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object) : {};
 
 const keyMap: Record<string, CalcAction> = {
   '+': { type: 'op', op: '+' }, '-': { type: 'op', op: '−' }, '*': { type: 'op', op: '×' }, x: { type: 'op', op: '×' }, '/': { type: 'op', op: '÷' },
@@ -58,10 +62,13 @@ export function CalcScreen() {
   useEffect(() => {
     if (Platform.OS !== 'web' || tourOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      if (layerOpen() || selectLanding(useUI.getState())) return; // a panel or the landing is on top
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); dispatch({ type: 'undo' }); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Enter on a button reached with Tab presses that button (keys clicked with a mouse don't take the focus)
+      if (e.key === 'Enter' && target?.closest('button, a, [role="button"]')) return;
       const a: CalcAction | undefined = /^\d$/.test(e.key) ? { type: 'digit', digit: e.key } : keyMap[e.key];
       if (a) { e.preventDefault(); dispatch(a); }
     };
@@ -78,6 +85,7 @@ export function CalcScreen() {
   };
 
   const copy = async () => {
+    if (state.error) return showToast({ message: 'Nothing to copy yet' });
     await Clipboard.setStringAsync(value.replace(/,/g, ''));
     showToast({ message: `Copied ${value}` });
   };
@@ -129,6 +137,7 @@ export function CalcScreen() {
           {actions.map((a) => (
             <Bouncy
               key={a.label}
+              {...noFocus}
               ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : undefined}
               onPress={a.onPress}
               disabled={a.disabled}
@@ -151,6 +160,7 @@ export function CalcScreen() {
             return (
               <Bouncy
                 key={k.label}
+                {...noFocus}
                 accessibilityRole="button"
                 accessibilityLabel={k.a11y ?? k.label}
                 aria-pressed={active}
