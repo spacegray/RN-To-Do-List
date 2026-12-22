@@ -3,9 +3,11 @@
  * checklists and notes) or CSV (tasks as a spreadsheet). Pure functions, so they run under `node --test`.
  */
 
+import { noteMarkdown, readFormat, type NoteFormat } from './noteFormat.ts';
+
 export type ExportTask = { title: string; done: boolean; due: number | null; priority: string; tag: string | null; createdAt: number; completedAt: number | null };
 export type ExportList = { name: string; color: string; kind: string; saved: boolean; tasks: ExportTask[] };
-export type ExportNote = { title: string; body: string; calc: { expr: string; result: string }[] | null; reminder: number | null; pinned: boolean; createdAt: number; changedAt: number };
+export type ExportNote = { title: string; body: string; format?: NoteFormat | null; calc: { expr: string; result: string }[] | null; reminder: number | null; pinned: boolean; createdAt: number; changedAt: number };
 export type ExportData = {
   exported: number;
   from: 'account' | 'device';
@@ -59,7 +61,7 @@ export function toJSON(d: ExportData): string {
       ...l,
       tasks: l.tasks.map((t) => ({ title: t.title, done: t.done, due: iso(t.due), priority: t.priority, tag: t.tag, added: iso(t.createdAt), completed: iso(t.completedAt) })),
     })),
-    notes: d.notes.map((n) => ({ title: n.title, body: n.body, calc: n.calc, reminder: iso(n.reminder), pinned: n.pinned, created: iso(n.createdAt), edited: iso(n.changedAt) })),
+    notes: d.notes.map((n) => ({ title: n.title, body: n.body, format: readFormat(n.format, n.body), calc: n.calc, reminder: iso(n.reminder), pinned: n.pinned, created: iso(n.createdAt), edited: iso(n.changedAt) })),
   }, null, 2);
 }
 
@@ -80,7 +82,7 @@ export function toMarkdown(d: ExportData): string {
     out.push('## Notes', '');
     for (const n of d.notes) {
       out.push(`### ${n.title || 'Untitled'}${n.pinned ? ' 📌' : ''}`, '');
-      if (n.body) out.push(n.body, '');
+      if (n.body) out.push(noteMarkdown(n.body, n.format), '');
       if (n.calc?.length) { for (const c of n.calc) out.push(`    ${c.expr} = ${c.result}`); out.push(''); }
       if (n.reminder) out.push(`Reminder: ${stamp(n.reminder)}`, '');
     }

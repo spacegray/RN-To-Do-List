@@ -89,3 +89,15 @@ export function listSwatch(color: string, mode: 'light' | 'dark'): { fill: strin
   const [fill, ink] = set[color] ?? set.violet;
   return { fill, ink };
 }
+
+/** Text and highlighter colors for notes, by saved name. Every text color reads clearly on the page and on every highlight. */
+export const noteInk = {
+  light: {
+    tone: { violet: '#4326E8', red: '#A8231D', green: '#12593E', blue: '#0E4F91', gray: '#55545C' },
+    hilite: { lime: '#DDF56E', pink: '#FFD0E2', sun: '#FFE38F', sky: '#C9E6FF' },
+  },
+  dark: {
+    tone: { violet: '#B3A5FF', red: '#FF9C96', green: '#8FE3C0', blue: '#8CCBFF', gray: '#B9B6C4' },
+    hilite: { lime: '#3A4219', pink: '#582A40', sun: '#4C3C17', sky: '#1F4260' },
+  },
+} as const;

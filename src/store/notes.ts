@@ -4,12 +4,15 @@ import { uuid } from './storage';
 import { withUuids } from '../lib/sync';
 import { persisted } from './persist';
 import type { TapeLine } from '../lib/calc';
+import type { NoteFormat } from '../lib/noteFormat';
 import { cancelReminder, scheduleReminder } from '../lib/reminders';
 
 export type Note = {
   id: string;
   title: string;
   body: string;
+  /** which characters are bold, colored and so on (see lib/noteFormat); ignored when it isn't for this text */
+  format?: NoteFormat | null;
   calc: TapeLine[] | null; // a saved result (one line) or a full tape
   reminder: number | null;
   notifId: string | null;
@@ -29,7 +32,7 @@ type NotesState = {
   editingId: string | null;
   lastDeleted: Note | null;
   create: (init?: Partial<Pick<Note, 'title' | 'body' | 'calc'>>) => string;
-  update: (id: string, patch: Partial<Pick<Note, 'title' | 'body'>>) => void;
+  update: (id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'format'>>) => void;
   togglePin: (id: string) => void;
   setReminder: (id: string, at: number | null) => void;
   remove: (id: string) => void;

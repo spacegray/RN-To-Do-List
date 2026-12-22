@@ -11,7 +11,7 @@ import { useUI, selectLanding } from './ui';
 import { supabase } from '../lib/supabase';
 import { safeMerge } from '../lib/persistence';
 import { scheduleReminder } from '../lib/reminders';
-import type { Json } from '../lib/database.types';
+import type { Database, Json } from '../lib/database.types';
 import {
   applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepListDevice, keepNoteDevice, keepTaskDevice,
   afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
@@ -118,7 +118,7 @@ const ownItems = () => ({
 const COLS: Record<Table, string> = {
   lists: 'id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at, server_updated_at',
   tasks: 'id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
-  notes: 'id, title, body, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
+  notes: 'id, title, body, format, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
 };
 
 /** Thrown when the signed-in account changes while a round is running: stop without applying anything else. */
@@ -194,6 +194,9 @@ function ringLater(items: { id: string; kind: 'task' | 'note'; title: string; bo
   }
 }
 
+/** The generated types only know the calc and format columns as JSON. */
+type NoteInsert = Database['public']['Tables']['notes']['Insert'];
+
 async function pushTable(table: Table, userId: string) {
   const items = (table === 'lists' ? useLists.getState().lists : table === 'tasks' ? useTasks.getState().tasks : useNotes.getState().notes) as
     (TaskList | LocalTask | LocalNote)[];
@@ -204,7 +207,7 @@ async function pushTable(table: Table, userId: string) {
       ? await supabase!.from('lists').upsert((chunk as TaskList[]).map((l) => listToRow(l, userId)))
       : table === 'tasks'
         ? await supabase!.from('tasks').upsert((chunk as LocalTask[]).map((t) => taskToRow(t, userId)))
-        : await supabase!.from('notes').upsert((chunk as LocalNote[]).map((n) => ({ ...noteToRow(n, userId), calc: n.calc as unknown as Json })));
+        : await supabase!.from('notes').upsert((chunk as LocalNote[]).map((n) => noteToRow(n, userId) as unknown as NoteInsert));
     stillSignedIn(userId);
     if (error) throw error;
     useSync.setState((s) => ({ sent: { ...s.sent, [table]: markSent(s.sent[table], chunk, []) } }));
