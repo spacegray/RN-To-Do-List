@@ -192,3 +192,30 @@ export function Download({ size = 18, color }: P) {
     </Svg>
   );
 }
+
+export function AlignIcon({ size = 18, color, to }: P & { to: 'left' | 'center' | 'right' }) {
+  const short = { left: 'M4 12h9', center: 'M7.5 12h9', right: 'M11 12h9' }[to];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round">
+      <Path d={`M4 6h16${short}M4 18h16`} />
+    </Svg>
+  );
+}
+
+export function HighlighterIcon({ size = 20, color, tip }: P & { tip: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 21.5h18" stroke={tip} strokeWidth={4} />
+      <Path d="M9 11l-3 3v3h4l3-3" />
+      <Path d="M20 8l-6 6-5-5 6-6z" />
+    </Svg>
+  );
+}
+
+export function BackIcon({ size = 20, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M15 5l-7 7 7 7" />
+    </Svg>
+  );
+}

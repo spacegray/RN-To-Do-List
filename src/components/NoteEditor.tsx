@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { Bell } from './Icons';
+import { NoteBody, preloadNoteBody } from './NoteBody';
+import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useNotes } from '../store/notes';
@@ -34,20 +36,15 @@ export function NoteEditor({ id }: { id: string }) {
   const { update, open, togglePin, setReminder, remove, undoRemove, pruneEmpty } = useNotes.getState();
   const showToast = useUI((s) => s.showToast);
   const titleRef = useRef<TextInputInstance>(null);
-  const bodyRef = useRef<TextInputInstance>(null);
+  const bodyRef = useRef<NoteBodyHandle>(null);
 
   // focus after the sheet has slid in (autoFocus during the animation is unreliable on the web)
   useEffect(() => {
     const t = setTimeout(() => {
       const n = useNotes.getState().notes.find((x) => x.id === id);
       if (!n) return;
-      if (n.calc) {
-        bodyRef.current?.focus();
-        // write after what's already there (a saved conversion starts with its rate), not in front of it
-        const end = n.body.length;
-        if (Platform.OS === 'web') (bodyRef.current as unknown as HTMLTextAreaElement | null)?.setSelectionRange(end, end);
-        else bodyRef.current?.setSelection(end, end);
-      }
+      // write after what's already there (a saved conversion starts with its rate), not in front of it
+      if (n.calc) bodyRef.current?.focusEnd();
       else if (!n.title) titleRef.current?.focus();
     }, 380);
     return () => clearTimeout(t);
@@ -99,7 +96,7 @@ export function NoteEditor({ id }: { id: string }) {
             accessibilityLabel="Note title"
             returnKeyType="next"
             submitBehavior="submit"
-            onSubmitEditing={() => bodyRef.current?.focus()}
+            onSubmitEditing={() => bodyRef.current?.focusEnd()}
             ref={titleRef}
             style={[type.title, styles.title, { color: c.ink }, web]}
           />
@@ -120,16 +117,13 @@ export function NoteEditor({ id }: { id: string }) {
               </ScrollView>
             </View>
           ) : null}
-          <TextInput
-            value={note.body}
-            onChangeText={(body) => update(id, { body })}
-            placeholder={note.calc ? 'Write a note under it…' : 'Write anything…'}
-            placeholderTextColor={c.muted}
-            multiline
+          <NoteBody
             ref={bodyRef}
-            accessibilityLabel="Note text"
-            textAlignVertical="top"
-            style={[styles.body, { color: c.ink }, web, ruled(c.rule)]}
+            body={note.body}
+            format={note.format}
+            onChange={(patch) => update(id, patch)}
+            placeholder={note.calc ? 'Write a note under it…' : 'Write anything…'}
+            phone={phone}
           />
 
           <View style={[styles.reminders, { borderColor: c.rule }]}>
@@ -157,13 +151,6 @@ export function NoteEditor({ id }: { id: string }) {
   );
 }
 
-const LINE = 28;
-/** Notebook lines that scroll with the text. Web only: a native text field can't draw them behind its own scrolling text. */
-const ruled = (rule: string) => (Platform.OS === 'web' ? ({
-  backgroundImage: `linear-gradient(to bottom, transparent ${LINE - 1}px, ${rule} ${LINE - 1}px)`,
-  backgroundSize: `100% ${LINE}px`, backgroundAttachment: 'local',
-} as object) : null);
-
 const styles = StyleSheet.create({
   kav: { position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center', paddingHorizontal: 18 },
@@ -175,7 +162,6 @@ const styles = StyleSheet.create({
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 8 },
   calcHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 22 },
-  body: { flex: 1, minHeight: LINE * 3, fontFamily: font.medium, fontSize: 17, lineHeight: LINE, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
   reminders: { borderTopWidth: 1.5, marginHorizontal: -18, paddingTop: 8 },
   chips: { gap: 8, paddingHorizontal: 18, alignItems: 'center' },
   chip: { minHeight: 44, paddingHorizontal: 14, borderWidth: stroke, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -185,5 +171,7 @@ const styles = StyleSheet.create({
 /** Rendered once at the app root so the sheet and its scrim cover the tab bar. */
 export function NoteEditorHost() {
   const id = useNotes((s) => s.editingId);
+  // get the text editor ready once the first screen has settled
+  useEffect(() => { const t = setTimeout(preloadNoteBody, 2500); return () => clearTimeout(t); }, []);
   return id ? <NoteEditor key={id} id={id} /> : null;
 }

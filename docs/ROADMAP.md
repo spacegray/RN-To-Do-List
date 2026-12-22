@@ -196,7 +196,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Formatting toolbar (font, colour, size, bold/italic/underline, highlight) | 🔴 | Tiptap on web, 10tap on phones; needs a new note format and a conversion for old notes |
+| Formatting toolbar (bold, italic, cross out, size, colour, highlight, alignment, case) | 🔴 | **Done on the web** with Tiptap; old notes needed no conversion. Still to do: the iOS and Android apps |
 | Note styles: sticky note, legal pad, dark, wall (marker or spray paint), whiteboard, concrete (chalk), comic thought bubble | 🟢 | Google Fonts (Permanent Marker, Caveat, Rock Salt, Bangers), CC0 textures |
 | Journal with stationery presets (dot grid, graph, linen, kraft, vintage letter, botanical, minimalist, Y2K, travel, night sky) | 🟢 / 🟡 | Mood tag, daily prompt, streaks, full-screen writing, private lock |
 | Dream journal: symbol guide and recurring-theme charts, no AI needed | 🟢 | Write the symbol guide ourselves (dream dictionaries are copyrighted) |
