@@ -120,8 +120,8 @@ export function CalcScreen() {
       { label: tiny ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
       { label: tiny ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
     ] : [
-      { label: 'Save result', onPress: () => save(false), primary: true, ref: 'calc.save', grow: 1.35 },
-      { label: 'Save tape', onPress: () => save(true) },
+      { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => save(false), primary: true, ref: 'calc.save', grow: 1.35 },
+      { label: tiny ? 'Tape' : 'Save tape', a11y: 'Save tape', onPress: () => save(true) },
     ]),
     { label: 'Undo', onPress: () => dispatch({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
     { label: 'Copy', onPress: copy },

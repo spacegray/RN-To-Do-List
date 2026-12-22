@@ -65,7 +65,8 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
   const themeTarget = useTourTarget('theme');
   const isDark = c.mode === 'dark';
   // On phones there isn't room for the mark, a switch and four buttons.
-  const showMark = useWindowDimensions().width >= 440 || !left;
+  const { width } = useWindowDimensions();
+  const showMark = width >= 440 || !left;
 
   const toggle = () => {
     const next = isDark ? 'light' : 'dark';
@@ -76,11 +77,11 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <View style={styles.brand}>
+        <View style={[styles.brand, width < 400 && { gap: 6 }]}>
           {showMark ? <AmpKey size={30} /> : null}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
-        <View style={styles.icons}>
+        <View style={[styles.icons, width < 400 && { gap: 4 }]}>
           <IconButton label="Colors: pick your colors" onPress={() => openColors(true)}>
             <Palette size={20} color={c.ink} />
           </IconButton>
