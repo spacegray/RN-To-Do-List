@@ -278,8 +278,11 @@ Daypad was renamed Plan & Figure. The code now uses `https://planandfigure.com` 
 legal pages, sign-in email). Before deploying it, the outside services need the new address; the steps above that
 name `daypad.vercel.app` are kept as they were done.
 
-- [ ] Vercel: add `planandfigure.com` (and `www`) to the `daypad` project; redirect `daypad.vercel.app` to it.
-- [ ] Registrar DNS: the records Vercel lists for the domain.
+- [x] Vercel: `planandfigure.com` is on the `daypad` project, and `www` redirects to it.
+- [ ] Vercel: redirect `daypad.vercel.app` to `planandfigure.com` (after sign-in works on the new domain).
+- [x] Cloudflare DNS: the records Vercel lists for the domain.
+- [x] Cloudflare Email Routing: `support@planandfigure.com` forwards to the support inbox (receiving only).
+- [ ] Sign-in email sender: Resend on `planandfigure.com`, connected in Supabase → Authentication → Emails → SMTP.
 - [ ] Supabase → Authentication → URL Configuration: Site URL `https://planandfigure.com`; keep `https://daypad.vercel.app` and `http://localhost:8090` as redirect URLs.
 - [ ] Supabase: push `supabase/config.jsonc` (email subjects) and `supabase/templates/sign_in.html`.
 - [ ] Google Cloud → OAuth client: add `https://planandfigure.com` to Authorized JavaScript origins; consent screen name **Plan & Figure**, homepage and privacy/terms links on the new domain, authorized domain `planandfigure.com`, and the new logo (`assets/brand/google-logo-120.png`).
