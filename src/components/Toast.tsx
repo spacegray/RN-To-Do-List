@@ -28,7 +28,7 @@ export function Toast({ bottom }: { bottom: number }) {
       key={toast.id}
       entering={SlideInDown.springify().damping(18)}
       exiting={FadeOutDown.duration(180)}
-      style={[styles.wrap, editing ? { top: 56 } : { bottom: tab === "tasks" ? bottom + 66 : bottom }]}
+      style={[styles.wrap, editing ? { bottom: 72 } : { bottom: tab === "tasks" ? bottom + 66 : bottom }]}
       pointerEvents="box-none"
     >
       <View

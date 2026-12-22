@@ -215,7 +215,8 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 | Paper tape you can send to a note | 🟢 |
 | Plain-English math ("15% of 82", "3 days from Friday") | 🟡 |
 | Tip and bill splitting, with Venmo and Cash App links | 🟢 |
-| Unit and currency conversion (Frankfurter, free) | 🟢 |
+| Currency conversion (Frankfurter, free) | **Done** |
+| Unit conversion | 🟢 |
 | Days between dates; loan and mortgage | 🟢 |
 | Scientific mode (mathjs, never `eval`) | 🟡 |
 

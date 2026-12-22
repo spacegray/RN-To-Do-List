@@ -102,7 +102,7 @@ export function NotesScreen() {
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 20, paddingTop: 16 },
   toolbar: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  search: { flex: 1, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 15 },
+  search: { flex: 1, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   newBtn: { height: 48, paddingHorizontal: 18, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   newText: { fontFamily: font.black, fontSize: 15 },
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },

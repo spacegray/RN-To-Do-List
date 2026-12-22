@@ -11,8 +11,11 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useCalc } from '../store/calc';
 import { useNotes } from '../store/notes';
-import { useUI } from '../store/ui';
-import { displayValue, pendingExpr, type CalcAction, type Op } from '../lib/calc';
+import { useRates } from '../store/rates';
+import { CurrencyDisplay, ModeSwitch, useConversion } from '../components/Currency';
+import { useUI, selectLanding } from '../store/ui';
+import { layerOpen } from '../lib/useEscape';
+import { displayValue, liveTotal, pendingExpr, type CalcAction, type Op } from '../lib/calc';
 
 type Key = { label: string; action: CalcAction; kind?: 'op' | 'eq' | 'fn'; a11y?: string };
 
@@ -33,6 +36,9 @@ const keys: Key[] = [
   { label: '=', action: { type: 'equals' }, kind: 'eq', a11y: 'Equals' },
 ];
 
+/** Web: a mouse click presses the key without focusing it, so Enter still means "=" afterwards. */
+const noFocus = Platform.OS === 'web' ? ({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object) : {};
+
 const keyMap: Record<string, CalcAction> = {
   '+': { type: 'op', op: '+' }, '-': { type: 'op', op: '−' }, '*': { type: 'op', op: '×' }, x: { type: 'op', op: '×' }, '/': { type: 'op', op: '÷' },
   Enter: { type: 'equals' }, '=': { type: 'equals' }, '.': { type: 'decimal' }, ',': { type: 'decimal' }, '%': { type: 'percent' },
@@ -48,7 +54,10 @@ export function CalcScreen() {
   const showToast = useUI((s) => s.showToast);
   const tourOpen = useUI((s) => s.tourOpen);
   const tapeRef = useRef<ScrollViewInstance>(null);
-  const compact = useWindowDimensions().height < 760;
+  const win = useWindowDimensions();
+  const compact = win.height < 760;
+  const short = win.height < 640; // small phones, or a browser with its bars showing: all five rows still fit
+  const tiny = win.width < 350;
 
   const value = displayValue({ ...state, past: [] });
   const expr = pendingExpr({ ...state, past: [] });
@@ -58,16 +67,35 @@ export function CalcScreen() {
   useEffect(() => {
     if (Platform.OS !== 'web' || tourOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      if (layerOpen() || selectLanding(useUI.getState())) return; // a panel or the landing is on top
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); dispatch({ type: 'undo' }); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Enter on a button reached with Tab presses that button (keys clicked with a mouse don't take the focus)
+      if (e.key === 'Enter' && target?.closest('button, a, [role="button"]')) return;
       const a: CalcAction | undefined = /^\d$/.test(e.key) ? { type: 'digit', digit: e.key } : keyMap[e.key];
       if (a) { e.preventDefault(); dispatch(a); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [dispatch, tourOpen]);
+
+  const money = useRates((s) => s.on);
+  const conversion = useConversion(liveTotal(state));
+
+  const saveConversion = () => {
+    if (!conversion) return showToast({ message: 'No rate for this yet. Try again when you are online.' });
+    createNote({ title: `${conversion.line.expr} = ${conversion.line.result}`, body: `${conversion.rateText}\n`, calc: [conversion.line] });
+    setTab('notes');
+    showToast({ message: 'Saved the conversion to a new note' });
+  };
+
+  const sendToCalc = () => {
+    if (!conversion) return showToast({ message: 'No rate for this yet. Try again when you are online.' });
+    dispatch({ type: 'load', value: conversion.value, line: conversion.line });
+    useRates.getState().setOn(false);
+  };
 
   const save = (all: boolean) => {
     if (!state.tape.length) return showToast({ message: 'Press = first. Saved results come from the tape.' });
@@ -78,13 +106,23 @@ export function CalcScreen() {
   };
 
   const copy = async () => {
+    if (money && conversion) {
+      await Clipboard.setStringAsync(String(conversion.value));
+      return showToast({ message: `Copied ${conversion.line.result}` });
+    }
+    if (state.error || money) return showToast({ message: 'Nothing to copy yet' });
     await Clipboard.setStringAsync(value.replace(/,/g, ''));
     showToast({ message: `Copied ${value}` });
   };
 
   const actions = [
-    { label: 'Save result', onPress: () => save(false), primary: true, ref: 'calc.save', grow: 1.35 },
-    { label: 'Save tape', onPress: () => save(true) },
+    ...(money ? [
+      { label: tiny ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
+      { label: tiny ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
+    ] : [
+      { label: 'Save result', onPress: () => save(false), primary: true, ref: 'calc.save', grow: 1.35 },
+      { label: 'Save tape', onPress: () => save(true) },
+    ]),
     { label: 'Undo', onPress: () => dispatch({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
     { label: 'Copy', onPress: copy },
   ];
@@ -94,10 +132,11 @@ export function CalcScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Header label="Calculator" />
-      <View style={styles.pad}>
-        <View ref={useTourTarget('calc.display')} style={[styles.display, compact && styles.displayCompact, { backgroundColor: c.card, borderColor: c.edge }]}>
-          <ScrollView ref={tapeRef} style={[styles.tape, compact && { maxHeight: 40 }]} contentContainerStyle={{ justifyContent: 'flex-end', flexGrow: 1 }}
+      <Header label="Calculator" left={<ModeSwitch />} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.pad, short && styles.padShort]} alwaysBounceVertical={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View ref={useTourTarget('calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
+          {money ? <CurrencyDisplay state={state} conversion={conversion} compact={compact} short={short} /> : (<>
+          <ScrollView ref={tapeRef} style={[styles.tape, compact && { maxHeight: short ? 20 : 40 }]} contentContainerStyle={{ justifyContent: 'flex-end', flexGrow: 1 }}
             onContentSizeChange={() => tapeRef.current?.scrollToEnd({ animated: true })} accessibilityLabel="Calculation tape">
             {state.tape.length === 0 ? <Text style={[styles.tapeLine, { color: c.muted }]}>Your tape will appear here</Text> : null}
             {state.tape.slice(-20).map((l, i) => (
@@ -110,7 +149,7 @@ export function CalcScreen() {
           <Animated.Text
             key={value}
             entering={FadeInDown.duration(140)}
-            style={[styles.value, { color: state.error ? c.danger : c.ink, fontSize: (value.length > 12 ? 34 : value.length > 9 ? 42 : 52) - (compact ? 8 : 0) }]}
+            style={[styles.value, { color: state.error ? c.danger : c.ink, fontSize: (value.length > 12 ? 34 : value.length > 9 ? 42 : 52) - (short ? 14 : compact ? 8 : 0) }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             accessibilityLiveRegion="polite"
@@ -123,27 +162,30 @@ export function CalcScreen() {
               <Text style={[type.label, { color: c.muted }]}>Clear tape</Text>
             </Bouncy>
           ) : null}
+          </>)}
         </View>
 
-        <View style={styles.actions}>
+        <View style={[styles.actions, short && { marginVertical: 7 }]}>
           {actions.map((a) => (
             <Bouncy
               key={a.label}
+              {...noFocus}
               ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : undefined}
               onPress={a.onPress}
               disabled={a.disabled}
               accessibilityRole="button"
+              accessibilityLabel={(a as { a11y?: string }).a11y ?? a.label}
               aria-disabled={!!a.disabled}
-              style={[styles.action, { flexGrow: (a as { grow?: number }).grow ?? 1 }, { borderColor: c.edge, backgroundColor: a.primary ? c.lime : c.card, opacity: a.disabled ? 0.4 : 1 }]}
+              style={[styles.action, short && { minHeight: 38 }, { flexGrow: (a as { grow?: number }).grow ?? 1 }, { borderColor: c.edge, backgroundColor: a.primary ? c.lime : c.card, opacity: a.disabled ? 0.4 : 1 }]}
             >
               <Text style={[styles.actionText, { color: a.primary ? c.onAccent : c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{a.label}</Text>
             </Bouncy>
           ))}
         </View>
 
-        <Animated.View ref={useTourTarget("calc.keys")} layout={LinearTransition} style={styles.keys}>
+        <Animated.View ref={useTourTarget("calc.keys")} layout={LinearTransition} style={[styles.keys, short && styles.keysShort]}>
           {[0, 1, 2, 3, 4].map((row) => (
-          <View key={row} style={styles.keyRow}>
+          <View key={row} style={[styles.keyRow, short && styles.keyRowShort]}>
           {keys.slice(row * 4, row * 4 + 4).map((k) => {
             const isOp = k.kind === 'op';
             const active = isOp && state.entry === '' && state.tokens.length > 0 && (state.tokens[state.tokens.length - 1] as { value: Op }).value === (k.action as { op: Op }).op;
@@ -151,6 +193,7 @@ export function CalcScreen() {
             return (
               <Bouncy
                 key={k.label}
+                {...noFocus}
                 accessibilityRole="button"
                 accessibilityLabel={k.a11y ?? k.label}
                 aria-pressed={active}
@@ -171,13 +214,15 @@ export function CalcScreen() {
           </View>
           ))}
         </Animated.View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { paddingHorizontal: 20, paddingTop: 14, flex: 1, paddingBottom: 16 },
+  pad: { paddingHorizontal: 20, paddingTop: 14, flexGrow: 1, paddingBottom: 16 },
+  padShort: { paddingTop: 8, paddingBottom: 6 },
+  displayShort: { paddingTop: 8, paddingBottom: 8 },
   display: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, paddingTop: 12, minHeight: 170 },
   displayCompact: { minHeight: 0, paddingVertical: 10 },
   tape: { maxHeight: 74 },
@@ -188,7 +233,10 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 6, marginVertical: 10 },
   action: { flexGrow: 1, flexBasis: 0, minHeight: 44, borderWidth: stroke, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   actionText: { fontFamily: font.bold, fontSize: 12 },
-  keys: { flex: 1, gap: 9, maxHeight: 420 },
+  // minHeight: when even the smallest keys don't fit (a phone on its side), the screen scrolls
+  keys: { flex: 1, gap: 9, maxHeight: 420, minHeight: 266 },
+  keysShort: { gap: 5, minHeight: 180 },
+  keyRowShort: { gap: 7, minHeight: 32 },
   keyRow: { flex: 1, flexDirection: "row", gap: 9, maxHeight: 76, minHeight: 46 },
   key: { flex: 1, borderWidth: stroke, borderRadius: radius.md + 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   keyText: { fontFamily: font.bold, fontSize: 22 },

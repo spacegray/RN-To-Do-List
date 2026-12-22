@@ -27,7 +27,7 @@ function greeting(d = new Date()) {
   return h < 5 ? 'Up late.' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
 }
 
-function Progress({ value }: { value: number }) {
+function Progress({ value, narrow }: { value: number; narrow: boolean }) {
   const c = useTheme();
   const heroFill = useUI((s) => s.heroFill); // in light mode the bar takes the colors picked in the color panel
   const barColors = c.mode === 'dark' ? c.gradient : (heroFill as unknown as readonly [string, string, ...string[]]);
@@ -41,7 +41,7 @@ function Progress({ value }: { value: number }) {
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
-      style={[styles.track, { borderColor: c.edge, backgroundColor: c.card }]}
+      style={[styles.track, narrow && { marginTop: 10 }, { borderColor: c.edge, backgroundColor: c.card }]}
     >
       <Animated.View style={[styles.fill, fill]}>
         <LinearGradient colors={barColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -117,9 +117,15 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  // phones: the one task whose options are showing
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const onMoveTask = useCallback((id: string) => useListSheets.getState().openMove([id]), []);
+  const win = useWindowDimensions();
+  const short = !wide && win.height < 640;
+  const tiny = !wide && win.width < 350;
   // leaving a list ends select mode (derived during render, so there's no extra pass)
   const [selFor, setSelFor] = useState(listId);
-  if (selFor !== listId) { setSelFor(listId); setSelecting(false); setPicked([]); }
+  if (selFor !== listId) { setSelFor(listId); setSelecting(false); setPicked([]); setExpanded(null); }
 
   const mode = current?.sortMode ?? 'smart';
   const mine = useMemo(() => tasks.filter((t) => t.listId === listId), [tasks, listId]);
@@ -339,10 +345,10 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             </Animated.View>
           ) : null}
         </View>
-        <Text style={[type.title, { color: c.violet, marginTop: 2 }]}>{greeting()} {headline}</Text>
+        <Text style={[type.title, { color: c.violet, marginTop: 2 }]}>{short ? '' : `${greeting()} `}{headline}</Text>
       </View>
       <View style={pad}>
-        <Progress value={total ? done / total : 0} />
+        {short ? null : <Progress value={total ? done / total : 0} narrow={!wide} />}
         {selecting ? (
           // always dark, in both themes: lime and coral links are unreadable on the light bar dark mode would give
           <View style={[styles.selectBar, { backgroundColor: palette.ink }]}>
@@ -357,24 +363,30 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             }}>Delete</TextLink>
           </View>
         ) : (
-        <View ref={filtersRef} style={styles.chips} accessibilityRole="radiogroup">
+        <View ref={filtersRef} style={[styles.chips, !wide && styles.chipsNarrow]} accessibilityRole="radiogroup">
           {filters.map((f) => {
             const on = f.key === filter;
             return (
               <Bouncy key={f.key} accessibilityRole="radio" accessibilityLabel={f.label} aria-checked={on} onPress={() => setFilter(f.key)}
-                style={[styles.chip, { borderColor: c.edge, backgroundColor: on ? c.ink : c.card }]}>
+                style={[styles.chip, !wide && styles.chipNarrow, tiny && styles.chipTiny, { borderColor: c.edge, backgroundColor: on ? c.ink : c.card }]}>
                 <Text style={[styles.chipText, { color: on ? c.inverseInk : c.ink }]}>{f.label}</Text>
               </Bouncy>
             );
           })}
-          <View style={styles.orderToggle} accessibilityRole="radiogroup" accessibilityLabel="Order">
+          {/* phones: one button that switches the order, so it stays on the filters' row and the pad gets the space */}
+          {!wide ? (filter === 'done' && done > 0 ? null : (
+            <Bouncy accessibilityRole="button" accessibilityLabel={mode === 'smart' ? 'Order: smart. Switch to my order' : 'Order: mine. Switch to smart order'} onPress={() => setOrder(mode === 'smart' ? 'manual' : 'smart')}
+              style={[styles.chip, styles.chipNarrow, tiny && styles.chipTiny, { borderColor: 'transparent', marginLeft: 'auto' }]}>
+              <Text style={[styles.chipText, { color: c.ink }]}>⇅ {mode === 'smart' ? 'Smart' : 'Mine'}</Text>
+            </Bouncy>
+          )) : <View style={styles.orderToggle} accessibilityRole="radiogroup" accessibilityLabel="Order">
             {(['smart', 'manual'] as const).map((m) => (
               <Bouncy key={m} accessibilityRole="radio" aria-checked={mode === m} accessibilityLabel={m === 'smart' ? 'Smart order' : 'My order'} onPress={() => setOrder(m)}
                 style={[styles.orderChip, { borderColor: c.edge, backgroundColor: mode === m ? c.ink : c.card }]}>
                 <Text style={[styles.orderText, { color: mode === m ? c.inverseInk : c.ink }]}>{m === 'smart' ? 'Smart' : 'Mine'}</Text>
               </Bouncy>
             ))}
-          </View>
+          </View>}
           {filter === 'done' && done > 0 ? (
             <Bouncy onPress={() => { const n = clearDone(listId); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); }}
               accessibilityRole="button" style={[styles.chip, { borderColor: c.edge, marginLeft: 'auto' }]}>
@@ -386,13 +398,13 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
       </View>
 
       {/* notepad page: ruled lines scroll with the list; the composer sits below it, pinned above the tab bar */}
-      <View style={[styles.pad, styles.sheetPad, wide && styles.sheetPadWide]}>
+      <View style={[styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
         <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge, boxShadow: `5px 5px 0px ${c.edge}` }]}>
-          <View style={[styles.margin, { backgroundColor: c.pink }]} aria-hidden />
+          <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.pink }]} aria-hidden />
           <ScrollView
             ref={scroller}
             style={{ flex: 1 }}
-            contentContainerStyle={styles.sheetScroll}
+            contentContainerStyle={[styles.sheetScroll, !wide && styles.sheetScrollNarrow]}
             keyboardShouldPersistTaps="handled"
             onScroll={onScroll}
             scrollEventThrottle={32}
@@ -409,7 +421,8 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
                     {selecting ? null : <DragHandle task={t} onStart={onDragStart} onMove={onDragMove} onEnd={onDragEnd} onStep={onStep} ty={ty} />}
                     <View style={{ flex: 1 }}>
                       <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
-                        selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)} />
+                        selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)}
+                        compact={!wide} expanded={expanded === t.id} onExpand={setExpanded} onMove={onMoveTask} />
                     </View>
                   </DragRow>
                 </View>
@@ -439,7 +452,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
           </View>
         </View>
       </View>
-      <View style={[styles.composerWrap, wide && styles.composerWide]}>
+      <View style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow]}>
         {hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, styles.previewGrow, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
@@ -696,6 +709,11 @@ const styles = StyleSheet.create({
   menuText: { fontFamily: font.bold, fontSize: 14 },
   selectBar: { flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, marginTop: 16, marginBottom: 14 },
   sheetPadWide: { paddingLeft: 0, paddingRight: 5 },
+  // phones: the pad runs nearly edge to edge, and the drag handles sit in its margin, left of the pink line
+  sheetPadNarrow: { paddingLeft: 10, paddingRight: 15, paddingBottom: 4 },
+  marginNarrow: { left: 26 },
+  sheetScrollNarrow: { paddingTop: 26, paddingLeft: 2, paddingRight: 6 },
+  composerNarrow: { paddingLeft: 10, paddingRight: 15 },
   composerWide: { paddingLeft: 0, paddingRight: 5 },
   panes: { flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingTop: 12 },
   side: { width: 280, borderWidth: stroke, borderRadius: radius.lg, padding: 14, marginBottom: 6 },
@@ -715,6 +733,9 @@ const styles = StyleSheet.create({
   track: { height: 14, borderWidth: stroke, borderRadius: radius.pill, marginTop: 16, overflow: 'hidden', padding: 0 },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.pill, overflow: 'hidden' },
   chips: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 14, flexWrap: 'wrap' },
+  chipsNarrow: { gap: 6, marginTop: 10, marginBottom: 10 },
+  chipNarrow: { paddingHorizontal: 10, minHeight: 38 },
+  chipTiny: { paddingHorizontal: 7 },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   chipText: { fontFamily: font.bold, fontSize: 13 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
@@ -723,7 +744,7 @@ const styles = StyleSheet.create({
   previewText: { fontFamily: font.bold, fontSize: 12 },
   previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
-  input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 15 },
+  input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 16, fontFamily: font.medium, fontSize: 16 },
   add: { width: 46, height: 46, borderRadius: 23, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   plus: { fontFamily: font.black, fontSize: 28, lineHeight: 30 },
 });

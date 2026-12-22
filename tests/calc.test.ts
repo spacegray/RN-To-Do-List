@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcReducer, initialCalc, displayValue, pendingExpr, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
+import { calcReducer, initialCalc, displayValue, liveTotal, pendingExpr, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
 
 const press = (keys: string, start: CalcState = initialCalc): CalcState =>
   [...keys.replace(/\s/g, '')].reduce<CalcState>((s, k) => {
@@ -86,4 +86,47 @@ test('QA: keeps every digit typed, percent of the running total, backspace on 1e
   assert.equal(run([...digits('0.1'), { type: 'op', op: '+' }, ...digits('0.2'), { type: 'equals' }]).entry, '0.3');
   const tiny = run([...digits('1'), { type: 'op', op: '÷' }, ...digits('1000000000000'), { type: 'equals' }, { type: 'percent' }, { type: 'backspace' }]);
   assert.equal(tiny.entry, '0');
+});
+
+test('a digit after % starts a new number instead of adding to the result', () => {
+  assert.equal(displayValue(press('50%3')), '3');
+  assert.equal(displayValue(press('200+10%5=')), '205');
+  assert.equal(displayValue(press('50%.5')), '0.5');
+  assert.equal(displayValue(press('50%~3')), '3');
+  assert.equal(displayValue(press('200+10%=')), '220');
+  // undo and other keys clear the flag, so typing carries on normally
+  assert.equal(displayValue(press('50%U3')), '503');
+  assert.equal(displayValue(press('50%<3')), '0.3');
+});
+
+test('a digit after flipping the sign of a result starts fresh', () => {
+  assert.equal(displayValue(press('2+3=~')), '-5');
+  assert.equal(displayValue(press('2+3=~4')), '4');
+  assert.equal(displayValue(press('2+3=~+1=')), '-4');
+});
+
+test('thirds come back whole', () => {
+  assert.equal(displayValue(press('1/3=*3=')), '1');
+  assert.equal(displayValue(press('1000/3=*3=')), '1,000');
+  assert.equal(displayValue(press('1/3=')), '0.333333333333333');
+  assert.equal(displayValue(press('2/3=')), '0.666666666666667');
+});
+
+test('a loaded number acts like a result: operators continue from it, digits replace it, undo brings back the old one', () => {
+  const s = calcReducer(press('8+'), { type: 'load', value: 92.5, line: { expr: '100 USD', result: '92.50 EUR' } });
+  assert.equal(displayValue(s), '92.5');
+  assert.equal(pendingExpr(s), '');
+  assert.equal(tapeToText(s.tape), '100 USD = 92.50 EUR');
+  assert.equal(displayValue(press('*2=', s)), '185');
+  assert.equal(displayValue(press('7', s)), '7');
+  assert.equal(pendingExpr(press('U', s)), '8 +');
+});
+
+test('the running total is known before pressing equals', () => {
+  assert.equal(liveTotal(press('120*3')), 360);
+  assert.equal(liveTotal(press('120*')), 120);
+  assert.equal(liveTotal(press('12.')), 12);
+  assert.equal(liveTotal(initialCalc), 0);
+  assert.equal(liveTotal(press('5/0')), null);
+  assert.equal(liveTotal(press('5/0=')), null);
 });

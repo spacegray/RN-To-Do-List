@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type HostInstance } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type HostInstance } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
@@ -51,7 +51,7 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
   );
 }
 
-export function Header({ label, title, accent }: { label: string; title?: string; accent?: string }) {
+export function Header({ label, title, accent, left }: { label: string; title?: string; accent?: string; /** shown instead of the label */ left?: ReactNode }) {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
   const openColors = useUI((s) => s.setHeroPanel);
@@ -64,6 +64,8 @@ export function Header({ label, title, accent }: { label: string; title?: string
   const toggleRef = useRef<HostInstance | null>(null);
   const themeTarget = useTourTarget('theme');
   const isDark = c.mode === 'dark';
+  // On phones there isn't room for the mark, a switch and four buttons.
+  const showMark = useWindowDimensions().width >= 440 || !left;
 
   const toggle = () => {
     const next = isDark ? 'light' : 'dark';
@@ -75,8 +77,8 @@ export function Header({ label, title, accent }: { label: string; title?: string
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.brand}>
-          <AmpKey size={30} />
-          <Text style={[type.label, { color: c.muted }]} accessibilityRole="text">{label}</Text>
+          {showMark ? <AmpKey size={30} /> : null}
+          {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>
           <IconButton label="Colors: pick your colors" onPress={() => openColors(true)}>
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   icons: { flexDirection: 'row', gap: 8 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   btn: { width: minTap, height: minTap, borderRadius: minTap / 2, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   q: { fontFamily: font.black, fontSize: 19, lineHeight: 22 },
   icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },

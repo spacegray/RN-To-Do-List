@@ -19,9 +19,12 @@ const WEEKDAY_INDEX: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, 
 const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const MONTH_DAY = new RegExp(`${B}(${MONTHS})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?${A}`, 'iu');
 const DAY_MONTH = new RegExp(`${B}(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS})\\.?(?:,?\\s+(\\d{4}))?${A}`, 'iu');
-const NUMERIC_DATE = new RegExp(`${B}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?${A}`, 'u');
+// "12/31", but not a fraction: "1/2 of the doc", "3/4 cup flour"
+const FRACTION = String.raw`(?!\s+(?:of|off|an?|cups?|tsp|tbsp|teaspoons?|tablespoons?|lbs?|pounds?|oz|ounces?|inch|inches|miles?|hours?|dozen|price)\b)`;
+const NUMERIC_DATE = new RegExp(`${B}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?${A}${FRACTION}`, 'iu');
 const MONTH_INDEX = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const TAG = /(?:^|\s)#([\p{L}\p{N}_-]+)/u;
+// needs a letter: "#12" is an issue or order number and belongs in the title
+const TAG = /(?:^|\s)#(?=[\p{N}_-]*\p{L})([\p{L}\p{N}_-]+)/u;
 // a date after one of these words is what the task is about, not when it's due: "Ask about Friday", "Notes from Monday"
 const TOPIC = /(?:^|\s)(?:about|re|regarding|from|since|last|past)\s*$/i;
 const isTopic = (text: string, m: RegExpMatchArray) => TOPIC.test(text.slice(0, m.index));

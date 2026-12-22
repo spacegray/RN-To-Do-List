@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
+import { useEscape } from '../lib/useEscape';
 import { Close, Collapse, Expand, Floppy, Palette, Trash } from './Icons';
 import { font, palette } from '../theme/tokens';
 import { HERO_CUSTOM_MAX, HERO_DEFAULT, useUI, type HeroDir } from '../store/ui';
@@ -219,6 +220,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
     if (next) setShown(true);
     setOpen(next);
   };
+  useEscape(() => toggle(false), open);
   useEffect(() => {
     x.value = withTiming(open ? 0 : 1, { duration: 650, easing: ease }, (f) => { if (f && !open) scheduleOnRN(setShown, false); });
   }, [open, x]);
@@ -466,7 +468,7 @@ const styles = StyleSheet.create({
   swatchOn: { borderWidth: 2.5, borderColor: INK },
   hexRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, borderWidth: 2, borderColor: INK, borderRadius: 999, paddingHorizontal: 6, height: 42, backgroundColor: '#fff' },
   hexDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: INK },
-  hex: { flex: 1, fontFamily: font.monoBold, fontSize: 14, color: INK },
+  hex: { flex: 1, fontFamily: font.monoBold, fontSize: 16, color: INK },
   dirs: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   dir: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 2, borderColor: INK, justifyContent: 'center' },
   dirOn: { backgroundColor: INK },

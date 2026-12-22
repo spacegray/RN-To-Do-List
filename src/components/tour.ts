@@ -58,7 +58,7 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
     },
     {
       target: 'tasks.first', title: 'Check, edit, swipe',
-      body: 'Tap the box to complete a task. Press and hold the text to edit it, and tap the dot to change priority. Swipe left to delete, with Undo.',
+      body: 'Tap the box to complete a task, and the dot to change its priority. On a phone, tap the text to rename, move or delete it. Swiping left also deletes, with Undo.',
       tech: 'Swipe uses a Gesture Handler pan gesture with a spring. Rows enter, leave and reorder with Reanimated layout animations.',
     },
   ],
@@ -67,6 +67,11 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
       target: 'calc.display', title: 'A calculator with a tape',
       body: 'Each answer is added to the tape above the display, so you can see how you got there.',
       tech: 'The engine is a pure reducer (lib/calc.ts) with operator precedence and no eval(). Floating point noise is rounded, so 0.1 + 0.2 shows 0.3.',
+    },
+    {
+      target: 'calc.mode', title: 'Convert money',
+      body: 'Switch to Currency, pick two currencies and type an amount. Sums work too: 120 × 3 converts as you type.',
+      tech: 'Daily rates come from Frankfurter, a free service that collects them from central banks. They are saved on the device, so the converter works offline with the last ones.',
     },
     {
       target: 'calc.save', title: 'Save to a note',
