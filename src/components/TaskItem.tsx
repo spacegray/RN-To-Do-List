@@ -5,6 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
+import { EmailMe } from './EmailMe';
 import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, palette, radius, stroke, type } from '../theme/tokens';
@@ -155,6 +156,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                   <Bouncy accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} onPress={() => onDelete(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
                     <Text style={[styles.optionText, { color: c.danger }]}>Delete</Text>
                   </Bouncy>
+                  {task.due && !task.done ? <EmailMe taskId={task.id} /> : null}
                 </View>
               ) : null}
             </View>

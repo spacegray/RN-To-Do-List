@@ -23,7 +23,35 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "lists": {
+            "email_reminder_log": {
+                  Row: {
+                    "at": string,"id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"id"?: never,"user_id": string
+                  }
+                  Update: {
+                    "at"?: string,"id"?: never,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"email_reminders": {
+                  Row: {
+                    "attempts": number,"claimed_at": string | null,"claimed_for": string | null,"created_at": string,"minutes_before": number,"sent_at": string | null,"task_id": string,"tz": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"claimed_at"?: string | null,"claimed_for"?: string | null,"created_at"?: string,"minutes_before": number,"sent_at"?: string | null,"task_id": string,"tz"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"claimed_at"?: string | null,"claimed_for"?: string | null,"created_at"?: string,"minutes_before"?: number,"sent_at"?: string | null,"task_id"?: string,"tz"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"lists": {
                   Row: {
                     "archived_at": string | null,"color": string,"created_at": string,"deleted_at": string | null,"emoji": string | null,"id": string,"kind": string,"name": string,"position": number,"server_updated_at": string,"sort_mode": string,"updated_at": string,"user_id": string
                   }
@@ -108,11 +136,30 @@ isOneToOne: false
             "cancel_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"claim_email_reminders":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "due_at": string,"email": string,"list_name": string,"send_at": string,"task_id": string,"title": string,"tz": string
+            }[]
+                           },
+"due_email_reminders":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "due_at": string,"email": string,"list_name": string,"send_at": string,"task_id": string,"title": string,"tz": string,"user_id": string
+            }[]
+                           },
+"finish_email_reminder":
+{ Args: { "p_send_at": string,"p_task": string }; Returns: undefined
+                           },
+"kick_email_reminders":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "purge_deleted":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "purge_deleted_accounts":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"purge_email_reminders":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "request_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: string

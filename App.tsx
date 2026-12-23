@@ -28,6 +28,7 @@ import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
 import { HelpTour } from './src/components/HelpTour';
 import { ThemeReveal } from './src/components/ThemeReveal';
+import { TaskLink } from './src/components/TaskLink';
 import { ReminderWatcher } from './src/components/ReminderWatcher';
 import { NoteEditorHost } from './src/components/NoteEditor';
 import { TasksScreen, WIDE } from './src/screens/TasksScreen';
@@ -135,6 +136,7 @@ function Shell() {
       <HelpTour />
       <ThemeReveal />
       <ReminderWatcher />
+      <TaskLink />
     </View>
   );
 }

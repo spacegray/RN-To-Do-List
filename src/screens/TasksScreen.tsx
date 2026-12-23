@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction } from '../components/Header';
 import { MicButton } from '../components/MicButton';
 import { appendSpoken } from '../lib/speechText';
+import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
 import { ListDot, ShelfBody, TextLink, useListSheets } from '../components/Shelf';
@@ -638,6 +639,7 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
       ))}
       {field('Status', task.done ? `Done ${when(task.completedAt)}` : 'Open')}
       {field('Due', task.due ? formatDue(task.due) : 'No due date')}
+      {task.due && !task.done ? <View style={{ marginBottom: 14 }}><EmailMe taskId={task.id} /></View> : null}
       {field('Priority', (
         <Bouncy accessibilityRole="button" accessibilityLabel={`Priority ${task.priority}. Change priority`} onPress={() => useTasks.getState().cyclePriority(task.id)}
           style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card, alignSelf: 'flex-start', marginTop: 4 }]}>
