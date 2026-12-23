@@ -68,9 +68,11 @@ export function toAssistant(d: ExportDoc, zone = Intl.DateTimeFormat().resolvedO
   return tidy(out);
 }
 
-/** "groceries-2026-12-23.pdf": named after the list or note, or "lists"/"notes" when there are several. */
+/** "groceries-2026-12-23-0731.pdf": the list or note (or "lists"/"notes" for several), then when it was made, so the newest copy is easy to spot. */
 export function fileName(d: ExportDoc, ext: string): string {
   const one = d.lists.length + d.notes.length === 1 ? d.lists[0]?.name ?? d.notes[0]?.title : '';
   const slug = (one ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40).replace(/^-+|-+$/g, '');
-  return `${slug || (d.lists.length ? 'lists' : 'notes')}-${stamp(new Date(d.made).setHours(0, 0, 0, 0))}.${ext}`;
+  const made = new Date(d.made);
+  const time = [made.getHours(), made.getMinutes()].map((n) => String(n).padStart(2, '0')).join('');
+  return `${slug || (d.lists.length ? 'lists' : 'notes')}-${stamp(new Date(d.made).setHours(0, 0, 0, 0))}-${time}.${ext}`;
 }

@@ -37,9 +37,9 @@ test('the assistant version explains itself and keeps exact dates', () => {
 });
 
 test('files are named after the one list or note', () => {
-  assert.equal(fileName({ ...doc, notes: [] }, 'pdf'), 'cafe-run-2026-12-23.pdf');
-  assert.equal(fileName({ ...doc, lists: [...doc.lists, ...doc.lists] }, 'txt'), 'lists-2026-12-23.txt');
-  assert.equal(fileName({ made: doc.made, lists: [], notes: [{ ...doc.notes[0], title: '🎉' }] }, 'md'), 'notes-2026-12-23.md');
+  assert.equal(fileName({ ...doc, made: at(23, 7, 5), notes: [] }, 'pdf'), 'cafe-run-2026-12-23-0705.pdf');
+  assert.equal(fileName({ ...doc, made: at(23, 19, 31), lists: [...doc.lists, ...doc.lists] }, 'txt'), 'lists-2026-12-23-1931.txt');
+  assert.equal(fileName({ made: at(23), lists: [], notes: [{ ...doc.notes[0], title: '🎉' }] }, 'md'), 'notes-2026-12-23-0000.md');
 });
 
 const ttf = (path: string) => new Uint8Array(readFileSync(new URL(`../node_modules/@expo-google-fonts/${path}`, import.meta.url)));
