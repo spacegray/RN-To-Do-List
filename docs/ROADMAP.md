@@ -236,9 +236,9 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 |---|---|---|
 | Shared lists with live updates | 🟡 | Plus; Supabase Realtime |
 | Share sheet (Messages, Mail, AirDrop), text and email links | 🟢 | |
-| Print, PDF | 🟢 | Browser print; Expo print on phones |
+| Print, PDF | 🟢 | PDF **built** on the web (Dec 2026): tickable boxes for tasks, formatted notes. Phone apps still need Expo print |
 | Image (PNG, JPG) | 🟢 | |
-| TXT, Markdown, CSV | 🟢 | |
+| TXT, Markdown, CSV | 🟢 | **Built** (Dec 2026): plain text and a version for AI assistants from any list or note; CSV in "Download my data" |
 | Word (DOCX), which also opens in Pages | 🟡 | `docx` library (Plus) |
 | Pages format directly | 🔴 | No tool writes Pages files; Word covers it |
 | Google Drive | 🟡 | Narrowest Drive permission; can convert to a Google Doc (Plus) |

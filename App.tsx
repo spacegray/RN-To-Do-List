@@ -23,6 +23,7 @@ import { Landing } from './src/components/Landing';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
+import { ExportSheetHost } from './src/components/ExportSheet';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
@@ -122,6 +123,7 @@ function Shell() {
       <View ref={footer} style={fullPad && styles.gone}><Footer inset={footerInset} /></View>
       <NoteEditorHost />
       <ListSheetsHost />
+      <ExportSheetHost />
       <CurrencyPickerHost />
       {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}
       {landing ? null : (

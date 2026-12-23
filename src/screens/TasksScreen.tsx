@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction } from '../components/Header';
 import { MicButton } from '../components/MicButton';
 import { appendSpoken } from '../lib/speechText';
+import { openExport } from '../components/ExportSheet';
 import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
@@ -301,6 +302,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const menuItems: { label: string; danger?: boolean; run: () => void }[] = current ? [
     { label: 'Edit list', run: () => useListSheets.getState().openEditor(current.id) },
     { label: 'Duplicate', run: () => { const r = lists.duplicate(current.id); showToast({ message: r.ok ? `Copied "${current.name}"` : r.reason }); } },
+    { label: 'Export', run: () => openExport('list', current.id) },
     { label: wide ? 'Save to shelf' : 'To shelf', run: () => {
       const r = useLists.getState().archive(current.id);
       if (r.ok) useUI.getState().flashShelf(current.id);

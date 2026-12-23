@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { Bell, Collapse, Dots, Expand } from './Icons';
+import { openExport } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
@@ -97,6 +98,19 @@ export function NoteEditor({ id }: { id: string }) {
             </Bouncy>
   );
 
+  const actions = (<>
+            <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
+              <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
+            </Bouncy>
+            <Bouncy onPress={() => openExport('note', id)} accessibilityRole="button" accessibilityLabel="Export note" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
+              <Text style={[styles.smallText, { color: c.ink }]}>Export</Text>
+            </Bouncy>
+            <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
+              accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
+              <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
+            </Bouncy>
+  </>);
+
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
@@ -111,15 +125,7 @@ export function NoteEditor({ id }: { id: string }) {
           <View style={styles.top}>
             {full ? <View style={{ flex: 1 }}>{title}</View> : (<>
             {phone ? done : null}
-            {!phone || more ? (<>
-            <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
-              <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
-            </Bouncy>
-            <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
-              accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
-              <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
-            </Bouncy>
-            </>) : null}
+            {phone ? null : actions}
             </>)}
             {phone && !full ? (<>
               <View style={{ flex: 1 }} />
@@ -127,7 +133,7 @@ export function NoteEditor({ id }: { id: string }) {
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
                 <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
               </Bouncy>
-              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide pin and delete' : 'Pin or delete'} aria-expanded={more}
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : 'Pin, export or delete'} aria-expanded={more}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
                 <Dots size={18} color={more ? c.onTab : c.ink} />
               </Bouncy>
@@ -138,6 +144,7 @@ export function NoteEditor({ id }: { id: string }) {
             {phone ? expand : null}
           </View>
 
+          {phone && more && !full ? <View style={styles.top}>{actions}</View> : null}
           {full ? null : title}
           {note.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>

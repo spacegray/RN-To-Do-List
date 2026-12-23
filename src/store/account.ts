@@ -1,8 +1,8 @@
-import { Platform, Share } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { PAGE, readAllById } from '../lib/pages';
 import { buildExport, exportFile, type ExportData, type ExportFormat, type ExportNote } from '../lib/exportData';
 import { rowToList, rowToNote, rowToTask, type LocalNote } from '../lib/sync';
+import { saveFile } from '../lib/saveFile';
 import { useAuth } from './auth';
 import { useLists } from './lists';
 import { enterDemo, savedOwner } from './device';
@@ -73,18 +73,7 @@ function within<T>(p: Promise<T>, ms: number): Promise<T> {
 /** Saves the file (web) or opens the share sheet with its text (phones). */
 export async function downloadData(format: ExportFormat): Promise<string> {
   const file = exportFile(await within(gatherExport(), 30_000), format);
-  if (Platform.OS === 'web' && typeof document !== 'undefined') {
-    const url = URL.createObjectURL(new Blob([file.text], { type: `${file.type};charset=utf-8` }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } else {
-    await Share.share({ title: file.name, message: file.text });
-  }
+  await saveFile(file.name, file.type, file.text);
   return file.name;
 }
 

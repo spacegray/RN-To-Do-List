@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
+import { fileName, toAssistant, toPlainText, type ExportDoc } from '../src/lib/exportDocs.ts';
+import { toPdf } from '../src/lib/exportPdf.ts';
+import { fromDoc } from '../src/lib/noteFormat.ts';
+
+const at = (d: number, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
+const note = fromDoc({ type: 'doc', content: [
+  { type: 'paragraph', content: [{ type: 'text', text: 'Bring the ' }, { type: 'text', text: 'signed copy', marks: [{ type: 'bold' }] }, { type: 'text', text: ' and ' }, { type: 'text', text: 'highlighted pages', marks: [{ type: 'hilite', attrs: { name: 'lime' } }] }] },
+  { type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: 'Violet and large', marks: [{ type: 'tone', attrs: { name: 'violet' } }, { type: 'size', attrs: { name: 'large' } }] }] },
+  { type: 'paragraph', content: [{ type: 'text', text: 'slanted', marks: [{ type: 'italic' }] }, { type: 'text', text: ' ' }, { type: 'text', text: 'crossed out', marks: [{ type: 'strike' }] }] },
+] });
+const doc: ExportDoc = {
+  made: at(23, 10),
+  lists: [{ name: 'Café run', color: 'coral', tasks: [
+    { title: 'Lunch', done: false, due: at(25, 12), priority: 'high', tag: 'home' },
+    { title: 'Buy bread', done: true, due: null, priority: 'normal', tag: null },
+  ] }],
+  notes: [{ title: 'Meeting', ...note, calc: [{ expr: '1,250 × 0.2', result: '250' }], reminder: at(24, 9, 30) }],
+};
+
+test('plain text reads like a list, with full dates', () => {
+  const text = toPlainText(doc);
+  assert.match(text, /^CAFÉ RUN\n\n\[ \] Lunch \(due Fri, Dec 25, 12:00 pm, high priority, #home\)\n\[x\] Buy bread\n/);
+  assert.match(text, /MEETING\n\n1,250 × 0\.2 = 250\n\nBring the signed copy and highlighted pages\n/);
+  assert.match(text, /Reminder: Thu, Dec 24, 9:30 am\n$/);
+});
+
+test('the assistant version explains itself and keeps exact dates', () => {
+  const text = toAssistant(doc, 'America/Los_Angeles');
+  assert.match(text, /^This is a to-do list and a note from my planner, Plan & Figure, as of Wednesday, 2026-12-23 10:00\./);
+  assert.match(text, /America\/Los_Angeles time zone/);
+  assert.match(text, /## To-do list: Café run\n\n1 to do, 1 done\n\n- \[ \] Lunch \(due: 2026-12-25 12:00; priority: high; tag: home\)\n- \[x\] Buy bread/);
+  assert.match(text, /Bring the \*\*signed copy\*\* and/);
+});
+
+test('files are named after the one list or note', () => {
+  assert.equal(fileName({ ...doc, notes: [] }, 'pdf'), 'cafe-run-2026-12-23.pdf');
+  assert.equal(fileName({ ...doc, lists: [...doc.lists, ...doc.lists] }, 'txt'), 'lists-2026-12-23.txt');
+  assert.equal(fileName({ made: doc.made, lists: [], notes: [{ ...doc.notes[0], title: '🎉' }] }, 'md'), 'notes-2026-12-23.md');
+});
+
+const ttf = (path: string) => new Uint8Array(readFileSync(new URL(`../node_modules/@expo-google-fonts/${path}`, import.meta.url)));
+const fonts = {
+  regular: ttf('bricolage-grotesque/500Medium/BricolageGrotesque_500Medium.ttf'), bold: ttf('bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf'),
+  mono: ttf('jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf'),
+};
+const look = { swatch: () => '#FF5E57', tone: { violet: '#4326E8' }, hilite: { lime: '#DDF56E' }, letter: true };
+
+test('the PDF has one tickable box per task, already ticked when done', async () => {
+  const { data, skipped } = await toPdf(doc, fonts, look);
+  assert.equal(skipped, false);
+  if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, data);
+  const boxes = (await PDFDocument.load(data)).getForm().getFields().map((f) => (f as unknown as { isChecked: () => boolean }).isChecked());
+  assert.deepEqual(boxes, [false, true]);
+});
+
+test('long lists, long words and emoji all fit on the pages', async () => {
+  const tasks = Array.from({ length: 90 }, (_, i) => ({ ...doc.lists[0].tasks[i % 2], title: i === 3 ? 'x'.repeat(300) : i === 4 ? 'Party 🎉 for 花子' : `Task ${i + 1} with a title that is long enough to wrap onto a second line on the page` }));
+  const { data, skipped } = await toPdf({ ...doc, lists: [{ ...doc.lists[0], tasks }] }, fonts, look);
+  assert.equal(skipped, true);
+  if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT.replace('.pdf', '-long.pdf'), data);
+  const back = await PDFDocument.load(data);
+  assert.ok(back.getPageCount() > 3);
+  assert.equal(back.getForm().getFields().length, 90);
+});

@@ -5,6 +5,8 @@ import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-nativ
 import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
+import { Download } from '../components/Icons';
+import { openExport } from '../components/ExportSheet';
 import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
 import { useTheme } from '../theme/useTheme';
@@ -74,6 +76,12 @@ export function NotesScreen() {
               accessibilityLabel="Search notes"
               style={[styles.search, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
             />
+            {notes.length ? (
+              <Bouncy onPress={() => openExport('note', null)} accessibilityRole="button" accessibilityLabel="Export all notes"
+                style={[styles.exportBtn, { backgroundColor: c.card, borderColor: c.edge }]}>
+                <Download size={20} color={c.ink} />
+              </Bouncy>
+            ) : null}
             <Bouncy ref={useTourTarget('notes.new')} onPress={() => create()} accessibilityRole="button" accessibilityLabel="New note"
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
               <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
@@ -104,6 +112,7 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   search: { flex: 1, minWidth: 0, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   newBtn: { height: 48, paddingHorizontal: 18, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
+  exportBtn: { width: 48, height: 48, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   newText: { fontFamily: font.black, fontSize: 15 },
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
