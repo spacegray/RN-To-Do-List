@@ -283,7 +283,7 @@ name `daypad.vercel.app` are kept as they were done.
 - [x] Cloudflare DNS: the records Vercel lists for the domain.
 - [x] Cloudflare Email Routing: `support@planandfigure.com` forwards to the support inbox (receiving only).
 - [x] Sign-in email sender: Resend on `planandfigure.com`, connected in Supabase → Authentication → Emails → SMTP.
-- [ ] Supabase → Authentication → URL Configuration: Site URL `https://planandfigure.com`; keep `https://daypad.vercel.app` and `http://localhost:8090` as redirect URLs.
+- [x] Supabase → Authentication → URL Configuration: Site URL `https://planandfigure.com`; keep `https://daypad.vercel.app` and `http://localhost:8090` as redirect URLs.
 - [x] Supabase: migration `20261222120000_note_format.sql` applied to the live database (Dec 23, 2026).
 - [x] Supabase: new sign-in email and subjects live, and codes set to 6 digits to match the app (it was 8). Don't push the whole `supabase/config.jsonc`: its Site URL is localhost.
 - [ ] Google Cloud → OAuth client: add `https://planandfigure.com` to Authorized JavaScript origins; consent screen name **Plan & Figure**, homepage and privacy/terms links on the new domain, authorized domain `planandfigure.com`, and the new logo (`assets/brand/google-logo-120.png`).
