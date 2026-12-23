@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
 import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
-import { font, motion, radius, stroke, type } from '../theme/tokens';
+import { font, motion, palette, radius, stroke, type } from '../theme/tokens';
 import { formatDue } from '../lib/parseTask';
 import type { Task } from '../store/tasks';
 
@@ -33,6 +33,8 @@ type Props = {
   expanded?: boolean;
   onExpand?: (id: string | null) => void;
   onMove?: (id: string) => void;
+  /** full screen: tapping the words edits them */
+  tapEdits?: boolean;
 };
 
 function Check({ done }: { done: boolean }) {
@@ -43,8 +45,8 @@ function Check({ done }: { done: boolean }) {
   return (
     <View style={[styles.check, { borderColor: c.edge }]}>
       <Animated.View style={[StyleSheet.absoluteFill, fill]} aria-hidden>
-        <LinearGradient colors={[c.violet, c.coral]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.checkFill}>
-          <Text style={styles.tick}>✓</Text>
+        <LinearGradient colors={c.eq} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.checkFill}>
+          <Text style={[styles.tick, { color: c.onEq }]}>✓</Text>
         </LinearGradient>
       </Animated.View>
     </View>
@@ -55,12 +57,12 @@ function Pick({ on }: { on: boolean }) {
   const c = useTheme();
   return (
     <View style={[styles.check, { borderRadius: 13, borderColor: c.edge, backgroundColor: on ? c.violet : c.card, alignItems: 'center', justifyContent: 'center' }]}>
-      {on ? <Text style={styles.tick}>✓</Text> : null}
+      {on ? <Text style={[styles.tick, { color: c.onViolet }]}>✓</Text> : null}
     </View>
   );
 }
 
-export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now, selecting = false, selected = false, onSelect, onOpen, active = false, compact = false, expanded = false, onExpand, onMove }: Props) {
+export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRename, onPriority, tourRef, now, selecting = false, selected = false, onSelect, onOpen, active = false, compact = false, expanded = false, onExpand, onMove, tapEdits }: Props) {
   const c = useTheme();
   const [renaming, setRenaming] = useState(false);
   const open = compact && expanded && !selecting;
@@ -84,7 +86,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const under = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, SWIPE_DELETE], [0, 1], 'clamp') }));
 
-  const priColor = task.priority === 'high' ? c.coral : task.priority === 'low' ? c.lime : c.pink;
+  const priColor = task.priority === 'high' ? palette.coral : task.priority === 'low' ? palette.lime : palette.pink;
   const meta = [task.due ? `⏰ ${formatDue(task.due)}` : null, task.tag ? `#${task.tag}` : null].filter(Boolean).join('  ·  ');
   const overdue = !task.done && task.due !== null && task.due < now;
 
@@ -159,7 +161,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           ) : (
             <Pressable
               style={[styles.body, compact && styles.bodyTall]}
-              onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : compact ? () => setEditing(true) : undefined}
+              onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : compact || tapEdits ? () => setEditing(true) : undefined}
               onLongPress={selecting ? undefined : () => setEditing(true)}
               accessibilityRole="button"
               accessibilityLabel={`${task.title}${meta ? ", " + meta : ""}`}

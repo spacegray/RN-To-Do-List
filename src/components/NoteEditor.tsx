@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, KeyboardAvoidingView, useWindowDimensions, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
-import { Bell } from './Icons';
+import { Bell, Collapse, Expand } from './Icons';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
@@ -52,7 +52,9 @@ export function NoteEditor({ id }: { id: string }) {
 
   const close = () => { pruneEmpty(id); open(null); };
 
-  useEscape(close);
+  // full screen: nothing but the page and its formatting bar
+  const [full, setFull] = useState(false);
+  useEscape(() => { if (full) setFull(false); else close(); });
 
   const { width, height } = useWindowDimensions();
   const area = useVisibleArea();
@@ -62,32 +64,9 @@ export function NoteEditor({ id }: { id: string }) {
   const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
   // phones get the whole screen for writing (above the keyboard, on the web); wider screens a tall sheet
   const room = area ? { top: area.top, height: area.height } : { top: 0, bottom: 0 };
-  const sheetSize = phone ? { flex: 1 } : { height: Math.min((area?.height ?? height) * 0.88, 720) };
+  const sheetSize = phone || full ? { flex: 1 } : { height: Math.min((area?.height ?? height) * 0.88, 720) };
 
-  return (
-    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close note" accessibilityRole="button" />
-      </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, room]} pointerEvents="box-none">
-        <Animated.View
-          entering={SlideInDown.springify().damping(20)}
-          exiting={SlideOutDown.duration(220)}
-          style={[styles.sheet, sheetSize, phone ? { paddingTop: insets.top + 8 } : styles.sheetWide, { backgroundColor: c.paper, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 8) }]}
-        >
-          <View style={styles.top}>
-            <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
-              <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
-            </Bouncy>
-            <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
-              accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
-              <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
-            </Bouncy>
-            <Bouncy onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[styles.small, { borderColor: c.edge, backgroundColor: c.lime, marginLeft: 'auto' }]}>
-              <Text style={[styles.smallText, { color: c.onLime }]}>Done</Text>
-            </Bouncy>
-          </View>
-
+  const title = (
           <TextInput
             value={note.title}
             onChangeText={(title) => update(id, { title })}
@@ -100,7 +79,41 @@ export function NoteEditor({ id }: { id: string }) {
             ref={titleRef}
             style={[type.title, styles.title, { color: c.ink }, web]}
           />
-          {note.calc ? (
+  );
+
+  return (
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+      <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close note" accessibilityRole="button" />
+      </Animated.View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, room]} pointerEvents="box-none">
+        <Animated.View
+          entering={SlideInDown.springify().damping(20)}
+          exiting={SlideOutDown.duration(220)}
+          style={[styles.sheet, sheetSize, full ? [styles.sheetFull, { paddingTop: insets.top + 8, paddingHorizontal: phone ? 14 : 40 }] : phone ? { paddingTop: insets.top + 8 } : styles.sheetWide, { backgroundColor: c.paper, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 8) }]}
+        >
+          <View style={styles.top}>
+            {full ? <View style={{ flex: 1 }}>{title}</View> : (<>
+            <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
+              <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
+            </Bouncy>
+            <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
+              accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
+              <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
+            </Bouncy>
+            </>)}
+            <Bouncy onPress={() => setFull(!full)} accessibilityRole="button" accessibilityLabel={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full}
+              style={[styles.small, styles.fullBtn, { borderColor: c.edge, backgroundColor: c.card }]}>
+              {full ? <Collapse size={16} color={c.ink} /> : <Expand size={16} color={c.ink} />}
+              {phone ? null : <Text style={[styles.smallText, { color: c.ink }]}>{full ? 'Exit full screen' : 'Full screen'}</Text>}
+            </Bouncy>
+            <Bouncy onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[styles.small, { borderColor: c.edge, backgroundColor: c.lime }]}>
+              <Text style={[styles.smallText, { color: c.onLime }]}>Done</Text>
+            </Bouncy>
+          </View>
+
+          {full ? null : title}
+          {note.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
               <View style={styles.calcHead}>
                 <Text style={[type.label, { color: c.muted }]}>Saved from Calc</Text>
@@ -126,7 +139,7 @@ export function NoteEditor({ id }: { id: string }) {
             phone={phone}
           />
 
-          <View style={[styles.reminders, { borderColor: c.rule }]}>
+          {full ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips} accessibilityLabel="Reminder">
               {note.reminder ? (
                 <Bouncy onPress={() => setReminder(id, null)} accessibilityRole="button" accessibilityLabel={`Reminder ${formatDue(note.reminder)}. Clear it`}
@@ -144,7 +157,7 @@ export function NoteEditor({ id }: { id: string }) {
                 </Bouncy>
               ))}
             </ScrollView>
-          </View>
+          </View>}
         </Animated.View>
       </KeyboardAvoidingView>
     </View>
@@ -155,7 +168,9 @@ const styles = StyleSheet.create({
   kav: { position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center', paddingHorizontal: 18 },
   sheetWide: { maxWidth: 640, borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 18 },
-  top: { flexDirection: 'row', gap: 8, marginBottom: 6 },
+  sheetFull: { maxWidth: '100%' },
+  fullBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   small: { minHeight: 44, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   smallText: { fontFamily: font.bold, fontSize: 13 },
   title: { paddingVertical: 8 },

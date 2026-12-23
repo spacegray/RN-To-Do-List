@@ -55,6 +55,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 
 - **Write under a calculation.** Saved calculations render as a formatted, copyable block with your text below.
 - **Formatting.** Bold, italic, cross out, three text sizes, six text colors, four highlighters, alignment, and UPPER or lower case for the selected words. Each theme has its own readable shades. The text itself is still saved plain, so search and previews work as before. Web only for now.
+- **Full screen.** Tasks and notes can fill the whole window. In a list, tap any empty line to write and press Enter for the next one. Esc goes back.
 - **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
 - **Pin, search, delete with Undo.** Pinned notes stay on top. Search is case and accent insensitive and also searches inside saved calculations. An empty new note is discarded when you close it.
