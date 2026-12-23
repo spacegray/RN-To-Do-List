@@ -92,7 +92,7 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
   notes: [
     {
       target: 'notes.new', title: 'Notes and reminders',
-      body: 'Write a note, or save one from the calculator. Pinned notes stay at the top.',
+      body: 'Write a note, or start from a template, like a trip budget or a split bill. Pinned notes stay at the top.',
       tech: 'Notes are sorted by pin, then by last edit. An empty new note is discarded when you close it.',
     },
     {

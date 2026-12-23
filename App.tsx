@@ -26,6 +26,7 @@ import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
 import { ExportSheetHost } from './src/components/ExportSheet';
 import { LockSheetHost } from './src/components/NoteLock';
+import { NewNoteHost } from './src/components/NewNote';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
@@ -128,6 +129,7 @@ function Shell() {
       <ListSheetsHost />
       <ExportSheetHost />
       <LockSheetHost />
+      <NewNoteHost />
       <CurrencyPickerHost />
       {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}
       {landing ? null : (

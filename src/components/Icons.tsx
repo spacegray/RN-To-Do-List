@@ -272,3 +272,51 @@ export function Pin({ size = 18, color }: P) {
     </Svg>
   );
 }
+
+export function Page({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5 4h14v16H5zM9 9h6M9 13h6" />
+    </Svg>
+  );
+}
+
+export function Suitcase({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />
+    </Svg>
+  );
+}
+
+export function Receipt({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />
+    </Svg>
+  );
+}
+
+export function House({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6" />
+    </Svg>
+  );
+}
+
+export function Bill({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 7h16v10H4zM12 7v10M7 12h2M15 12h2" />
+    </Svg>
+  );
+}
+
+export function Place({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 8v4" />
+    </Svg>
+  );
+}

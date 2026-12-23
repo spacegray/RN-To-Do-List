@@ -1,0 +1,225 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Bouncy } from './Bouncy';
+import { Close } from './Icons';
+import { useTheme } from '../theme/useTheme';
+import { font, minTap, radius, stroke, type } from '../theme/tokens';
+import {
+  addDay, addLine, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+} from '../lib/noteForm';
+import { useUI } from '../store/ui';
+
+/* The page of a note made from a template: labeled boxes, with the totals worked out as you type (see lib/noteForm). */
+
+const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+function TotalsBox({ t }: { t: Totals }) {
+  const c = useTheme();
+  const on = t.over ? c.onPink : c.onLime;
+  return (
+    <View style={[styles.totals, { borderColor: c.edge, backgroundColor: t.over ? c.pink : c.lime }]}>
+      <Text style={[styles.label, { color: on }]}>{t.label}</Text>
+      {t.value ? <Text style={[styles.big, { color: on }]} numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text> : null}
+      {t.bar != null ? (
+        <View style={[styles.bar, { borderColor: on, backgroundColor: c.card }]}><View style={{ width: `${t.bar * 100}%`, height: '100%', backgroundColor: c.violet }} /></View>
+      ) : null}
+      {t.pairs.map(([name, amount], i) => (
+        <View key={i} style={styles.pair}>
+          <Text style={[styles.pairText, { color: on, flex: 1 }]} numberOfLines={2}>{name}</Text>
+          <Text style={[styles.pairText, { color: on, fontFamily: font.black }]}>{amount}</Text>
+        </View>
+      ))}
+      {t.hint ? <Text style={[styles.label, { color: on, marginTop: 6 }]}>{t.hint}</Text> : null}
+    </View>
+  );
+}
+
+export function NoteFormBody({ form, onChange, phone, beside }: {
+  form: NoteForm; onChange: (f: NoteForm) => void; phone: boolean; /** room for the totals beside the boxes */ beside: boolean;
+}) {
+  const c = useTheme();
+  const t = TEMPLATES[form.k];
+  const showToast = useUI((s) => s.showToast);
+  const sums = totals(form);
+  const trip = form.k === 'itinerary';
+  // the smallest phones: a bill's name gets a row of its own
+  const tight = useWindowDimensions().width < 360 && form.k === 'home';
+  const full = lineCount(form) >= MAX_LINES;
+  const bad = [form.a.some((v, i) => t.about[i].money && isBad(v)), form.g.some((rows) => rows.some((r) => r.some((v, i) => t.cols[i].money && isBad(v))))].some(Boolean);
+
+  // Undo happens later, so it works on the boxes as they are by then
+  const latest = useRef(form);
+  useEffect(() => { latest.current = form; }, [form]);
+
+  const boxes = useRef(new Map<string, TextInputInstance>());
+  const [goTo, setGoTo] = useState<string | null>(null);
+  useEffect(() => { if (goTo) boxes.current.get(goTo)?.focus(); }, [goTo]);
+  const first = t.cols.findIndex((x) => !x.check);
+
+  /** Return goes to the next box, and starts a new line after the last one. */
+  const next = (g: number, r: number, col: number) => {
+    const rows = form.g[g];
+    const key = col + 1 < t.cols.length ? `${g}.${r}.${col + 1}` : `${g}.${r + 1}.${first}`;
+    if (col + 1 < t.cols.length || r + 1 < rows.length) { boxes.current.get(key)?.focus(); return; }
+    if (full || !rows[r].some((v, i) => !t.cols[i].check && v.trim())) return;
+    onChange(addLine(form, g));
+    setGoTo(key);
+  };
+  const add = (g: number) => { onChange(addLine(form, g)); setGoTo(`${g}.${form.g[g].length}.${first}`); };
+  const drop = (g: number, r: number) => {
+    const row = form.g[g][r];
+    onChange(removeLine(form, g, r));
+    setGoTo(null);
+    if (row.some((v) => v.trim())) showToast({ message: 'Line removed', action: { label: 'Undo', run: () => onChange(insertLine(latest.current, g, r, row)) } });
+  };
+  const dropDay = (g: number) => {
+    const rows = form.g[g];
+    onChange(removeDay(form, g));
+    setGoTo(null);
+    if (rows.some((r) => r.some((v) => v.trim()))) showToast({ message: `Day ${g + 1} removed`, action: { label: 'Undo', run: () => onChange(insertDay(latest.current, g, rows)) } });
+  };
+
+  const size = (col: Column) => {
+    if (col.check) return { width: phone ? 32 : 40 };
+    if (col.money) return { width: phone ? (form.k === 'split' ? 104 : 76) : 120 };
+    if (col.label === 'Time') return { width: phone ? 92 : 120 };
+    if (col.label === 'Date' || col.label === 'Due') return { width: phone ? 78 : 110 };
+    return { flex: 1, minWidth: 0 };
+  };
+  const where = (g: number, r: number) => (trip ? `day ${g + 1}, line ${r + 1}` : `line ${r + 1}`);
+  const cell = (col: Column, g: number, r: number, i: number) => {
+    const v = form.g[g][r][i];
+    if (col.check) return (
+      <Pressable key={i} accessibilityRole="checkbox" aria-checked={!!v} accessibilityLabel={`Paid: ${form.g[g][r][1].trim() || `line ${r + 1}`}`} onPress={() => onChange(setCell(form, g, r, i, v ? '' : 'x'))} style={[styles.checkHit, size(col)]}>
+        <View style={[styles.tick, { borderColor: c.edge, backgroundColor: v ? c.violet : c.card }]}>{v ? <Text style={[styles.tickText, { color: c.onViolet }]}>✓</Text> : null}</View>
+      </Pressable>
+    );
+    const wrong = !!col.money && isBad(v);
+    const key = `${g}.${r}.${i}`;
+    return (
+      <TextInput
+        key={i}
+        ref={(n) => { if (n) boxes.current.set(key, n); else boxes.current.delete(key); }}
+        value={v}
+        onChangeText={(x) => onChange(setCell(form, g, r, i, x))}
+        onSubmitEditing={() => next(g, r, i)}
+        submitBehavior="submit"
+        returnKeyType="next"
+        inputMode={col.money ? 'decimal' : 'text'}
+        autoComplete="off"
+        placeholder={col.money ? '0' : col.hint ?? col.label}
+        placeholderTextColor={c.muted}
+        accessibilityLabel={`${col.label}, ${where(g, r)}`}
+        aria-invalid={wrong}
+        style={[styles.input, size(col), { color: c.ink, borderColor: wrong ? c.danger : c.edge, backgroundColor: c.card }, col.money && styles.amount, web]}
+      />
+    );
+  };
+  const remove = (g: number, r: number) => (
+    <Pressable onPress={() => drop(g, r)} accessibilityRole="button" accessibilityLabel={`Remove ${where(g, r)}`} style={styles.x}><Close size={13} color={c.muted} /></Pressable>
+  );
+  const dashed = (label: string, run: () => void, name = label) => (
+    <Bouncy accessibilityRole="button" accessibilityLabel={name} onPress={run} scaleTo={0.98} style={[styles.add, { borderColor: c.edge }]}><Text style={[styles.addText, { color: c.ink }]}>{label}</Text></Bouncy>
+  );
+
+  const about = (
+    <View style={styles.about}>
+      {t.about.map((b, i) => {
+        const wrong = !!b.money && isBad(form.a[i]);
+        return (
+          <View key={b.label} style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.label, { color: c.muted }]}>{b.label}</Text>
+            <TextInput
+              value={form.a[i]} onChangeText={(x) => onChange(setAbout(form, i, x))} inputMode={b.money ? 'decimal' : 'text'} autoComplete="off" accessibilityLabel={b.label} aria-invalid={wrong}
+              placeholder={b.money ? '0' : ''} placeholderTextColor={c.muted}
+              style={[styles.input, { marginTop: 4, color: c.ink, borderColor: wrong ? c.danger : c.edge, backgroundColor: c.card }, web]}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+  const lines = (g: number): ReactNode => form.g[g].map((_, r) => (trip ? (
+    <View key={r} style={{ marginBottom: 10 }}>
+      <View style={styles.line}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
+      <View style={[styles.line, { marginBottom: 0 }]}><View style={size(t.cols[0])} />{cell(t.cols[2], g, r, 2)}<View style={styles.x} /></View>
+    </View>
+  ) : tight ? (
+    <View key={r} style={{ marginBottom: 6 }}>
+      <View style={styles.line}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
+      <View style={[styles.line, { marginBottom: 0 }]}><View style={size(t.cols[0])} />{cell(t.cols[2], g, r, 2)}<View style={{ flex: 1 }} />{cell(t.cols[3], g, r, 3)}<View style={styles.x} /></View>
+    </View>
+  ) : (
+    <View key={r} style={styles.line}>{t.cols.map((col, i) => cell(col, g, r, i))}{remove(g, r)}</View>
+  )));
+  const table = trip ? (<>
+    {form.g.map((rows, g) => (
+      <View key={g} style={[styles.day, { borderColor: c.edge, backgroundColor: c.bg }]}>
+        <View style={styles.dayHead}>
+          <Text accessibilityRole="header" style={[styles.dayTitle, { color: c.ink }]}>Day {g + 1}</Text>
+          {form.g.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${g + 1}`} onPress={() => dropDay(g)} style={styles.dayX}><Text style={[styles.label, { color: c.muted }]}>Remove</Text></Pressable> : null}
+        </View>
+        {lines(g)}
+        {full ? null : dashed('+ Add a plan', () => add(g), `Add a plan to day ${g + 1}`)}
+      </View>
+    ))}
+    {full ? null : dashed('+ Add a day', () => { onChange(addDay(form)); setGoTo(`${form.g.length}.0.0`); })}
+  </>) : (<>
+    {tight ? null : <View style={[styles.line, { marginBottom: 2 }]}>
+      {t.cols.map((col) => <Text key={col.label} numberOfLines={1} style={[styles.label, size(col), { color: c.muted }, col.money && { textAlign: 'right', paddingRight: 4 }]}>{col.label}</Text>)}
+      <View style={{ width: 28 }} />
+    </View>}
+    {lines(0)}
+    {full ? null : dashed(`+ Add ${t.line}`, () => add(0))}
+  </>);
+  const notes = (
+    <View style={{ marginTop: 10 }}>
+      <Text style={[styles.label, { color: c.muted }]}>Notes</Text>
+      <TextInput
+        value={form.notes} onChangeText={(x) => onChange(setNotes(form, x))} multiline accessibilityLabel="Notes" placeholder="Anything else to remember" placeholderTextColor={c.muted}
+        style={[styles.input, styles.notes, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, web]}
+      />
+    </View>
+  );
+  const warnings = (<>
+    {bad ? <Text accessibilityLiveRegion="polite" style={[styles.label, { color: c.danger, marginBottom: 8 }]}>{"Amounts outlined in red aren't numbers, so they aren't counted."}</Text> : null}
+    {full ? <Text style={[styles.label, { color: c.muted, marginVertical: 8 }]}>{`That's the most a note can hold: ${MAX_LINES} lines.`}</Text> : null}
+  </>);
+
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      {beside && sums ? (
+        <View style={styles.beside}>
+          <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}</View>
+          <View style={{ width: 260 }}><TotalsBox t={sums} />{notes}</View>
+        </View>
+      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{warnings}{table}{notes}</>}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  about: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  beside: { flexDirection: 'row', gap: 28 },
+  label: { fontFamily: font.bold, fontSize: 13, lineHeight: 18 },
+  // 16px or more, or iPhones zoom the page when a box is tapped
+  input: { height: 46, borderWidth: stroke, borderRadius: 13, paddingHorizontal: 9, paddingVertical: 0, fontFamily: font.medium, fontSize: 16 },
+  amount: { textAlign: 'right', fontFamily: font.mono },
+  notes: { height: 104, paddingTop: 11, paddingBottom: 11, lineHeight: 22, marginTop: 4, textAlignVertical: 'top' },
+  totals: { borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14 },
+  big: { fontFamily: font.black, fontSize: 32, lineHeight: 38, letterSpacing: -0.5 },
+  bar: { height: 13, borderWidth: stroke, borderRadius: 9, overflow: 'hidden', marginTop: 6, marginBottom: 4 },
+  pair: { flexDirection: 'row', gap: 10, paddingTop: 4 },
+  pairText: { fontFamily: font.bold, fontSize: 16, lineHeight: 22 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 },
+  checkHit: { height: 46, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 26, height: 26, borderWidth: stroke, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tickText: { fontFamily: font.black, fontSize: 16, lineHeight: 20 },
+  x: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center' },
+  add: { minHeight: minTap, borderWidth: stroke, borderStyle: 'dashed', borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  addText: { ...type.small, fontFamily: font.bold, fontSize: 15 },
+  day: { borderWidth: stroke, borderRadius: radius.md, padding: 12, marginBottom: 12 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32, marginBottom: 4 },
+  dayTitle: { fontFamily: font.black, fontSize: 18, lineHeight: 24 },
+  dayX: { minHeight: minTap, justifyContent: 'center', paddingHorizontal: 6, marginVertical: -6 },
+});

@@ -6,18 +6,21 @@ import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { Lock } from '../components/Icons';
+import { pickNewNote } from '../components/NewNote';
 import { ExportButton } from '../components/ExportSheet';
 import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { sortedNotes, useNotes, type Note } from '../store/notes';
+import { readForm, TEMPLATES } from '../lib/noteForm';
 import { formatDue } from '../lib/parseTask';
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; tourRef?: (n: HostInstance | null) => void }) {
   const c = useTheme();
+  const form = useMemo(() => readForm(note.form, note.body), [note.form, note.body]);
   const when = new Date(note.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(180)} layout={LinearTransition.springify().damping(20)}>
@@ -27,7 +30,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
           <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
           {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
         </View>
-        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.calc ? 'From Calc · ' : ''}{when}</Text>
+        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{when}</Text>
         {note.calc ? (
           <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
             {note.calc.slice(-3).map((l, i) => (
@@ -55,7 +58,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
 export function NotesScreen() {
   const c = useTheme();
   const onFooterScroll = useFooterScroll();
-  const { notes, create, open } = useNotes(useShallow((s) => ({ notes: s.notes, create: s.create, open: s.open })));
+  const { notes, open } = useNotes(useShallow((s) => ({ notes: s.notes, open: s.open })));
   const [q, setQ] = usePersistentState('notes.search', '');
   const firstRef = useTourTarget("notes.first");
 
@@ -84,7 +87,7 @@ export function NotesScreen() {
             {notes.length ? (
               <ExportButton what="note" id={null} label="Export all notes" size={48} />
             ) : null}
-            <Bouncy ref={useTourTarget('notes.new')} onPress={() => create()} accessibilityRole="button" accessibilityLabel="New note"
+            <Bouncy ref={useTourTarget('notes.new')} onPress={pickNewNote} accessibilityRole="button" accessibilityLabel="New note"
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
               <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
             </Bouncy>

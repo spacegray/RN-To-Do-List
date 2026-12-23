@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, KeyboardAvoidingView, useWindowDimensions, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,8 @@ import { Bell, Collapse, Dots, Expand, Lock, Pin, Trash } from './Icons';
 import { LockedPanel, lockAndClose } from './NoteLock';
 import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
+import { NoteFormBody } from './NoteFormBody';
+import { readForm, withText } from '../lib/noteForm';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
 import { font, palette, radius, stroke, type } from '../theme/tokens';
@@ -71,6 +73,8 @@ export function NoteEditor({ id }: { id: string }) {
   useEscape(() => { if (full) setFull(false); else close(); });
 
   const area = useVisibleArea();
+  const from = note?.locked ? secret : note;
+  const form = useMemo(() => readForm(from?.form, from?.body ?? ''), [from?.form, from?.body]);
 
   if (!note) return null;
   const shut = !!note.locked && !secret;
@@ -192,7 +196,10 @@ export function NoteEditor({ id }: { id: string }) {
               </ScrollView>
             </View>
           ) : null}
-          {shut ? <LockedPanel id={id} title={note.title} /> : <NoteBody
+          {shut ? <LockedPanel id={id} title={note.title} /> : form ? (
+            <NoteFormBody form={form} phone={phone} beside={full && width >= 860}
+              onChange={(f) => { const patch = { ...withText(f), format: null }; if (note.locked) edit(id, patch); else update(id, patch); }} />
+          ) : <NoteBody
             ref={bodyRef}
             body={text.body}
             format={text.format}
