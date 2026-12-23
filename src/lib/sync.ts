@@ -299,6 +299,30 @@ export function rekeyUnsent<L extends { id: string; starter?: boolean }, T exten
   };
 }
 
+/** The database refused a row because its ID belongs to another account (not a missing or expired sign-in). */
+export function isRefusedRow(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  return e?.code === '42501' && /row-level security/i.test(e.message ?? '');
+}
+
+type Things<L, T, N> = { lists: L[]; tasks: T[]; notes: N[] };
+
+/**
+ * Splits off the items with these IDs. `rest` is everything else, untouched; `copies` are the split-off items with new
+ * IDs, so this account can own them.
+ */
+export function splitRefused<L extends { id: string; starter?: boolean }, T extends { id: string; listId: string }, N extends { id: string }>(
+  { lists, tasks, notes }: Things<L, T, N>, ids: Iterable<string>, makeId: () => string,
+): { rest: Things<L, T, N>; copies: Things<L, T, N> } {
+  const refused = new Set(ids);
+  const known = (items: { id: string }[]): Sent => Object.fromEntries(items.filter((i) => !refused.has(i.id)).map((i) => [i.id, 0]));
+  const r = rekeyUnsent(lists, tasks, notes, { lists: known(lists), tasks: known(tasks), notes: known(notes) }, makeId);
+  return {
+    rest: { lists: lists.filter((l) => !refused.has(l.id)), tasks: tasks.filter((t) => !refused.has(t.id)), notes: notes.filter((n) => !refused.has(n.id)) },
+    copies: { lists: r.lists.filter((_, i) => refused.has(lists[i].id)), tasks: r.tasks.filter((_, i) => refused.has(tasks[i].id)), notes: r.notes.filter((_, i) => refused.has(notes[i].id)) },
+  };
+}
+
 /**
  * After `rekeyUnsent`: a list carried over from another account that holds nothing of this person's own (no tasks, or
  * only untouched samples) merges into this account's list of the same name, instead of showing up as a second "Tasks".

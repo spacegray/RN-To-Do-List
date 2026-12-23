@@ -9,11 +9,11 @@ import { uuid } from './storage';
 import { resetLists, tidyLists, useLists } from './lists';
 import { useUI, selectLanding } from './ui';
 import { supabase } from '../lib/supabase';
-import { safeMerge } from '../lib/persistence';
+import { parseSaved, safeMerge } from '../lib/persistence';
 import { scheduleReminder } from '../lib/reminders';
 import type { Database, Json } from '../lib/database.types';
 import {
-  applyPull, classifyFailure, dropUntouchedSamples, isUntouchedSample, keepListDevice, keepNoteDevice, keepTaskDevice,
+  applyPull, classifyFailure, dropUntouchedSamples, isRefusedRow, isUntouchedSample, splitRefused, keepListDevice, keepNoteDevice, keepTaskDevice,
   afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
   type Incoming, type LocalNote, type LocalTask, type Sent,
 } from '../lib/sync';
@@ -56,8 +56,11 @@ type SyncState = {
   status: SyncStatus;
   lastSyncedAt: number | null;
   failures: number;
-  /** this device holds another account's items: waiting for "add them" or "start fresh" */
-  conflict: { tasks: number; notes: number } | null;
+  /**
+   * this device holds another account's items: waiting for "add them" or "start fresh". `ids` is set when they turned
+   * up after this account was already syncing, and then only those items are affected.
+   */
+  conflict: { tasks: number; notes: number; ids?: string[] } | null;
 };
 
 type Table = 'lists' | 'tasks' | 'notes';
@@ -111,6 +114,39 @@ const ownItems = () => ({
   tasks: useTasks.getState().tasks.filter((t) => !isUntouchedSample(t)).length,
   notes: useNotes.getState().notes.filter((n) => !isUntouchedSample(n)).length,
 });
+
+const things = () => ({ lists: useLists.getState().lists, tasks: useTasks.getState().tasks, notes: useNotes.getState().notes });
+
+/** What this device has that the account has never held: when the database refuses a row, it's among these. */
+function neverSent() {
+  const { sent } = useSync.getState();
+  const { lists, tasks, notes } = things();
+  const t = tasks.filter((x) => !(x.id in sent.tasks));
+  const n = notes.filter((x) => !(x.id in sent.notes));
+  return {
+    ids: [...lists.filter((x) => !(x.id in sent.lists)), ...t, ...n].map((x) => x.id),
+    tasks: t.filter((x) => !isUntouchedSample(x)).length,
+    notes: n.filter((x) => !isUntouchedSample(x)).length,
+  };
+}
+
+/** Puts split-off items back as this account's own copies. */
+function addCopies(copies: ReturnType<typeof things>) {
+  const now = Date.now();
+  const stamp = <T,>(items: T[]) => items.map((x) => ({ ...x, changedAt: now }));
+  if (copies.lists.length) useLists.setState((s) => ({ lists: [...s.lists, ...stamp(copies.lists)] }));
+  if (copies.tasks.length) useTasks.setState((s) => ({ tasks: [...stamp(copies.tasks), ...s.tasks] }));
+  if (copies.notes.length) useNotes.setState((s) => ({ notes: [...stamp(copies.notes), ...s.notes] }));
+}
+
+/** Takes the refused items out; returns copies this account can own. */
+function takeOut(ids: string[]) {
+  const { rest, copies } = splitRefused(things(), ids, uuid);
+  useTasks.setState({ tasks: rest.tasks });
+  useNotes.setState({ notes: rest.notes });
+  useLists.setState({ lists: rest.lists });
+  return copies;
+}
 
 // ---- One round: pull, then push --------------------------------------------------------------------------------
 
@@ -274,7 +310,13 @@ export async function syncNow(): Promise<void> {
   if (running) { again = true; return; }
   running = true;
   await whenLoaded();
-  if (useSync.getState().conflict) { running = false; return; } // waiting for the person to choose
+  const waiting = useSync.getState().conflict;
+  if (waiting) {
+    // waiting for the person to choose, unless the items have gone meanwhile (deleted, or settled in another tab)
+    const { tasks, notes } = things();
+    if (!waiting.ids || [...tasks, ...notes].some((x) => waiting.ids!.includes(x.id))) { running = false; return; }
+    useSync.setState({ conflict: null });
+  }
   // the account is set to be deleted: don't sync until they keep it (or the deletion goes ahead)
   if (await isDeletionPending(session.user.id).catch(() => false)) { useSync.setState({ status: 'idle' }); running = false; return; }
   if (retry) { clearTimeout(retry); retry = null; }
@@ -340,6 +382,16 @@ export async function syncNow(): Promise<void> {
   } catch (e) {
     // signed out or switched accounts mid-round: the new session starts its own round
     if (e instanceof AccountChanged) { useSync.setState({ status: 'idle' }); return; }
+    // another account's items ended up here: ask, rather than retrying something that can never work
+    if (isRefusedRow(e)) {
+      const found = neverSent();
+      if (found.tasks + found.notes > 0) {
+        useSync.setState({ conflict: found, status: 'idle', failures: 0 });
+        useAuth.setState({ sheet: 'account' });
+        return;
+      }
+      if (found.ids.length) addCopies(takeOut(found.ids)); // only starter items or an empty list: just give them new IDs
+    }
     const failures = useSync.getState().failures + 1;
     useSync.setState({ status: classifyFailure(e), failures });
     retry = setTimeout(() => { void syncNow(); }, retryDelay(failures));
@@ -366,6 +418,16 @@ export function forgetAccount() {
 export function resolveConflict(choice: 'add' | 'fresh') {
   const userId = useAuth.getState().session?.user.id;
   if (!userId) return;
+  const ids = useSync.getState().conflict?.ids;
+  if (ids) {
+    // this account is already syncing here, so its own things stay; only the refused ones are added or cleared
+    const copies = takeOut(ids);
+    if (choice === 'add') addCopies(copies);
+    else toast('Started fresh.', { label: 'Undo', run: () => addCopies(copies) });
+    useSync.setState({ conflict: null });
+    void syncNow();
+    return;
+  }
   // what's here belongs to the other account: copies with new IDs, so this account can own them
   const rekeyed = () => rekeyForNewAccount(useLists.getState().lists, useTasks.getState().tasks, useNotes.getState().notes, uuid);
   if (choice === 'add') {
@@ -429,6 +491,17 @@ if (supabase) {
   setInterval(() => { if (useAuth.getState().session && (Platform.OS !== 'web' || document.visibilityState === 'visible')) void syncNow(); }, EVERY_MS);
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    // another tab settled "someone else's stuff" for this account: drop the question here and follow along. Everything is
+    // pulled again first, so nothing this tab hasn't heard of looks deleted.
+    window.addEventListener('storage', (e) => {
+      const { conflict } = useSync.getState();
+      const userId = useAuth.getState().session?.user.id;
+      if (e.key !== 'daypad.sync' || !userId || !conflict || conflict.ids) return;
+      const saved = parseSaved<Partial<SyncState>>(e.newValue);
+      if (saved?.state.userId !== userId) return;
+      useSync.setState({ ...fresh, userId, firstDone: true, conflict: null });
+      schedule();
+    });
     window.addEventListener('online', () => { void syncNow(); });
     window.addEventListener('offline', () => { if (useAuth.getState().session) useSync.setState({ status: 'offline' }); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void syncNow(); });

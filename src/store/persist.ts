@@ -62,13 +62,19 @@ if (process.env.EXPO_OS === 'web') {
 
 type Rehydratable = { persist: { getOptions: () => { name?: string }; rehydrate: () => Promise<void> | void } };
 
+let reloading = 0;
+/** True while a store is taking in what another tab saved. */
+export const changedInOtherTab = () => reloading > 0;
+
 /** Web: when another tab saves a store, reload it here so both tabs agree. Returns an unsubscribe. */
 export function syncAcrossTabs(stores: Rehydratable[]) {
   if (process.env.EXPO_OS !== 'web' || typeof window === 'undefined') return () => {};
   const onStorage = (e: StorageEvent) => {
     if (!e.key) return;
     const s = stores.find((st) => st.persist.getOptions().name === e.key);
-    if (s && !writer.peek(e.key)) s.persist.rehydrate();
+    if (!s || writer.peek(e.key)) return;
+    reloading += 1;
+    void Promise.resolve(s.persist.rehydrate()).finally(() => { reloading -= 1; });
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);

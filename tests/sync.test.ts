@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, isRefusedRow, splitRefused, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
@@ -233,4 +233,25 @@ test('a carried-over list with only samples merges into the account list of the 
   assert.deepEqual(r.lists.map((l) => l.id), ['acct', 'mine', 'acct2']);
   assert.deepEqual(r.tasks.map((t) => t.listId), ['acct', 'mine']);
   assert.equal(r.moved.get('carried'), 'acct');
+});
+
+test('a refused row is told apart from a missing sign-in, which has the same code', () => {
+  assert.equal(isRefusedRow({ code: '42501', message: 'new row violates row-level security policy (USING expression) for table "tasks"' }), true);
+  assert.equal(isRefusedRow({ code: '42501', message: 'permission denied for table tasks' }), false);
+  assert.equal(isRefusedRow(new TypeError('Failed to fetch')), false);
+  assert.equal(isRefusedRow(null), false);
+});
+
+test('splitRefused takes out only the refused items and gives the copies new IDs', () => {
+  const lists = [{ id: 'mine' }, { id: 'theirs' }];
+  const tasks = [{ id: 't1', listId: 'mine' }, { id: 't2', listId: 'theirs' }, { id: 't3', listId: 'mine' }];
+  const notes = [{ id: 'n1' }, { id: 'n2' }];
+  let k = 0;
+  const { rest, copies } = splitRefused({ lists, tasks, notes }, ['theirs', 't2', 't3', 'n2'], () => `new${k += 1}`);
+  assert.deepEqual(rest, { lists: [{ id: 'mine' }], tasks: [{ id: 't1', listId: 'mine' }], notes: [{ id: 'n1' }] });
+  assert.equal(copies.lists.length, 1);
+  assert.equal(copies.tasks[0].listId, copies.lists[0].id); // still on (the copy of) its list
+  assert.equal(copies.tasks[1].listId, 'mine'); // on a list this account already has
+  const ids = [...copies.lists, ...copies.tasks, ...copies.notes].map((x) => x.id);
+  assert.ok(ids.every((id) => id.startsWith('new')) && new Set(ids).size === 4);
 });

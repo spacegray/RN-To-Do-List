@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { uuid } from './storage';
-import { persisted } from './persist';
+import { changedInOtherTab, persisted } from './persist';
 import { useTasks, type Task } from './tasks';
 import { dedupeById } from '../lib/sync';
 import {
@@ -185,7 +185,15 @@ whenBothLoaded(() => {
   // strands tasks added to it
   useLists.setState((s) => ({ currentId: s.currentId }));
   tidyLists();
-  useLists.subscribe((s, p) => { if (s.lists !== p.lists) tidyLists(); });
+  // Another tab saves its lists and tasks one after the other. Tidying in between would re-home tasks that tab just
+  // cleared and save them back, so wait until the rest has arrived.
+  let later: ReturnType<typeof setTimeout> | undefined;
+  useLists.subscribe((s, p) => {
+    if (s.lists === p.lists) return;
+    clearTimeout(later);
+    if (changedInOtherTab()) later = setTimeout(tidyLists, 1500);
+    else tidyLists();
+  });
 });
 
 /** Back to one empty starter list ("Start fresh" when this device held someone else's things). */
