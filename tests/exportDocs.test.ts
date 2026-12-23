@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
-import { fileName, toAssistant, toPlainText, type ExportDoc } from '../src/lib/exportDocs.ts';
+import { detailParts, fileName, toAssistant, toPlainText, type ExportDoc } from '../src/lib/exportDocs.ts';
 import { isAppleTouch } from '../src/lib/appleTouch.ts';
 import { toPdf } from '../src/lib/exportPdf.ts';
 import { fromDoc } from '../src/lib/noteFormat.ts';
@@ -56,7 +56,7 @@ const fonts = {
   regular: ttf('bricolage-grotesque/500Medium/BricolageGrotesque_500Medium.ttf'), bold: ttf('bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf'),
   mono: ttf('jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf'),
 };
-const look = { swatch: () => '#FF5E57', tone: { violet: '#4326E8' }, hilite: { lime: '#DDF56E' }, letter: true };
+const look = { swatch: () => '#FF5E57', tone: { violet: '#4326E8' }, hilite: { lime: '#DDF56E' }, paper: 'letter' as const };
 
 test('the PDF has one tickable box per task, already ticked when done', async () => {
   const { data, skipped } = await toPdf(doc, fonts, look);
@@ -71,6 +71,26 @@ test('the PDF has one tickable box per task, already ticked when done', async ()
   assert.equal(names.filter((n) => n.startsWith('line.')).length, 20);
   assert.equal(back.getPageCount(), 2);
   assert.ok(data.length < 60_000, `${data.length} bytes`);
+});
+
+test('the phone version fits a phone screen and keeps the same boxes', async () => {
+  const today = { ...doc.lists[0].tasks[0], title: 'Send the invoice', due: at(23, 14) };
+  assert.deepEqual(detailParts(today, doc.made), ['Today, Dec 23, 2:00 pm', 'High', '#home']);
+  assert.deepEqual(detailParts(doc.lists[0].tasks[1], doc.made), []);
+  const tasks = [today, ...doc.lists[0].tasks];
+  const { data } = await toPdf({ ...doc, lists: [{ ...doc.lists[0], tasks }] }, fonts, { ...look, paper: 'phone' });
+  if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT.replace('.pdf', '-phone.pdf'), data);
+  const back = await PDFDocument.load(data);
+  assert.equal(back.getPage(0).getWidth(), 390);
+  assert.equal(back.getPageCount(), 2);
+  const names = back.getForm().getFields().map((f) => f.getName());
+  assert.equal(names.filter((n) => n.startsWith('task.')).length, 3 + 5);
+  assert.equal(names.filter((n) => n.startsWith('line.')).length, 5 + 5);
+  // a long list carries on over more sheets, with every task still there
+  const many = Array.from({ length: 40 }, (_, i) => ({ ...today, title: `Task ${i + 1} with a name that wraps onto another line` }));
+  const long = await toPdf({ ...doc, notes: [], lists: [{ ...doc.lists[0], tasks: many }] }, fonts, { ...look, paper: 'phone' });
+  if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT.replace('.pdf', '-phone-long.pdf'), long.data);
+  assert.ok((await PDFDocument.load(long.data)).getForm().getFields().filter((f) => f.getName().startsWith('task.')).length >= 40);
 });
 
 test('long lists, long words and emoji all fit on the pages', async () => {

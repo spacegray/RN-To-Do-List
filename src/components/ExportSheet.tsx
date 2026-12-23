@@ -7,7 +7,7 @@ import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { activeLists } from '../lib/lists';
-import { canPdf } from '../lib/makePdf';
+import { canPdf, pdfSize, type PdfSize } from '../lib/makePdf';
 import { savesByShare } from '../lib/saveFile';
 import { closeExport, docFor, openExport, quickSave, saveDoc, textOf, useExport, type Target, type Way } from '../store/exporting';
 import { useLists } from '../store/lists';
@@ -25,6 +25,7 @@ function ExportSheet({ target }: { target: Target }) {
   const [finished, setFinished] = useState(true);
   const busy = useExport((s) => s.busy);
   const [making, setMaking] = useState<Way | null>(null);
+  const [size, setSize] = useState<PdfSize>(pdfSize);
   const [error, setError] = useState('');
   const lists = useLists((s) => s.lists);
   const notes = useNotes((s) => s.notes);
@@ -42,7 +43,7 @@ function ExportSheet({ target }: { target: Target }) {
     if (busy) return;
     setError('');
     setMaking(way);
-    if (await saveDoc(docFor(goal, finished), way)) closeExport();
+    if (await saveDoc(docFor(goal, finished), way, size)) closeExport();
     else setError(way === 'pdf' ? "Couldn't make the PDF. Check your connection and try again." : "Couldn't save the file. Try Copy instead.");
   };
 
@@ -77,6 +78,17 @@ function ExportSheet({ target }: { target: Target }) {
                 {top ? <Text style={[styles.badge, { color: c.lime, backgroundColor: c.onLime }]}>Recommended</Text> : null}
               </View>
               <Text style={[styles.sub, { color: top ? c.onLime : c.muted }]}>{sub}</Text>
+              {way === 'pdf' ? (<>
+                <View style={styles.sizes} accessibilityRole="radiogroup" accessibilityLabel="PDF size">
+                  {(['phone', 'print'] as const).map((s) => (
+                    <Bouncy key={s} accessibilityRole="radio" aria-checked={size === s} onPress={() => setSize(s)}
+                      style={[styles.size, { borderColor: c.onLime, backgroundColor: size === s ? c.onLime : 'transparent' }]}>
+                      <Text style={[styles.chipText, { color: size === s ? c.lime : c.onLime }]}>{s === 'phone' ? 'Phone' : 'Print'}</Text>
+                    </Bouncy>
+                  ))}
+                </View>
+                <Text style={[styles.sub, { color: c.onLime }]}>{size === 'phone' ? 'Large text that fits a phone screen' : 'A full page, for paper or a computer'}</Text>
+              </>) : null}
             </View>
             <View style={styles.buttons}>
               {(way === 'pdf' ? ['Save'] : ['Copy', 'Save']).map((b) => (
@@ -140,5 +152,7 @@ const styles = StyleSheet.create({
   badge: { fontFamily: font.bold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
   sub: { fontFamily: font.medium, fontSize: 14, lineHeight: 19, marginTop: 2 },
   buttons: { flexDirection: 'row', gap: 8 },
+  sizes: { flexDirection: 'row', gap: 6, marginTop: 10, marginBottom: 2 },
+  size: { minHeight: 40, minWidth: 72, paddingHorizontal: 14, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   button: { flexDirection: 'row', gap: 6, minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

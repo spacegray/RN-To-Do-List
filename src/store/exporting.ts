@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { activeLists } from '../lib/lists';
 import { fileName, toAssistant, toPlainText, type ExportDoc } from '../lib/exportDocs';
-import { canPdf, makePdf } from '../lib/makePdf';
+import { canPdf, makePdf, type PdfSize } from '../lib/makePdf';
 import { saveFile, type Saved } from '../lib/saveFile';
 import { useLists } from './lists';
 import { sortedNotes, useNotes } from './notes';
@@ -43,7 +43,7 @@ export function tell(name: string, result: Saved, note = '') {
 }
 
 /** Saves the file and says so. False when it didn't work. */
-export async function saveDoc(doc: ExportDoc, way: Way): Promise<boolean> {
+export async function saveDoc(doc: ExportDoc, way: Way, size?: PdfSize): Promise<boolean> {
   if (useExport.getState().busy) return true; // a second tap while the first is still being made
   useExport.setState({ busy: true });
   try {
@@ -51,7 +51,7 @@ export async function saveDoc(doc: ExportDoc, way: Way): Promise<boolean> {
     let note = '';
     let result: Saved;
     if (way === 'pdf') {
-      const { data, skipped } = await makePdf(doc);
+      const { data, skipped } = await makePdf(doc, size);
       result = await saveFile(name, 'application/pdf', data);
       if (skipped) note = ". Emoji and some characters can't be shown in the PDF.";
     } else result = await saveFile(name, way === 'ai' ? 'text/markdown' : 'text/plain', textOf(doc, way));

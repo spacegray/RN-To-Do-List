@@ -23,6 +23,14 @@ export function when(ms: number, made: number): string {
 export const details = (t: DocTask, made: number) =>
   [t.due != null ? `due ${when(t.due, made)}` : '', t.priority === 'high' ? 'high priority' : '', t.tag ? `#${t.tag}` : ''].filter(Boolean).join(', ');
 
+/** The same, in pieces for the phone-sized PDF. "Today" keeps its date, since the file may be opened tomorrow. */
+export function detailParts(t: DocTask, made: number): string[] {
+  let due = t.due != null ? when(t.due, made) : '';
+  if (t.due != null && new Date(t.due).toDateString() === new Date(made).toDateString()) due = due.replace(/^\w+/, 'Today');
+  return [due, t.priority === 'high' ? (due ? 'High' : 'High priority') : '', // short beside a date, so it all fits one line
+    t.tag ? `#${t.tag}` : ''].filter(Boolean);
+}
+
 const tidy = (lines: string[]) => lines.join('\n').trimEnd() + '\n';
 
 export function toPlainText(d: ExportDoc): string {
