@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { payLink } from '../src/lib/payWays.ts';
+import { readTax, STATE_AVERAGE } from '../src/lib/salesTax.ts';
 import { readFormat } from '../src/lib/noteFormat.ts';
 import {
-  addDay, addLine, formStyle, formText, insertDay, insertLine, isBad, KINDS, lineCount, MAX_LINES, money, newForm, parseAmount, readForm, removeDay, removeLine, setAbout, setCell, setNotes, share, TEMPLATES, totals, withText,
+  addDay, addLine, formStyle, formText, insertDay, insertLine, isBad, KINDS, lineCount, MAX_LINES, money, newForm, parseAmount, readForm, removeDay, removeLine, setAbout, setCell, setNotes, flipSplit, setPay, share, SPLIT, splitBy, splitHow, SPLITS, TEMPLATES, totals, withText,
   type Kind, type NoteForm,
 } from '../src/lib/noteForm.ts';
 
@@ -72,12 +74,88 @@ test('home expenses: ticked bills count as paid', () => {
   assert.equal(totals(make('home', [''], [[]]))!.bar, 0);
 });
 
+const bill = (total: string, tax: string, tip: string, rows: string[][], how = '') => make('split', [total, tax, tip, how, '', '', ''], [rows]);
+
 test('split a bill: tax and tip follow what each person had', () => {
-  const f = make('split', ['9.60', '20'], [[['Me', '34'], ['Sam', '28'], ['Jo', '42']]]);
-  assert.deepEqual(totals(f)!.pairs, [['Me', '$43.94'], ['Sam', '$36.18'], ['Jo', '$54.28'], ['Whole bill', '$134.40']]);
-  assert.match(totals(f)!.hint, /Tip: \$20\.80/);
-  assert.deepEqual(totals(make('split', ['', ''], [[['A', '10'], ['', ''], ['', '5']]]))!.pairs, [['A', '$10'], ['Someone', '$5'], ['Whole bill', '$15']]);
-  assert.deepEqual(totals(make('split', ['', ''], [[]]))!.value, '$0');
+  const f = bill('104', '10', '20', [['Me', '34'], ['Sam', '28'], ['Jo', '42']]);
+  assert.deepEqual(totals(f)!.pairs, [['Me', '$44.20'], ['Sam', '$36.40'], ['Jo', '$54.60'], ['Total', '$104'], ['Sales tax (10%)', '$10.40'], ['Tip (20%)', '$20.80'], ['Whole bill', '$135.20']]);
+  assert.equal(totals(f)!.hint, '');
+  assert.equal(pair(bill('', '10', '', [['Me', '10'], ['', '']]), 'Whole bill'), '$11', 'without a total, the items are added up');
+  const some = totals(bill('100', '10', '', [['Me', '40']]))!;
+  assert.deepEqual([some.pairs[0], some.hint], [['Me', '$44'], "$60 of the total isn't anyone's yet."]);
+  const more = totals(bill('50', '', '', [['Me', '40'], ['Sam', '20']]))!;
+  assert.deepEqual([more.over, more.hint], [true, 'Their items come to $10 more than the total.']);
+  const start = totals(newForm('split').form)!;
+  assert.deepEqual([start.label, start.value, start.hint], ['Whole bill', '$0', 'Type the total to begin.']);
+  assert.equal(newForm('split').body, '- Me');
+  assert.equal(newForm('split').form.a[SPLIT.tax], '7.53');
+});
+
+test('common splits fill in the amounts, follow the total and turn around', () => {
+  const had = (f: NoteForm) => f.g[0].map((r) => r[1]);
+  const f = bill('100', '10', '20', [['Me', ''], ['Sam', '']]);
+  assert.deepEqual([had(splitBy(f, '50')), had(splitBy(f, '60')), had(splitBy(f, '70'))], [['50', '50'], ['60', '40'], ['70', '30']]);
+  let g = flipSplit(splitBy(f, '70'));
+  assert.deepEqual(had(g), ['30', '70']);
+  g = setAbout(g, SPLIT.total, '200');
+  assert.deepEqual(had(g), ['60', '140'], 'a new total keeps the split');
+  assert.deepEqual(had(addLine(splitBy(f, '60'), 0)), ['60', '20', '20']);
+  assert.deepEqual(had(addLine(splitBy(f, '50'), 0)), ['33.34', '33.33', '33.33']);
+  assert.deepEqual(had(flipSplit(flipSplit(splitBy(f, '60')))), ['60', '40']);
+  const own = setCell(splitBy(f, '60'), 0, 1, 1, '45');
+  assert.equal(splitHow(own), null, 'typing an amount ends the split');
+  assert.deepEqual(had(flipSplit(own)), ['45', '60']);
+  assert.equal(splitBy(bill('', '', '', [['Me', '30'], ['Sam', '10']]), '50').a[SPLIT.total], '40', 'no total yet');
+  assert.deepEqual(had(splitBy(bill('80', '', '', []), '50')), ['40', '40']);
+});
+
+test('just tip: one person has the bill and tax, the others the tip', () => {
+  const f = splitBy(bill('100', '10', '20', [['Me', ''], ['Sam', '']]), 'tip');
+  assert.deepEqual(totals(f)!.pairs.slice(0, 2), [['Me', '$110'], ['Sam', '$20']]);
+  assert.deepEqual(totals(flipSplit(f))!.pairs.slice(0, 2), [['Me', '$20'], ['Sam', '$110']]);
+  assert.deepEqual(totals(addLine(f, 0))!.pairs.slice(0, 3), [['Me', '$110'], ['Sam', '$10'], ['Person 3', '$10']]);
+});
+
+test('every split adds up to the whole bill, to the cent', () => {
+  let seed = 11;
+  const rnd = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const c = (v: string) => Math.round(parseAmount(v)! * 100);
+  for (let i = 0; i < 2000; i++) {
+    let f = bill(String((1 + rnd(90000)) / 100), String(rnd(1200) / 100), String(rnd(30)), Array.from({ length: 1 + rnd(6) }, (_, k) => [`P${k}`, '']));
+    f = splitBy(f, SPLITS[rnd(4)][0]);
+    if (rnd(2)) f = flipSplit(f);
+    const t = totals(f)!;
+    const people = t.pairs.slice(0, f.g[0].length).reduce((s, p) => s + c(p[1]), 0);
+    assert.equal(people, c(t.pairs.at(-1)![1]), JSON.stringify(f));
+    assert.equal(t.hint, '');
+  }
+});
+
+test('a split bill says how to pay, with a link where there is one', () => {
+  let f = setPay(bill('10', '', '', [['Me', '10']]), 'venmo');
+  f = { ...f, a: f.a.map((v, i) => (i === SPLIT.to ? '@sam-lee' : v)) };
+  assert.match(formText(f), /\nPay with Venmo: @sam-lee\nhttps:\/\/venmo\.com\/u\/sam-lee\n/);
+  assert.doesNotMatch(formText(setPay(f, 'cash')), /sam-lee/, 'a username stays with its app');
+  const phone = setPay({ ...f, a: ['10', '', '', '', '', 'zelle', '555 0100'] }, 'applecash');
+  assert.equal(phone.a[SPLIT.to], '555 0100');
+  const saved = withText(f);
+  assert.deepEqual(readForm(JSON.parse(JSON.stringify(saved.form)), saved.body), saved.form);
+});
+
+test('payment links are only made from real usernames and numbers', () => {
+  assert.equal(payLink('venmo', 'https://venmo.com/u/sam-lee?x=1'), 'https://venmo.com/u/sam-lee');
+  assert.equal(payLink('paypal', 'paypal.me/samlee'), 'https://paypal.me/samlee');
+  assert.equal(payLink('applecash', '(619) 555-0100'), 'sms:6195550100');
+  for (const [id, v] of [['venmo', 'a b'], ['venmo', ''], ['venmo', 'x/../y'], ['paypal', 'sam lee'], ['paypal', 'javascript:alert(1)'], ['zelle', '6195550100'], ['applepay', 'sam@example.com'], ['iou', 'Sam'], ['nope', 'sam']]) assert.equal(payLink(id, v), null, `${id} ${v}`);
+});
+
+test('local sales tax: exact in California, the state average elsewhere, nothing abroad', () => {
+  assert.deepEqual(readTax({ state: 'CA', rate: 8.75, city: 'Sacramento' }), { rate: '8.75', place: 'Sacramento, CA' });
+  assert.deepEqual(readTax({ state: 'CO' }), { rate: '7.89', place: 'Colorado average' });
+  assert.deepEqual(readTax({ state: 'OR' }), { rate: '0', place: 'Oregon average' });
+  for (const bad of [null, {}, { state: null }, { state: 'PR' }, { state: 'constructor' }, 'CA']) assert.equal(readTax(bad), null);
+  assert.equal(readTax({ state: 'CA', rate: 999 })!.place, 'California average');
+  assert.equal(Object.keys(STATE_AVERAGE).length, 51);
 });
 
 test('something that is not an amount counts as nothing, and stays in the text', () => {
@@ -92,7 +170,7 @@ test('the text reads well and starts with the totals', () => {
   assert.equal(formText(make('itinerary', ['Coast', ''], [[['9:30 am', 'Train', 'Seat 14'], ['', 'Walk', '']], [['', '', '']], [['', '', 'Pack'], ['8 pm', '', '']]])),
     'Where: Coast\n\nDay 1\n- 9:30 am: Train (Seat 14)\n- Walk\n\nDay 3\n- Pack\n- 8 pm');
   assert.equal(formText(make('trip', ['', ''], [[['Food', '20', '']]])), 'Spent so far: $0\nPlanned: $20\nSpent: $0\n\n- Food: planned $20');
-  assert.equal(formText(make('split', ['', ''], [[['Me', '10']]])), 'Each person pays\nMe: $10\nWhole bill: $10\n\n- Me: had $10');
+  assert.equal(formText(bill('', '', '', [['Me', '10']])), 'Each person pays\nMe: $10\nTotal: $10\nWhole bill: $10\n\n- Me: had $10');
 });
 
 test('every template starts, saves and reads back the same', () => {

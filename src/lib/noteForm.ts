@@ -9,6 +9,8 @@
  * Pure functions, no React Native imports: they run under `node --test`. Money is added up in whole cents.
  */
 
+import { payLink, payWay } from './payWays.ts';
+import { US_AVERAGE } from './salesTax.ts';
 import { fingerprint, type FormatLine, type NoteFormat } from './noteFormat.ts';
 
 export const KINDS = ['trip', 'basic', 'home', 'split', 'itinerary'] as const;
@@ -18,7 +20,7 @@ export type Row = string[];
 /** `a`: the boxes at the top. `g`: groups of lines, one per day for an itinerary and just one otherwise. */
 export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string };
 
-type Box = { label: string; money?: boolean; hint?: string };
+type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean };
 export type Column = Box & { check?: boolean };
 type Template = {
   name: string; say: string; title: (now: Date) => string;
@@ -46,8 +48,12 @@ export const TEMPLATES: Record<Kind, Template> = {
     start: ['Rent', 'Electricity', 'Water', 'Internet', 'Groceries'].map((b) => ['', b, '', '']), line: 'a bill',
   },
   split: {
-    name: 'Split a bill', say: 'Who had what, with tax and tip', title: () => 'Split bill',
-    about: [{ label: 'Tax ($)', money: true }, { label: 'Tip (%)', money: true }],
+    name: 'Split a bill', say: 'Who pays what, with tax and tip', title: () => 'Split bill',
+    // in the order of SPLIT
+    about: [
+      { label: 'Total ($)', money: true }, { label: 'Sales tax (%)', money: true, first: String(US_AVERAGE) }, { label: 'Tip (%)', money: true },
+      { label: 'Split', hidden: true }, { label: 'Tax place', hidden: true, first: 'US average' }, { label: 'Pay with', hidden: true }, { label: 'Pay to', hidden: true },
+    ],
     cols: [{ label: 'Name' }, { label: 'Their items', money: true }],
     start: [['Me', ''], ['', '']], line: 'a person',
   },
@@ -58,6 +64,9 @@ export const TEMPLATES: Record<Kind, Template> = {
     start: [['', '', '']], line: 'a plan',
   },
 };
+
+/** Where a split bill keeps things in `a`. */
+export const SPLIT = { total: 0, tax: 1, tip: 2, how: 3, place: 4, pay: 5, to: 6 } as const;
 
 export const MAX_LINES = 100; // with the limits below, the text always fits in a synced note
 const MAX_FIELD = 200;
@@ -110,7 +119,7 @@ export function share(total: number, parts: number[]): number[] {
 // ---- Totals ------------------------------------------------------------------------------------------------------
 
 /** The box of totals: a headline, how full the bar is (0 to 1), pairs, and a closing line. */
-export type Totals = { label: string; value: string; over: boolean; bar: number | null; pairs: [string, string][]; hint: string };
+export type Totals = { label: string; value: string; over: boolean; bar: number | null; pairs: [string, string][]; hint: string; /** a line goes above this pair */ line?: number };
 
 /** Lines with something typed in them (a tick alone doesn't count). */
 const filled = (f: NoteForm, rows: Row[]) => rows.filter((r) => r.some((v, i) => !TEMPLATES[f.k].cols[i].check && v.trim()));
@@ -147,19 +156,91 @@ export function totals(f: NoteForm): Totals | null {
       hint: top <= 0 ? '' : all > top ? `${money(all - top)} short this month` : `${money(top - all)} left after bills`,
     };
   }
-  if (f.k === 'split') {
-    const items = sum(rows, 1);
-    const tip = round((items * (parseAmount(f.a[1] ?? '') ?? 0)) / 100);
-    const extra = top + tip;
-    const mine = rows.map((r) => cents(r[1]));
-    const each = share(items + extra, mine);
-    return {
-      ...none, label: 'Each person pays', value: rows.length ? '' : money(items + extra),
-      pairs: [...rows.map((r, i): [string, string] => [r[0].trim() || 'Someone', money(each[i])]), ...(rows.length ? [['Whole bill', money(items + extra)] as [string, string]] : [])],
-      hint: extra ? `Tax and tip are shared by what each person had.${tip ? ` Tip: ${money(tip)}` : ''}` : '',
-    };
-  }
+  if (f.k === 'split') return splitTotals(f);
   return null;
+}
+
+// ---- Splitting a bill --------------------------------------------------------------------------------------------
+
+export const SPLITS = [['50', '50/50'], ['60', '60/40'], ['70', '70/30'], ['tip', 'Just tip']] as const;
+type How = (typeof SPLITS)[number][0];
+/** The chosen split, and whether it's turned around. Null when the amounts were typed. */
+export function splitHow(f: NoteForm): { how: How; flipped: boolean } | null {
+  const v = f.a[SPLIT.how] ?? '';
+  const how = SPLITS.find(([id]) => id === v.replace(/^r/, ''))?.[0];
+  return f.k === 'split' && how ? { how, flipped: v[0] === 'r' } : null;
+}
+const put = (f: NoteForm, i: number, v: string): NoteForm => ({ ...f, a: f.a.map((x, n) => (n === i ? clean(v) : x)) });
+const typed = (c: number) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+
+/** Everyone's part of the bill for a split. With more than two people, the rest share the second part evenly. */
+function weights(how: How, flipped: boolean, n: number): number[] {
+  const first = { 50: 0, 60: 60, 70: 70, tip: 100 }[how];
+  const w = Array.from({ length: n }, (_, i) => (how === '50' || n === 1 ? 1 : i ? (100 - first) / (n - 1) : first));
+  return flipped ? w.reverse() : w;
+}
+/** Fills in "Their items" again when the total or the people change. */
+function refill(f: NoteForm): NoteForm {
+  const s = splitHow(f);
+  const rows = f.g[0];
+  if (!s || !rows?.length) return f;
+  const total = Math.max(0, cents(f.a[SPLIT.total]));
+  const each = share(total, weights(s.how, s.flipped, rows.length));
+  return { ...f, g: [rows.map((r, i) => [r[0], total ? typed(each[i]) : ''])] };
+}
+/** Splits the total one of the common ways. Without a total, what's typed for each person is added up first. */
+export function splitBy(f: NoteForm, how: How): NoteForm {
+  const items = sum(f.g[0] ?? [], 1);
+  const g = f.g[0]?.length ? f.g : [[blank(f.k), blank(f.k)]];
+  return refill(put(cents(f.a[SPLIT.total]) <= 0 && items > 0 ? put({ ...f, g }, SPLIT.total, typed(items)) : { ...f, g }, SPLIT.how, how));
+}
+/** Turns the amounts around: the first person gets the last one's, and so on. */
+export function flipSplit(f: NoteForm): NoteForm {
+  const s = splitHow(f);
+  if (s) return refill(put(f, SPLIT.how, s.flipped ? s.how : `r${s.how}`));
+  const amounts = f.g[0].map((r) => r[1]).reverse();
+  return { ...f, g: [f.g[0].map((r, i) => [r[0], amounts[i]])] };
+}
+export const setTax = (f: NoteForm, rate: string, place: string): NoteForm => put(put(f, SPLIT.tax, rate), SPLIT.place, place);
+/** A username for one app isn't one for another, so it only stays when the next way to pay asks for the same thing. */
+export const setPay = (f: NoteForm, way: string): NoteForm => {
+  const same = payWay(f.a[SPLIT.pay])?.field === payWay(way)?.field;
+  return put(same ? f : put(f, SPLIT.to, ''), SPLIT.pay, way);
+};
+
+function splitTotals(f: NoteForm): Totals {
+  const rows = filled(f, f.g[0] ?? []);
+  const mine = rows.map((r) => cents(r[1]));
+  const items = mine.reduce((s, n) => s + n, 0);
+  const total = cents(f.a[SPLIT.total]);
+  const base = total > 0 ? total : items;
+  const rate = (i: number) => Math.max(0, parseAmount(f.a[i] ?? '') ?? 0);
+  const tax = round((base * rate(SPLIT.tax)) / 100);
+  const tip = round((base * rate(SPLIT.tip)) / 100);
+  const all = base + tax + tip;
+  const left = base - items;
+  const s = splitHow(f);
+  let each: number[];
+  if (s?.how === 'tip' && rows.length > 1) {
+    // one person has the bill, everyone else has the tip
+    const payer = s.flipped ? rows.length - 1 : 0;
+    const tips = share(tip, rows.map((_, i) => (i === payer ? 0 : 1)));
+    each = mine.map((n, i) => (i === payer ? n + tax : n + tips[i]));
+  } else each = share(items + tax + tip, mine);
+  // what nobody has yet keeps its own tax and tip
+  if (s?.how !== 'tip' && left > 0 && items > 0) each = share(all, [...mine, left]).slice(0, rows.length);
+  const extras: [string, string][] = [
+    ...(total > 0 || items ? [['Total', money(base)] as [string, string]] : []),
+    ...(tax ? [[`Sales tax (${rate(SPLIT.tax)}%)`, money(tax)] as [string, string]] : []),
+    ...(tip ? [[`Tip (${rate(SPLIT.tip)}%)`, money(tip)] as [string, string]] : []),
+  ];
+  const none = { over: false, bar: null };
+  if (!items) return { ...none, label: 'Whole bill', value: money(all), pairs: extras, hint: base ? 'Tap a split, or type what each person had.' : 'Type the total to begin.' };
+  return {
+    ...none, label: 'Each person pays', value: '', over: left < 0, line: rows.length,
+    pairs: [...rows.map((r, i): [string, string] => [r[0].trim() || (s ? `Person ${i + 1}` : 'Someone'), money(each[i])]), ...extras, ['Whole bill', money(all)]],
+    hint: left > 0 ? `${money(left)} of the total isn't anyone's yet.` : left < 0 ? `Their items come to ${money(-left)} more than the total.` : '',
+  };
 }
 
 // ---- As text -----------------------------------------------------------------------------------------------------
@@ -177,14 +258,23 @@ function lineText(f: NoteForm, r: Row): string {
   }
 }
 
+/** Something to add up. A split bill counts from its total on. */
+const hasData = (f: NoteForm) => f.g.some((rows) => filled(f, rows).some((r) => f.k !== 'split' || r[1].trim())) || (f.k === 'split' && cents(f.a[SPLIT.total]) > 0);
+
 /** The whole note as readable text: totals first, so they show in the list. */
 export function formText(f: NoteForm): string {
   const t = TEMPLATES[f.k];
   const blocks: string[][] = [];
-  const any = f.g.some((rows) => filled(f, rows).length);
+  const any = hasData(f);
   const sums = totals(f);
   if (sums && any) blocks.push([sums.value ? `${sums.label}: ${sums.value}` : sums.label, ...sums.pairs.map(([a, b]) => `${a}: ${b}`), sums.hint].filter(Boolean));
-  blocks.push(t.about.map((b, i) => (f.a[i].trim() ? `${b.label.replace(' (optional)', '')}: ${f.a[i].trim()}` : '')).filter(Boolean));
+  const pay = f.k === 'split' ? payWay(f.a[SPLIT.pay]) : null;
+  if (pay) {
+    const to = f.a[SPLIT.to].trim();
+    blocks.push([`Pay with ${pay.name}${to ? `: ${to}` : ''}`, payLink(pay.id, to)?.replace(/^sms:.*/, '') ?? ''].filter(Boolean));
+  }
+  // a split bill's are with the totals already
+  if (f.k !== 'split') blocks.push(t.about.map((b, i) => (f.a[i].trim() ? `${b.label.replace(' (optional)', '')}: ${f.a[i].trim()}` : '')).filter(Boolean));
   f.g.forEach((rows, d) => {
     const lines = filled(f, rows).map((r) => lineText(f, r));
     if (lines.length) blocks.push(f.k === 'itinerary' ? [`Day ${d + 1}`, ...lines] : lines);
@@ -200,20 +290,23 @@ export function withText(f: NoteForm): { form: NoteForm; body: string } {
   const body = formText(f);
   return { form: { ...f, h: fingerprint(body) }, body };
 }
-export const newForm = (k: Kind) => withText({ v: 1, h: '', k, a: TEMPLATES[k].about.map(() => ''), g: [TEMPLATES[k].start.map((r) => [...r])], notes: '' });
+export const newForm = (k: Kind) => withText({ v: 1, h: '', k, a: TEMPLATES[k].about.map((b) => b.first ?? ''), g: [TEMPLATES[k].start.map((r) => [...r])], notes: '' });
 
 export const lineCount = (f: NoteForm) => f.g.reduce((n, rows) => n + rows.length, 0);
 const blank = (k: Kind): Row => TEMPLATES[k].cols.map(() => '');
 
-export const setAbout = (f: NoteForm, i: number, v: string): NoteForm => ({ ...f, a: f.a.map((x, n) => (n === i ? clean(v) : x)) });
+export const setAbout = (f: NoteForm, i: number, v: string): NoteForm => {
+  if (f.k !== 'split') return put(f, i, v);
+  return i === SPLIT.tax ? setTax(f, v, '') : i === SPLIT.total ? refill(put(f, i, v)) : put(f, i, v);
+};
 export const setCell = (f: NoteForm, g: number, r: number, c: number, v: string): NoteForm =>
-  ({ ...f, g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v) : x)) : row)) : rows)) });
+  ({ ...(f.k === 'split' && c === 1 ? put(f, SPLIT.how, '') : f), g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v) : x)) : row)) : rows)) });
 export const setNotes = (f: NoteForm, v: string): NoteForm => ({ ...f, notes: cleanNotes(v) });
 /** Adds a line; the form comes back unchanged when it's full. */
 export const addLine = (f: NoteForm, g: number): NoteForm =>
-  (lineCount(f) >= MAX_LINES ? f : { ...f, g: f.g.map((rows, n) => (n === g ? [...rows, blank(f.k)] : rows)) });
+  (lineCount(f) >= MAX_LINES ? f : refill({ ...f, g: f.g.map((rows, n) => (n === g ? [...rows, blank(f.k)] : rows)) }));
 export const addDay = (f: NoteForm): NoteForm => (f.k !== 'itinerary' || lineCount(f) >= MAX_LINES ? f : { ...f, g: [...f.g, [blank(f.k)]] });
-export const removeLine = (f: NoteForm, g: number, r: number): NoteForm => ({ ...f, g: f.g.map((rows, n) => (n === g ? rows.filter((_, m) => m !== r) : rows)) });
+export const removeLine = (f: NoteForm, g: number, r: number): NoteForm => refill({ ...f, g: f.g.map((rows, n) => (n === g ? rows.filter((_, m) => m !== r) : rows)) });
 export const removeDay = (f: NoteForm, g: number): NoteForm => (f.g.length > 1 ? { ...f, g: f.g.filter((_, n) => n !== g) } : f);
 
 // ---- Reading saved ones ------------------------------------------------------------------------------------------
@@ -247,14 +340,14 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
 export const insertLine = (f: NoteForm, g: number, r: number, row: Row): NoteForm => {
   if (lineCount(f) >= MAX_LINES) return f;
   const at = Math.min(g, f.g.length - 1);
-  return { ...f, g: f.g.map((rows, n) => (n === at ? [...rows.slice(0, r), row, ...rows.slice(r)] : rows)) };
+  return refill({ ...f, g: f.g.map((rows, n) => (n === at ? [...rows.slice(0, r), row, ...rows.slice(r)] : rows)) });
 };
 export const insertDay = (f: NoteForm, g: number, rows: Row[]): NoteForm =>
   (lineCount(f) + rows.length > MAX_LINES ? f : { ...f, g: [...f.g.slice(0, g), rows, ...f.g.slice(g)] });
 
 /** For exports: the headline total and the day headings, larger and in bold. */
 export function formStyle(f: NoteForm, body: string): NoteFormat | null {
-  const head = totals(f) && f.g.some((rows) => filled(f, rows).length);
+  const head = totals(f) && hasData(f);
   const lines = body.split('\n').flatMap((line, n): FormatLine[] => {
     const top = n === 0 && head;
     return line && (top || (f.k === 'itinerary' && /^Day \d+$/.test(line))) ? [{ n, s: [{ f: 0, t: line.length, b: 1, z: 'large' }] }] : [];

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { Bouncy } from './Bouncy';
-import { Close } from './Icons';
+import { Close, Swap } from './Icons';
+import { PayBox, SplitChips, TaxPlace } from './SplitBill';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke, type } from '../theme/tokens';
 import {
-  addDay, addLine, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+  addDay, addLine, flipSplit, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
 import { useUI } from '../store/ui';
 
@@ -24,7 +25,7 @@ function TotalsBox({ t }: { t: Totals }) {
         <View style={[styles.bar, { borderColor: on, backgroundColor: c.card }]}><View style={{ width: `${t.bar * 100}%`, height: '100%', backgroundColor: c.violet }} /></View>
       ) : null}
       {t.pairs.map(([name, amount], i) => (
-        <View key={i} style={styles.pair}>
+        <View key={i} style={[styles.pair, i === t.line && { borderTopWidth: stroke, borderColor: on, marginTop: 8, paddingTop: 8 }]}>
           <Text style={[styles.pairText, { color: on, flex: 1 }]} numberOfLines={2}>{name}</Text>
           <Text style={[styles.pairText, { color: on, fontFamily: font.black }]}>{amount}</Text>
         </View>
@@ -50,6 +51,9 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
   // Undo happens later, so it works on the boxes as they are by then
   const latest = useRef(form);
   useEffect(() => { latest.current = form; }, [form]);
+
+  const split = form.k === 'split';
+  const change = (to: (f: NoteForm) => NoteForm) => onChange(to(latest.current));
 
   const boxes = useRef(new Map<string, TextInputInstance>());
   const [goTo, setGoTo] = useState<string | null>(null);
@@ -122,12 +126,13 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
     <Bouncy accessibilityRole="button" accessibilityLabel={name} onPress={run} scaleTo={0.98} style={[styles.add, { borderColor: c.edge }]}><Text style={[styles.addText, { color: c.ink }]}>{label}</Text></Bouncy>
   );
 
-  const about = (
-    <View style={styles.about}>
+  const about = (<>
+    <View style={[styles.about, split && { flexWrap: 'wrap', marginBottom: 6 }]}>
       {t.about.map((b, i) => {
+        if (b.hidden) return null;
         const wrong = !!b.money && isBad(form.a[i]);
         return (
-          <View key={b.label} style={{ flex: 1, minWidth: 0 }}>
+          <View key={b.label} style={split && i === 0 ? { width: '100%' } : { flex: 1, minWidth: 0 }}>
             <Text style={[styles.label, { color: c.muted }]}>{b.label}</Text>
             <TextInput
               value={form.a[i]} onChangeText={(x) => onChange(setAbout(form, i, x))} inputMode={b.money ? 'decimal' : 'text'} autoComplete="off" accessibilityLabel={b.label} aria-invalid={wrong}
@@ -138,7 +143,8 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
         );
       })}
     </View>
-  );
+    {split ? <TaxPlace form={form} onChange={change} /> : null}
+  </>);
   const lines = (g: number): ReactNode => form.g[g].map((_, r) => (trip ? (
     <View key={r} style={{ marginBottom: 10 }}>
       <View style={styles.line}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
@@ -165,12 +171,16 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
     ))}
     {full ? null : dashed('+ Add a day', () => { onChange(addDay(form)); setGoTo(`${form.g.length}.0.0`); })}
   </>) : (<>
+    {split ? <SplitChips form={form} onChange={change} /> : null}
     {tight ? null : <View style={[styles.line, { marginBottom: 2 }]}>
       {t.cols.map((col) => <Text key={col.label} numberOfLines={1} style={[styles.label, size(col), { color: c.muted }, col.money && { textAlign: 'right', paddingRight: 4 }]}>{col.label}</Text>)}
-      <View style={{ width: 28 }} />
+      {split && form.g[0].length > 1 ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Swap their items" onPress={() => { setGoTo(null); change(flipSplit); }} style={styles.swap}><View style={[styles.swapDot, { borderColor: c.edge, backgroundColor: c.card }]}><Swap size={15} color={c.ink} /></View></Pressable>
+      ) : <View style={{ width: 28 }} />}
     </View>}
     {lines(0)}
     {full ? null : dashed(`+ Add ${t.line}`, () => add(0))}
+    {split ? <PayBox form={form} onChange={change} /> : null}
   </>);
   const notes = (
     <View style={{ marginTop: 10 }}>
@@ -215,6 +225,8 @@ const styles = StyleSheet.create({
   checkHit: { height: 46, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 26, height: 26, borderWidth: stroke, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tickText: { fontFamily: font.black, fontSize: 16, lineHeight: 20 },
+  swap: { width: 32, height: 44, marginLeft: -4, alignItems: 'center', justifyContent: 'center' },
+  swapDot: { width: 30, height: 30, borderWidth: stroke, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   x: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center' },
   add: { minHeight: minTap, borderWidth: stroke, borderStyle: 'dashed', borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   addText: { ...type.small, fontFamily: font.bold, fontSize: 15 },

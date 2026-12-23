@@ -4,7 +4,7 @@ import { font, radius, stroke } from '../theme/tokens';
 import { linkParts, linksIn, siteName } from '../lib/links';
 
 /** A real link on the web (so it can be copied or opened in a new tab); anywhere else, a tap opens the browser. */
-const linkProps = (url: string) => (Platform.OS === 'web'
+export const linkProps = (url: string) => (Platform.OS === 'web'
   ? {
     href: url, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' },
     onClick: (e: GestureResponderEvent) => e.stopPropagation(), // opening a link shouldn't also open the task
