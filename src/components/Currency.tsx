@@ -35,8 +35,8 @@ export function ModeSwitch() {
     <View ref={useTourTarget('calc.mode')} style={[styles.modes, { borderColor: c.edge, backgroundColor: c.card }]} accessibilityRole="radiogroup" accessibilityLabel="Calculator mode">
       {[{ key: false, label: 'Calc', short: '=', a11y: 'Calculator' }, { key: true, label: 'Currency', short: '$€', a11y: 'Currency converter' }].map((m) => (
         <Bouncy key={m.label} accessibilityRole="radio" aria-checked={on === m.key} accessibilityLabel={m.a11y} onPress={() => setOn(m.key)}
-          style={[styles.mode, { backgroundColor: on === m.key ? c.ink : 'transparent' }]}>
-          <Text style={[styles.modeText, { color: on === m.key ? c.inverseInk : c.ink }]}>{tiny ? m.short : m.label}</Text>
+          style={[styles.mode, { backgroundColor: on === m.key ? c.tab : 'transparent' }]}>
+          <Text style={[styles.modeText, { color: on === m.key ? c.onTab : c.ink }]}>{tiny ? m.short : m.label}</Text>
         </Bouncy>
       ))}
     </View>
@@ -62,7 +62,7 @@ export function CurrencyDisplay({ state, conversion, compact, short }: { state: 
     <View style={[styles.row, short && { minHeight: 36 }]}>
       <Bouncy accessibilityRole="button" accessibilityLabel={`${side === 'from' ? 'From' : 'To'} ${CURRENCIES[code]}. Change currency`} onPress={() => useRates.setState({ picking: side })}
         hitSlop={4} style={[styles.code, short && { minHeight: 36 }, { borderColor: c.edge, backgroundColor: side === 'from' ? c.card : c.lime }]}>
-        <Text style={[styles.codeText, { color: side === 'from' ? c.ink : c.onAccent }]}>{code} ▾</Text>
+        <Text style={[styles.codeText, { color: side === 'from' ? c.ink : c.onLime }]}>{code} ▾</Text>
       </Bouncy>
       <Text style={[styles.amount, { fontSize: size(value), color: side === 'from' && state.error ? c.danger : c.ink }]} numberOfLines={1} adjustsFontSizeToFit
         accessibilityLabel={`${value} ${CURRENCIES[code]}`} accessibilityLiveRegion={side === 'to' ? 'polite' : 'none'}>{value}</Text>
@@ -74,7 +74,7 @@ export function CurrencyDisplay({ state, conversion, compact, short }: { state: 
       {row('from', from, top)}
       <View style={[styles.middle, short && { height: 28 }]}>
         <Bouncy accessibilityRole="button" accessibilityLabel={`Swap: convert ${to} to ${from}`} hitSlop={6} onPress={swap} style={[styles.swap, short && { width: 28, height: 28 }, { borderColor: c.edge, backgroundColor: c.pink }]}>
-          <Swap size={16} color={c.onAccent} />
+          <Swap size={16} color={c.onPink} />
         </Bouncy>
         <View style={[styles.line, { backgroundColor: c.muted }]} />
         {expr ? <Text style={[styles.expr, { color: c.violet }]} numberOfLines={1}>{expr}</Text> : null}
@@ -109,8 +109,8 @@ function Picker({ side }: { side: 'from' | 'to' }) {
   const option = (code: string) => (
     <Bouncy key={code} accessibilityRole="button" aria-pressed={code === current} accessibilityLabel={`${CURRENCIES[code]}, ${code}`} scaleTo={0.98} onPress={() => choose(code)}
       style={[styles.option, { borderColor: c.edge, backgroundColor: code === current ? c.lime : c.card }]}>
-      <Text style={[styles.optionCode, { color: code === current ? c.onAccent : c.ink }]}>{code}</Text>
-      <Text style={[type.body, { color: code === current ? c.onAccent : c.ink, flex: 1 }]} numberOfLines={1}>{CURRENCIES[code]}</Text>
+      <Text style={[styles.optionCode, { color: code === current ? c.onLime : c.ink }]}>{code}</Text>
+      <Text style={[type.body, { color: code === current ? c.onLime : c.ink, flex: 1 }]} numberOfLines={1}>{CURRENCIES[code]}</Text>
     </Bouncy>
   );
 
@@ -126,7 +126,7 @@ function Picker({ side }: { side: 'from' | 'to' }) {
             {recent.map((code) => (
               <Bouncy key={code} accessibilityRole="button" aria-pressed={code === current} accessibilityLabel={CURRENCIES[code]} onPress={() => choose(code)}
                 style={[styles.code, { borderColor: c.edge, backgroundColor: code === current ? c.lime : c.card }]}>
-                <Text style={[styles.codeText, { color: code === current ? c.onAccent : c.ink }]}>{code}</Text>
+                <Text style={[styles.codeText, { color: code === current ? c.onLime : c.ink }]}>{code}</Text>
               </Bouncy>
             ))}
           </View>

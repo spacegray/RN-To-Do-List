@@ -38,7 +38,7 @@ export function FooterToggle() {
       onPress={toggle}
       style={[styles.toggle, { backgroundColor: c.lime, borderColor: c.edge }]}
     >
-      <Animated.View style={spin}><ChevronUp color={c.onAccent} /></Animated.View>
+      <Animated.View style={spin}><ChevronUp color={c.onLime} /></Animated.View>
     </Bouncy>
   );
 }
@@ -72,7 +72,7 @@ export function Footer({ inset }: { inset: number }) {
                 onPress={() => Linking.openURL(url).catch(() => {})}
                 style={[styles.link, { borderColor: c.edge, backgroundColor: accent ? c.lime : c.card }]}
               >
-                <Icon color={accent ? c.onAccent : c.ink} size={19} />
+                <Icon color={accent ? c.onLime : c.ink} size={19} />
               </Bouncy>
             ))}
           </View>

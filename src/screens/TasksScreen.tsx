@@ -325,7 +325,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
             style={[wide ? [styles.pill, styles.newPill] : styles.iconPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
-            <Text style={[styles.chipText, { color: c.onAccent }, !wide && styles.iconText]}>{wide ? '+ List' : '+'}</Text>
+            <Text style={[styles.chipText, { color: c.onLime }, !wide && styles.iconText]}>{wide ? '+ List' : '+'}</Text>
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel={selecting ? 'Done selecting' : 'Select tasks'} onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
             style={[wide || selecting ? styles.pill : styles.iconPill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
@@ -432,7 +432,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
               ) : null}
               {dragging && over ? (
                 <View style={[styles.dropNote, { backgroundColor: c.lime, borderColor: c.edge, pointerEvents: 'none' }]}>
-                  <Text style={[styles.previewText, { color: c.onAccent }]}>Drop to move to {useLists.getState().lists.find((l) => l.id === over)?.name}</Text>
+                  <Text style={[styles.previewText, { color: c.onLime }]}>Drop to move to {useLists.getState().lists.find((l) => l.id === over)?.name}</Text>
                 </View>
               ) : null}
               {list.length === 0 ? (
@@ -455,18 +455,18 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
       <View style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow]}>
         {hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, { backgroundColor: c.lime, borderColor: c.edge }]}>
-            <Text style={[styles.previewText, styles.previewGrow, { color: c.onAccent }]} numberOfLines={1} accessibilityLiveRegion="polite">
+            <Text style={[styles.previewText, styles.previewGrow, { color: c.onLime }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
                 ? `Adds ${pieces.length} ${itemList ? 'items' : 'tasks'}`
                 : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
             </Text>
             {guessed && pieces.length === 1 ? (
-              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as typed, with no due date" onPress={() => { setAsTyped(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onAccent }]}>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as typed, with no due date" onPress={() => { setAsTyped(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onLime }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>Keep as typed ✕</Text>
               </Bouncy>
             ) : null}
             {pieces.length > 1 ? (
-              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as one task" onPress={() => { setWhole(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onAccent }]}>
+              <Bouncy accessibilityRole="button" accessibilityLabel="Keep as one task" onPress={() => { setWhole(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onLime }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>Keep as one ✕</Text>
               </Bouncy>
             ) : null}
@@ -513,7 +513,7 @@ function ListPane({ wide, detailId, onOpen }: PaneProps) {
             onPress={submit}
             style={[styles.add, { backgroundColor: text.trim() ? c.coral : c.cardAlt, borderColor: c.edge }]}
           >
-            <Text style={[styles.plus, { color: c.onAccent }]}>+</Text>
+            <Text style={[styles.plus, { color: c.onLime }]}>+</Text>
           </Bouncy>
         </View>
       </View>

@@ -52,7 +52,7 @@ export function TabBar() {
       {w > 0 && (
         <Animated.View style={[styles.bar, { borderColor: c.edge, backgroundColor: c.card }, shell]}>
           <Animated.View style={[styles.inner, { width: w - 2 * stroke }, inner]}>
-            <Animated.View style={[styles.pill, { width: seg, backgroundColor: c.ink }, pill]} />
+            <Animated.View style={[styles.pill, { width: seg, backgroundColor: c.tab }, pill]} />
             {tabs.map((t, i) => (
               <TabButton key={t.key} label={t.label} on={t.key === tab} offset={(1 - i) * seg} open={open} onPress={() => setTab(t.key)} />
             ))}
@@ -74,7 +74,7 @@ function TabButton({ label, on, offset, open, onPress }: { label: string; on: bo
   return (
     <Animated.View style={[styles.item, slide]}>
       <Bouncy accessibilityRole="tab" aria-selected={on} accessibilityLabel={label} onPress={onPress} style={styles.hit}>
-        <Text style={[styles.text, { color: on ? c.inverseInk : c.ink }]}>{label}</Text>
+        <Text style={[styles.text, { color: on ? c.onTab : c.ink }]}>{label}</Text>
       </Bouncy>
     </Animated.View>
   );

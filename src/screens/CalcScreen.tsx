@@ -178,7 +178,7 @@ export function CalcScreen() {
               aria-disabled={!!a.disabled}
               style={[styles.action, short && { minHeight: 38 }, { flexGrow: (a as { grow?: number }).grow ?? 1 }, { borderColor: c.edge, backgroundColor: a.primary ? c.lime : c.card, opacity: a.disabled ? 0.4 : 1 }]}
             >
-              <Text style={[styles.actionText, { color: a.primary ? c.onAccent : c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{a.label}</Text>
+              <Text style={[styles.actionText, { color: a.primary ? c.onLime : c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{a.label}</Text>
             </Bouncy>
           ))}
         </View>
@@ -189,7 +189,7 @@ export function CalcScreen() {
           {keys.slice(row * 4, row * 4 + 4).map((k) => {
             const isOp = k.kind === 'op';
             const active = isOp && state.entry === '' && state.tokens.length > 0 && (state.tokens[state.tokens.length - 1] as { value: Op }).value === (k.action as { op: Op }).op;
-            const content = <Text style={[styles.keyText, { color: k.kind === 'eq' ? '#fff' : isOp ? c.onAccent : c.ink }]}>{k.label}</Text>;
+            const content = <Text style={[styles.keyText, { color: k.kind === 'eq' ? c.onEq : isOp ? (active ? c.onLime : c.onPink) : c.ink }]}>{k.label}</Text>;
             return (
               <Bouncy
                 key={k.label}
@@ -206,7 +206,7 @@ export function CalcScreen() {
                 }]}
               >
                 {k.kind === 'eq' ? (
-                  <LinearGradient colors={[c.violet, c.coral]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.eq}>{content}</LinearGradient>
+                  <LinearGradient colors={c.eq} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.eq}>{content}</LinearGradient>
                 ) : content}
               </Bouncy>
             );

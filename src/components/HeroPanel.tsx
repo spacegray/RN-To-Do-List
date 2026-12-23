@@ -7,6 +7,7 @@ import { Bouncy } from './Bouncy';
 import { useEscape } from '../lib/useEscape';
 import { Close, Collapse, Expand, Floppy, Palette, Trash } from './Icons';
 import { font, palette } from '../theme/tokens';
+import { lum } from '../theme/accents';
 import { HERO_CUSTOM_MAX, HERO_DEFAULT, useUI, type HeroDir } from '../store/ui';
 import { usePersistentState } from '../store/drafts';
 
@@ -53,13 +54,6 @@ export function heroPoints(dir: HeroDir) {
   if (dir === 'down') return { start: { x: 0.5, y: 0 }, end: { x: 0.5, y: 1 } };
   if (dir === 'across') return { start: { x: 0, y: 0.5 }, end: { x: 1, y: 0.5 } };
   return { start: { x: 0.2, y: 0 }, end: { x: 0.8, y: 1 } };
-}
-
-/** Relative luminance (WCAG) of a #rrggbb color. */
-function lum(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
 /** True when ink text reads better than white. Judged on the first two stops, which sit behind the title in every direction. */

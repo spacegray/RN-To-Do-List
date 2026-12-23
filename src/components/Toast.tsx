@@ -36,14 +36,14 @@ export function Toast({ bottom }: { bottom: number }) {
         accessibilityRole="alert"
         style={[styles.toast, { backgroundColor: reminder ? c.lime : c.ink, borderColor: c.edge }]}
       >
-        <Text style={[styles.text, { color: reminder ? c.onAccent : c.inverseInk }]}>{toast.message}</Text>
+        <Text style={[styles.text, { color: reminder ? c.onLime : c.inverseInk }]}>{toast.message}</Text>
         {toast.action ? (
           <Bouncy onPress={() => { toast.action!.run(); hide(toast.id); }} accessibilityRole="button" hitSlop={8} style={[styles.btn, { backgroundColor: c.coral }]}>
-            <Text style={[styles.btnText, { color: c.onAccent }]}>{toast.action.label}</Text>
+            <Text style={[styles.btnText, { color: c.onLime }]}>{toast.action.label}</Text>
           </Bouncy>
         ) : (
           <Bouncy onPress={() => hide(toast.id)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} style={styles.x}>
-            <Text style={[styles.btnText, { color: reminder ? c.onAccent : c.inverseInk }]}>✕</Text>
+            <Text style={[styles.btnText, { color: reminder ? c.onLime : c.inverseInk }]}>✕</Text>
           </Bouncy>
         )}
       </View>

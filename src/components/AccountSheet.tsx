@@ -37,7 +37,7 @@ export function Avatar({ size = 40, dot = false }: { size?: number; dot?: boolea
         <Image source={{ uri: photo }} onError={() => setBroken(photo)} accessibilityIgnoresInvertColors
           style={{ width: size - 4, height: size - 4, borderRadius: (size - 4) / 2 }} />
       ) : (
-        <Text style={[styles.avatarText, { color: c.onAccent, fontSize: size * 0.36 }]}>{initials(profile?.display_name, email)}</Text>
+        <Text style={[styles.avatarText, { color: c.onLime, fontSize: size * 0.36 }]}>{initials(profile?.display_name, email)}</Text>
       )}
       {dot ? <View style={[styles.dot, { borderColor: c.edge, backgroundColor: DOT[status] }]} aria-hidden /> : null}
     </View>
@@ -93,7 +93,7 @@ function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
         It has {n(counts.tasks, 'task')} and {n(counts.notes, 'note')} from another account. Add them to your account, or start fresh?
       </Text>
       <Bouncy accessibilityRole="button" onPress={() => resolveConflict('add')} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime }]}>
-        <Text style={[styles.primaryText, { color: c.onAccent }]}>Add them to my account</Text>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>Add them to my account</Text>
       </Bouncy>
       <Bouncy accessibilityRole="button" onPress={() => resolveConflict('fresh')} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.card }]}>
         <Text style={[styles.primaryText, { color: c.ink }]}>Start fresh</Text>
@@ -188,8 +188,8 @@ function SignIn() {
       />
       {touched && !valid ? <Text style={[styles.msg, { color: c.danger }]} accessibilityLiveRegion="polite">Enter an email address like you@example.com.</Text> : null}
       <Bouncy accessibilityRole="button" aria-disabled={busy} onPress={submit} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime }]}>
-        <Mail size={18} color={c.onAccent} />
-        <Text style={[styles.primaryText, { color: c.onAccent }]}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Text>
+        <Mail size={18} color={c.onLime} />
+        <Text style={[styles.primaryText, { color: c.onLime }]}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Text>
       </Bouncy>
       <Bouncy accessibilityRole="button" onPress={closeSheet} hitSlop={8} style={styles.link}>
         <Text style={[styles.linkText, { color: c.ink }]}>Keep using without an account</Text>
@@ -261,7 +261,7 @@ function CodeStep() {
       {error ? <Text style={[styles.msg, { color: c.danger }]} accessibilityLiveRegion="polite">{error}</Text> : null}
       <Bouncy accessibilityRole="button" aria-disabled={busy || code.length < CODE} onPress={submit}
         style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime, opacity: code.length < CODE ? 0.6 : 1 }]}>
-        <Text style={[styles.primaryText, { color: c.onAccent }]}>{busy ? 'Checking…' : 'Sign in'}</Text>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>{busy ? 'Checking…' : 'Sign in'}</Text>
       </Bouncy>
       <View style={styles.row}>
         {wait > 0 ? (
@@ -391,10 +391,10 @@ function ExportStep() {
       {formats.map(({ f, title, sub }, i) => (
         <Bouncy key={f} accessibilityRole="button" aria-disabled={!!busy} onPress={() => { if (!busy) void go(f); }} scaleTo={0.98}
           style={[styles.dataRow, { borderColor: c.edge, backgroundColor: i === 0 ? c.lime : c.card }]}>
-          <Download size={18} color={i === 0 ? c.onAccent : c.ink} />
+          <Download size={18} color={i === 0 ? c.onLime : c.ink} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.dataTitle, { color: i === 0 ? c.onAccent : c.ink }]}>{busy === f ? 'Preparing…' : title}</Text>
-            <Text style={[styles.dataSub, { color: i === 0 ? c.onAccent : c.muted }]}>{sub}</Text>
+            <Text style={[styles.dataTitle, { color: i === 0 ? c.onLime : c.ink }]}>{busy === f ? 'Preparing…' : title}</Text>
+            <Text style={[styles.dataSub, { color: i === 0 ? c.onLime : c.muted }]}>{sub}</Text>
           </View>
         </Bouncy>
       ))}
@@ -471,7 +471,7 @@ function PendingStep() {
       {error ? <Text style={[styles.msg, { color: c.danger }]}>{error}</Text> : null}
       <Bouncy accessibilityRole="button" aria-disabled={busy} onPress={() => { setBusy(true); void cancelDeletion().finally(() => setBusy(false)); }}
         style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime }]}>
-        <Text style={[styles.primaryText, { color: c.onAccent }]}>{busy ? 'Keeping…' : 'Keep my account'}</Text>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>{busy ? 'Keeping…' : 'Keep my account'}</Text>
       </Bouncy>
       <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export' })} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.card }]}>
         <Download size={18} color={c.ink} />

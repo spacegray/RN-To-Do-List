@@ -92,8 +92,8 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
           const on = shown === k;
           return (
             <Bouncy key={k} accessibilityRole="radio" aria-checked={on} onPress={() => setLook(k)} accessibilityLabel={k === 'list' ? 'List' : k === 'books' ? 'Bookshelf' : 'Cabinet'}
-              style={[styles.look, { borderColor: c.edge, backgroundColor: on ? c.ink : c.card }]}>
-              <Text style={[styles.lookText, { color: on ? c.inverseInk : c.ink }]}>{k === 'list' ? 'List' : k === 'books' ? 'Bookshelf' : 'Cabinet'}</Text>
+              style={[styles.look, { borderColor: c.edge, backgroundColor: on ? c.tab : c.card }]}>
+              <Text style={[styles.lookText, { color: on ? c.onTab : c.ink }]}>{k === 'list' ? 'List' : k === 'books' ? 'Bookshelf' : 'Cabinet'}</Text>
             </Bouncy>
           );
         })}
@@ -378,13 +378,13 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
       <View style={styles.looks} accessibilityRole="radiogroup" accessibilityLabel="Kind">
         {LIST_KINDS.map((k) => (
           <Bouncy key={k} accessibilityRole="radio" aria-checked={k === kind} onPress={() => setKind(k)}
-            style={[styles.look, { borderColor: c.edge, backgroundColor: k === kind ? c.ink : c.card }]}>
-            <Text style={[styles.lookText, { color: k === kind ? c.inverseInk : c.ink }]}>{KIND_NAME[k]}</Text>
+            style={[styles.look, { borderColor: c.edge, backgroundColor: k === kind ? c.tab : c.card }]}>
+            <Text style={[styles.lookText, { color: k === kind ? c.onTab : c.ink }]}>{KIND_NAME[k]}</Text>
           </Bouncy>
         ))}
       </View>
       <Bouncy accessibilityRole="button" onPress={save} style={[styles.primary, { backgroundColor: c.coral, borderColor: c.edge }]}>
-        <Text style={[styles.primaryText, { color: c.onAccent }]}>{existing ? 'Save' : 'Make list'}</Text>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>{existing ? 'Save' : 'Make list'}</Text>
       </Bouncy>
     </SheetFrame>
   );

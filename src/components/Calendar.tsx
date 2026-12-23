@@ -66,7 +66,7 @@ export function MiniCalendar() {
             return (
               <Pressable key={day} accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${due.length} due`}
                 onPress={() => open('month', day, day)} style={[styles.miniDay, isToday && { backgroundColor: c.lime }]}>
-                <Text style={[styles.miniNum, { color: isToday ? c.onAccent : c.ink, opacity: inMonth ? 1 : 0.35 }]}>{new Date(day).getDate()}</Text>
+                <Text style={[styles.miniNum, { color: isToday ? c.onLime : c.ink, opacity: inMonth ? 1 : 0.35 }]}>{new Date(day).getDate()}</Text>
                 <View style={styles.dots}>
                   {due.slice(0, 3).map((t) => <View key={t.id} style={[styles.dot, { backgroundColor: listSwatch(color(t), c.mode).fill }]} />)}
                 </View>
@@ -123,8 +123,8 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
         <View style={{ flex: 1 }} />
         {(['month', 'week'] as const).map((v) => (
           <Bouncy key={v} accessibilityRole="radio" aria-checked={view === v} onPress={() => openCalendar(v)}
-            style={[styles.pill, { borderColor: c.edge, backgroundColor: view === v ? c.ink : c.card }]}>
-            <Text style={[styles.pillText, { color: view === v ? c.inverseInk : c.ink }]}>{v === 'month' ? 'Month' : 'Week'}</Text>
+            style={[styles.pill, { borderColor: c.edge, backgroundColor: view === v ? c.tab : c.card }]}>
+            <Text style={[styles.pillText, { color: view === v ? c.onTab : c.ink }]}>{v === 'month' ? 'Month' : 'Week'}</Text>
           </Bouncy>
         ))}
         <Bouncy accessibilityRole="button" accessibilityLabel="Close the calendar" onPress={closeCalendar} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Close size={14} color={c.ink} /></Bouncy>
@@ -217,7 +217,7 @@ function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; col
           accessibilityLabel={`New task due ${dayName(day)}`}
           style={[styles.dayInput, { borderColor: c.edge }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={add} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 38, height: 38 }]}>
-          <Text style={[styles.plus, { color: c.onAccent }]}>+</Text>
+          <Text style={[styles.plus, { color: c.onCoral }]}>+</Text>
         </Bouncy>
       </View>
     </View>

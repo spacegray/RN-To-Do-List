@@ -37,7 +37,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
         {note.body ? <Text style={[type.small, { color: c.ink, fontSize: 14, lineHeight: 20 }]} numberOfLines={3}>{note.body}</Text> : null}
         {note.reminder ? (
           <View style={[styles.rem, { backgroundColor: note.fired ? c.cardAlt : c.lime, borderColor: c.edge }]}>
-            <Text style={[styles.remText, { color: note.fired ? c.muted : c.onAccent }]}>⏰ {formatDue(note.reminder)}</Text>
+            <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>⏰ {formatDue(note.reminder)}</Text>
           </View>
         ) : null}
       </Bouncy>
@@ -76,7 +76,7 @@ export function NotesScreen() {
             />
             <Bouncy ref={useTourTarget('notes.new')} onPress={() => create()} accessibilityRole="button" accessibilityLabel="New note"
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
-              <Text style={[styles.newText, { color: c.onAccent }]}>+ New</Text>
+              <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
             </Bouncy>
           </View>
 

@@ -1,5 +1,7 @@
 /** Design tokens. Components read colors from useTheme() and never hardcode hex. */
 
+import type { Accents } from './accents';
+
 export const palette = {
   coral: '#FF5E57',
   violet: '#4B2BFF',
@@ -11,22 +13,21 @@ export const palette = {
   night: '#0E0D14',
 };
 
-export type ThemeColors = {
+export type ThemeColors = Accents & {
   mode: 'light' | 'dark';
   bg: string; grid: string; card: string; cardAlt: string;
   ink: string; muted: string; edge: string; inverseInk: string;
-  violet: string; coral: string; pink: string; lime: string;
-  onAccent: string; danger: string; scrim: string;
+  danger: string; scrim: string;
   taupe: string; paper: string; rule: string;
-  gradient: [string, string, string];
 };
 
 export const light: ThemeColors = {
   mode: 'light',
   bg: palette.paper, grid: 'rgba(17,17,17,0.06)', card: '#FFFFFF', cardAlt: '#F1EEE6',
-  ink: palette.ink, muted: '#5F5E66', edge: palette.ink, inverseInk: palette.paper,
+  ink: palette.ink, muted: '#5F5E66', edge: palette.ink, inverseInk: palette.paper, tab: palette.ink, onTab: palette.paper,
   violet: palette.violet, coral: palette.coral, pink: palette.pink, lime: palette.lime,
-  onAccent: palette.ink, danger: '#D93A33', scrim: 'rgba(14,13,20,0.55)',
+  onViolet: '#FFFFFF', onCoral: palette.ink, onPink: palette.ink, onLime: palette.ink, eq: [palette.violet, palette.coral], onEq: '#FFFFFF',
+  danger: '#D93A33', scrim: 'rgba(14,13,20,0.55)',
   taupe: '#E9E3D8', paper: '#FFFDF6', rule: '#DCE6F2',
   gradient: [palette.violet, palette.pink, palette.coral],
 };
@@ -34,9 +35,10 @@ export const light: ThemeColors = {
 export const dark: ThemeColors = {
   mode: 'dark',
   bg: palette.night, grid: 'rgba(255,255,255,0.055)', card: '#1A1824', cardAlt: '#24212F',
-  ink: '#F4F1EA', muted: '#A9A6B6', edge: '#F4F1EA', inverseInk: palette.night,
+  ink: '#F4F1EA', muted: '#A9A6B6', edge: '#F4F1EA', inverseInk: palette.night, tab: '#F4F1EA', onTab: palette.night,
   violet: palette.violetBright, coral: palette.coral, pink: palette.pink, lime: palette.lime,
-  onAccent: palette.ink, danger: '#FF7A73', scrim: 'rgba(0,0,0,0.6)',
+  onViolet: palette.ink, onCoral: palette.ink, onPink: palette.ink, onLime: palette.ink, eq: [palette.violetBright, palette.coral], onEq: palette.ink,
+  danger: '#FF7A73', scrim: 'rgba(0,0,0,0.6)',
   taupe: '#26222C', paper: '#15131D', rule: 'rgba(255,255,255,0.07)',
   gradient: [palette.violetBright, palette.pink, palette.coral],
 };

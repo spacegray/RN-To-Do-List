@@ -84,7 +84,7 @@ export function NoteEditor({ id }: { id: string }) {
               <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
             </Bouncy>
             <Bouncy onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[styles.small, { borderColor: c.edge, backgroundColor: c.lime, marginLeft: 'auto' }]}>
-              <Text style={[styles.smallText, { color: c.onAccent }]}>Done</Text>
+              <Text style={[styles.smallText, { color: c.onLime }]}>Done</Text>
             </Bouncy>
           </View>
 
@@ -131,8 +131,8 @@ export function NoteEditor({ id }: { id: string }) {
               {note.reminder ? (
                 <Bouncy onPress={() => setReminder(id, null)} accessibilityRole="button" accessibilityLabel={`Reminder ${formatDue(note.reminder)}. Clear it`}
                   style={[styles.chip, { borderColor: c.edge, backgroundColor: c.lime }]}>
-                  <Bell size={15} color={c.onAccent} />
-                  <Text style={[styles.smallText, { color: c.onAccent }]}>{formatDue(note.reminder)}  ✕</Text>
+                  <Bell size={15} color={c.onLime} />
+                  <Text style={[styles.smallText, { color: c.onLime }]}>{formatDue(note.reminder)}  ✕</Text>
                 </Bouncy>
               ) : (
                 <View style={styles.bell}><Bell size={18} color={c.muted} /><Text style={[type.label, { color: c.muted }]}>Remind me</Text></View>
