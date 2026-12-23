@@ -34,10 +34,10 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Feature | Ease | Today, and what changes |
 |---|---|---|
 | Keyboard stays closed in full screen until a line or task is tapped | 🟢 | **Built** (Dec 2026). Check on an iPhone |
-| Edit a task's words: double-click on a computer, one tap on a phone | 🟢 | Today a computer needs a long press, and a phone tap opens the options but needs a second tap in the words. A single click on a wide screen keeps opening the details pane |
-| Click an empty list on a computer to start a task | 🟢 | Today only the add field, or a line in full screen, starts one |
-| Commas stay one task, with a "Break into 3 tasks" button | 🟢 | Today three or more short pieces split by themselves, and shopping or packing lists always do. Separate lines, sentences and semicolons keep splitting |
-| Clickable links in tasks, in the list and while editing | 🟡 | A tap on the link opens it, a tap on the other words edits. Editing a plain text field can't hold a live link, so an "Open link" button shows beside it. Only `http` and `https` links open |
+| Edit a task's words: double-click on a computer, one tap on a phone | 🟢 | **Built** (Dec 2026). A single click on a wide screen still opens the details pane. On phones, a task with a link also gets a pencil |
+| Click an empty list on a computer to start a task | 🟢 | **Built** (Dec 2026). The space under the tasks works too. Enter starts the next one, Esc discards |
+| Commas stay one task, with a "Break into 3 tasks" button | 🟢 | **Built** (Dec 2026), on every list and in the calendar. The button shows while typing and again after adding. Separate lines, sentences and semicolons keep splitting |
+| Clickable links in tasks, in the list and while editing | 🟡 | **Built** (Dec 2026). A tap on the link opens it, a tap on the other words edits. An "Open" button shows under the text while editing. Only `http`, `https` and `www.` links |
 
 **Batch 2: look and play** (one mockup for all three)
 

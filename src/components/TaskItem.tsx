@@ -6,10 +6,12 @@ import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAn
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
 import { EmailMe } from './EmailMe';
+import { LinkedWords, OpenLinks } from './Links';
 import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, palette, radius, stroke, type } from '../theme/tokens';
 import { formatDue } from '../lib/parseTask';
+import { linksIn } from '../lib/links';
 import type { Task } from '../store/tasks';
 
 const SWIPE_DELETE = -110;
@@ -29,7 +31,7 @@ type Props = {
   /** wide screens: tapping opens the task in the details pane */
   onOpen?: (id: string) => void;
   active?: boolean;
-  /** phones: the row keeps its width for the title, and tapping it opens rename, priority, move and delete underneath */
+  /** phones: the row keeps its width for the title, and tapping it edits the words, with priority, move and delete underneath */
   compact?: boolean;
   expanded?: boolean;
   onExpand?: (id: string | null) => void;
@@ -95,6 +97,15 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
     if (on) setDraft(task.title);
     if (compact) onExpand?.(on ? task.id : null); else setRenaming(on);
   };
+  // a computer: double-click the words to edit them (one click may open the details pane)
+  const lastPress = useRef(0);
+  const press = () => {
+    const at = Date.now();
+    if (compact || tapEdits || at - lastPress.current < 400) { lastPress.current = 0; setEditing(true); return; }
+    lastPress.current = at;
+    onOpen?.(task.id);
+  };
+  const hasLink = linksIn(task.title).length > 0;
   const cancelled = useRef(false); // Escape: closing the field also blurs it, which must not save
   const save = () => {
     if (cancelled.current) { cancelled.current = false; return; }
@@ -138,11 +149,16 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                 onBlur={() => { save(); if (!compact) setEditing(false); }}
                 onSubmitEditing={() => { save(); setEditing(false); }}
                 onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') cancel(); }}
-                autoFocus={!compact}
+                autoFocus
+                onFocus={(e) => {
+                  // the web puts the cursor in front of the words; writing carries on after them
+                  if (Platform.OS === 'web') { const el = e.target as unknown as HTMLInputElement; el.setSelectionRange(el.value.length, el.value.length); }
+                }}
                 returnKeyType="done"
                 accessibilityLabel="Task name"
                 style={[type.entry, styles.input, { color: c.ink, borderColor: c.violet }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
               />
+              <OpenLinks text={draft} />
               {metaLine}
               {open ? (
                 <View style={styles.options}>
@@ -163,12 +179,13 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           ) : (
             <Pressable
               style={[styles.body, compact && styles.bodyTall]}
-              onPress={selecting ? () => onSelect?.(task.id) : onOpen ? () => onOpen(task.id) : compact || tapEdits ? () => setEditing(true) : undefined}
+              onPress={selecting ? () => onSelect?.(task.id) : press}
               onLongPress={selecting ? undefined : () => setEditing(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`${task.title}${meta ? ", " + meta : ""}`}
+              // a button hides what's inside it from screen readers, so words with a link in them aren't one
+              accessibilityRole={hasLink ? undefined : 'button'}
+              accessibilityLabel={hasLink ? undefined : `${task.title}${meta ? ", " + meta : ""}`}
               aria-expanded={compact && !selecting ? false : undefined}
-              accessibilityHint={selecting ? 'Selects the task' : compact ? 'Shows rename, priority, move and delete' : 'Long press to edit the text'}
+              accessibilityHint={selecting ? 'Selects the task' : compact ? 'Edits the words and shows priority, move and delete' : 'Double-click or long press to edit the words'}
               accessibilityActions={[{ name: 'longpress', label: 'Edit' }, { name: 'delete', label: 'Delete' }]}
               onAccessibilityAction={(e) => {
                 if (e.nativeEvent.actionName === 'delete') onDelete(task.id);
@@ -176,7 +193,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
               }}
             >
               <Text style={[type.entry, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
-                {task.title}
+                {selecting ? task.title : <LinkedWords>{task.title}</LinkedWords>}
               </Text>
               {metaLine}
             </Pressable>
@@ -197,7 +214,8 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />
           </Bouncy>
 
-          {compact ? null : (<>
+          {/* on a phone a tap on the words edits, but a task that's mostly a link has few words left to tap */}
+          {compact && !hasLink ? null : (
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel={`Edit ${task.title}`}
@@ -207,6 +225,8 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
           >
             <Pencil size={13} color={c.ink} />
           </Bouncy>
+          )}
+          {compact ? null : (<>
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel={`Delete ${task.title}`}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTask, formatDue, splitTasks, isItemList } from '../src/lib/parseTask.ts';
+import { parseTask, formatDue, splitTasks, commaPieces, isItemList } from '../src/lib/parseTask.ts';
 
 const now = new Date(2026, 10, 25, 9, 30); // Wed Nov 25 2026, 9:30 am
 
@@ -61,12 +61,22 @@ test('splitTasks keeps one task together when it should', () => {
   assert.deepEqual(splitTasks('   '), []);
 });
 
-test('comma lists split into items', () => {
-  assert.deepEqual(splitTasks('Lettuce, tomato, breakfast items, bread, yogurt'), ['Lettuce', 'tomato', 'breakfast items', 'bread', 'yogurt']);
-  assert.deepEqual(splitTasks('milk, eggs, and bread'), ['milk', 'eggs', 'bread']);
-  assert.deepEqual(splitTasks('milk, eggs', { itemList: true }), ['milk', 'eggs'], 'item lists split even two');
-  assert.deepEqual(splitTasks('milk, eggs'), ['milk, eggs'], 'two short pieces elsewhere could be one thought');
-  assert.deepEqual(splitTasks('Email the landlord about the leak, then call the plumber, then wait'), ['Email the landlord about the leak, then call the plumber, then wait']);
+test('commas stay in one task, and commaPieces says what breaking it up would make', () => {
+  for (const t of ['milk, eggs, and bread', 'Lettuce, tomato, yogurt', 'Call mom, ask about Sunday']) assert.deepEqual(splitTasks(t), [t]);
+  assert.deepEqual(commaPieces('milk, eggs, and bread'), ['milk', 'eggs', 'bread']);
+  assert.deepEqual(commaPieces('Call mom, ask about Sunday'), ['Call mom', 'ask about Sunday']);
+  assert.deepEqual(commaPieces('Buy stamps. Get milk, eggs'), ['Buy stamps', 'Get milk', 'eggs']);
+  for (const t of ['', 'Buy milk', 'Buy milk,', 'Pay $1,250.50', 'Party December 31, 2027']) assert.deepEqual(commaPieces(t), [], t);
+});
+
+test('links come through whole', () => {
+  const link = 'https://example.com/a,b;c?d=5pm&day=12/31#home';
+  assert.deepEqual(splitTasks(`Read ${link}; call mom`), [`Read ${link}`, 'call mom']);
+  assert.deepEqual(commaPieces(`Read ${link}, call mom`), [`Read ${link}`, 'call mom']);
+  const p = parseTask(`Read ${link} tomorrow`, now);
+  assert.equal(p.title, `Read ${link}`);
+  assert.equal(new Date(p.due!).getDate(), 26);
+  assert.equal(p.tag, null);
 });
 
 test('item lists are recognised by name', () => {
@@ -109,9 +119,9 @@ test('QA: afternoon times, "today" late in the day, dates, and words that only l
 });
 
 test('QA: numbers with commas stay whole; a lone "!" is priority, not a sentence end', () => {
-  assert.deepEqual(splitTasks('buy 2,000 sheets, pay $1,250.50 rent', { itemList: true }), ['buy 2,000 sheets', 'pay $1,250.50 rent']);
-  assert.deepEqual(splitTasks('tomatoes, 1,5 kg', { itemList: true }), ['tomatoes', '1,5 kg']);
-  assert.deepEqual(splitTasks('milk,eggs, bread', { itemList: true }), ['milk', 'eggs', 'bread']);
+  assert.deepEqual(commaPieces('buy 2,000 sheets, pay $1,250.50 rent'), ['buy 2,000 sheets', 'pay $1,250.50 rent']);
+  assert.deepEqual(commaPieces('tomatoes, 1,5 kg'), ['tomatoes', '1,5 kg']);
+  assert.deepEqual(commaPieces('milk,eggs, bread'), ['milk', 'eggs', 'bread']);
   assert.deepEqual(splitTasks('! call bank'), ['! call bank']);
   assert.deepEqual(splitTasks('Call mom ! tomorrow 5pm'), ['Call mom ! tomorrow 5pm']);
   assert.equal(parseTask('! call bank').priority, 'high');

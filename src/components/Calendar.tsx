@@ -14,7 +14,7 @@ import { useTasks, type Task } from '../store/tasks';
 import { useLists, selectCurrent } from '../store/lists';
 import { useUI } from '../store/ui';
 import { addDays, addMonths, byDay, dayKey, dueOnDay, monthGrid, startOfDay, weekDays } from '../lib/calendar';
-import { formatDue, splitTasks, isItemList } from '../lib/parseTask';
+import { commaPieces, formatDue, splitTasks } from '../lib/parseTask';
 import { useNow } from '../lib/useNow';
 import { swiping } from '../lib/swipeGuard';
 
@@ -227,9 +227,9 @@ function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; col
   const current = useLists(selectCurrent);
   const [text, setText] = useState('');
   const before = useRef(''); // what was typed when the microphone was tapped
-  const add = () => {
+  const bits = commaPieces(text); // commas stay in one task unless asked
+  const add = (pieces = splitTasks(text)) => {
     if (!current) return;
-    const pieces = splitTasks(text, { itemList: isItemList(current.name) });
     // read times and words like "5pm" against that day; anything without a time is due at 9 am
     const made = useTasks.getState().addMany(pieces, current.id, { now: new Date(startOfDay(day)), due: (p) => p ?? dueOnDay(day, null, false) });
     if (!made.length) return;
@@ -276,15 +276,20 @@ function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; col
         </Pressable>
       ))}
       <View style={[styles.row, { gap: 6, marginTop: 8 }]}>
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={add} blurOnSubmit={false} submitBehavior="submit"
+        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => add()} blurOnSubmit={false} submitBehavior="submit"
           placeholder={`Add for ${new Date(day).toLocaleDateString('en-US', { weekday: 'long' })}…`} placeholderTextColor="#6E6B78"
           accessibilityLabel={`New task due ${dayName(day)}`}
           style={[styles.dayInput, { borderColor: c.edge }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         <MicButton label={`Speak a task for ${dayName(day)}`} size={42} onStart={() => { before.current = text; }} onText={({ settled, guess }) => setText(appendSpoken(before.current, appendSpoken(settled, guess)))} />
-        <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={add} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: 21 }]}>
+        <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={() => add()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: 21 }]}>
           <Text style={[styles.plus, { color: c.onCoral }]}>+</Text>
         </Bouncy>
       </View>
+      {bits.length ? (
+        <Bouncy accessibilityRole="button" onPress={() => add(bits)} style={[styles.breakUp, { borderColor: c.edge, backgroundColor: c.lime }]}>
+          <Text style={[styles.breakText, { color: c.onLime }]}>Break into {bits.length} tasks</Text>
+        </Bouncy>
+      ) : null}
       </>) : null}
     </Animated.View>
   );
@@ -388,6 +393,8 @@ const styles = StyleSheet.create({
   dayHead: { paddingTop: 6, paddingBottom: 4 },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 6, opacity: 0.6 },
   dayTask: { flex: 1, fontFamily: font.bold, fontSize: 15 },
+  breakUp: { alignSelf: 'flex-start', borderWidth: stroke, borderRadius: radius.pill, minHeight: 38, paddingHorizontal: 14, justifyContent: 'center', marginTop: 8 },
+  breakText: { fontFamily: font.bold, fontSize: 13 },
   dayInput: { flex: 1, minWidth: 0, height: 42, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 14, fontFamily: font.medium, fontSize: 16, backgroundColor: '#FFFFFF', color: '#111111' },
   plus: { fontFamily: font.black, fontSize: 22, lineHeight: 24 },
   hint: { fontFamily: font.medium, fontSize: 14, marginBottom: 8 },

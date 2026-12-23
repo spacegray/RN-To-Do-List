@@ -12,6 +12,7 @@ import { openExport } from '../store/exporting';
 import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
+import { LinkedWords } from '../components/Links';
 import { ListDot, ShelfBody, TextLink, useListSheets } from '../components/Shelf';
 import { CalendarView, MiniCalendar, WeekAgenda, WeekStrip, type OpenTask } from '../components/Calendar';
 import { CalendarIcon, Chevron, Collapse, Expand, Grip } from '../components/Icons';
@@ -27,7 +28,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, motion, palette, radius, stroke, type } from '../theme/tokens';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
-import { formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
+import { commaPieces, formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
 import { useNow } from "../lib/useNow";
 
 function greeting(d = new Date()) {
@@ -105,6 +106,41 @@ function DragRow({ dragging, ty, children }: { dragging: boolean; ty: SharedValu
   );
 }
 
+/** A new task being written on the pad itself. Enter saves it and starts the next; leaving saves what's there. */
+function NewLine({ onAdd, onClose }: { onAdd: (typed: string) => void; onClose: () => void }) {
+  const c = useTheme();
+  const [text, setText] = useState('');
+  const field = useRef<TextInputInstance>(null);
+  const skip = useRef(false); // Escape throws the words away, though it blurs the field too
+  const add = () => { if (text.trim()) { onAdd(text); setText(''); } };
+  return (
+    <View style={[styles.newLine, { borderColor: c.violet, backgroundColor: c.card }]}>
+      <View style={[styles.newBox, { borderColor: c.muted }]} aria-hidden />
+      <TextInput
+        ref={field}
+        value={text}
+        onChangeText={setText}
+        autoFocus
+        placeholder="New task"
+        placeholderTextColor={c.muted}
+        accessibilityLabel="New task"
+        returnKeyType="done"
+        submitBehavior="submit"
+        blurOnSubmit={false}
+        onSubmitEditing={() => { if (!text.trim()) { onClose(); return; } add(); requestAnimationFrame(() => field.current?.focus()); }}
+        onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') { skip.current = true; onClose(); } }}
+        // the web blurs a field just after Enter, and it's back a moment later: only close if it stays away
+        onBlur={() => setTimeout(() => {
+          if (skip.current || field.current?.isFocused()) return;
+          add();
+          onClose();
+        }, 80)}
+        style={[type.entry, { flex: 1, minWidth: 0, color: c.ink, paddingVertical: 8 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+      />
+    </View>
+  );
+}
+
 type PaneProps = { wide: boolean; detailId: string | null; onOpen?: (id: string) => void; /** the pad fills the window, and tasks are written straight onto its lines */ full?: boolean };
 
 function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
@@ -149,7 +185,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const total = mine.length;
   const todayCount = mine.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now))).length;
   const itemList = isItemList(current?.name ?? '');
-  const split = useMemo(() => splitTasks(text, { itemList }), [text, itemList]);
+  const split = useMemo(() => splitTasks(text), [text]);
+  // commas stay in one task unless asked: these are what "Break into" would make
+  const bits = useMemo(() => commaPieces(text), [text]);
   // "Keep as one": add the text as a single task instead of splitting it (resets once the field is empty)
   const [whole, setWhole] = useState(false);
   if (whole && !text.trim()) setWhole(false);
@@ -164,7 +202,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   if (asTyped && !text.trim()) setAsTyped(false);
   const guessed = !!preview?.due && preview.title !== pieces[0];
   const keepTyped = asTyped && guessed;
-  const hasExtras = !keepTyped && (pieces.length > 1 || (preview && (preview.due || preview.tag || preview.priority === 'high')));
+  const hasExtras = !keepTyped && (pieces.length > 1 || bits.length > 0 || (preview && (preview.due || preview.tag || preview.priority === 'high')));
   // the add field stands out: a light fill in both themes, with a lime ring while typing
   const field = { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
 
@@ -192,26 +230,51 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     return () => { clearTimeout(scroll); clearTimeout(clear); };
   }, [fresh, full]);
 
-  const submit = () => {
-    const made = addMany(pieces, listId, { ...(mode === 'manual' ? { position: full ? Math.max(0, ...mine.map((t) => t.position)) + 1 : topPosition(mine) - pieces.length } : {}), asTyped: keepTyped });
+  /** Adds tasks to the open list and lights them up. In full screen, and on a line in the pad, they stay where they were written. */
+  const place = (parts: string[], o: { asTyped?: boolean; stay?: boolean } = {}) => {
+    const stay = full || !!o.stay;
+    const made = addMany(parts, listId, { ...(mode === 'manual' ? { position: stay ? Math.max(0, ...mine.map((t) => t.position)) + 1 : topPosition(mine) - parts.length } : {}), asTyped: o.asTyped });
+    if (!made.length) return made;
+    if (stay) setWritten((w) => [...w, ...made.map((t) => t.id)]);
+    if (filter !== 'all') setFilter('all');
+    setFresh(made.map((t) => t.id));
+    return made;
+  };
+  const noun = itemList ? 'items' : 'tasks';
+  /** What happened, with a way back: several tasks can be undone, and one task with commas in it can still be broken up. */
+  const tell = (made: Task[], typed: string, o: { stay?: boolean; undo?: () => void } = {}) => {
+    const bits = commaPieces(typed);
+    if (made.length > 1) {
+      showToast({
+        message: `Added ${made.length} ${noun} to ${current?.name ?? 'this list'}`,
+        action: { label: 'Undo', run: () => { useTasks.getState().removeMany(made.map((t) => t.id)); o.undo?.(); } },
+      });
+    } else if (made.length && bits.length) {
+      showToast({
+        message: 'Added as one',
+        action: { label: `Break into ${bits.length} ${noun}`, run: () => { useTasks.getState().removeMany([made[0].id]); tell(place(bits, o), '', o); } },
+      });
+    }
+  };
+
+  const submit = (parts = pieces) => {
+    const made = place(parts, { asTyped: keepTyped && parts === pieces });
     // stay in the field, so items can go in one after another (the + button would otherwise take the focus, and
     // the web blurs a field just after Enter)
     composer.current?.focus();
     requestAnimationFrame(() => composer.current?.focus());
     if (!made.length) return;
-    if (full) setWritten((w) => [...w, ...made.map((t) => t.id)]);
-    setText('');
-    if (filter !== 'all') setFilter('all');
-    setFresh(made.map((t) => t.id));
-    // a split that came out wrong can be undone in one go: the tasks go, and the text comes back to fix or keep as one
     const typed = text;
-    if (made.length > 1) {
-      showToast({
-        message: `Added ${made.length} tasks to ${current?.name ?? 'this list'}`,
-        action: { label: 'Undo', run: () => { useTasks.getState().removeMany(made.map((t) => t.id)); setText(typed); composer.current?.focus(); } },
-      });
-    }
+    setText('');
+    // a split that came out wrong can be undone in one go: the tasks go, and the text comes back to fix or keep as one
+    tell(made, typed, { undo: () => { setText(typed); composer.current?.focus(); } });
   };
+
+  // wide screens: clicking the empty part of the pad starts a task right there
+  const [lineFor, setLineFor] = useState<string | null>(null);
+  const writing = lineFor === listId && !selecting && !full;
+  const startLine = () => { if (filter !== 'all') setFilter('all'); setLineFor(listId); };
+  const endLine = () => { setLineFor(null); setWritten([]); };
 
   // ---- drag to reorder, or onto a list on the shelf ----
   const ty = useSharedValue(0);
@@ -321,19 +384,25 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     { key: 'done', label: `Done ${done}` },
   ];
 
+  const breakUp = (
+    <Bouncy accessibilityRole="button" onPress={() => submit(bits)} hitSlop={10} style={[styles.keepBtn, styles.breakBtn, { backgroundColor: c.onLime }]}>
+      <Text style={[styles.previewText, { color: c.lime }]}>Break into {bits.length} {noun}</Text>
+    </Bouncy>
+  );
   // what the typed text will turn into
   const typedAs = hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, styles.previewGrow, { color: c.onLime }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
-                ? `Adds ${pieces.length} ${itemList ? 'items' : 'tasks'}`
-                : [preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
+                ? `Adds ${pieces.length} ${noun}`
+                : [bits.length ? 'Adds one' : null, preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
             </Text>
             {guessed && pieces.length === 1 ? (
               <Bouncy accessibilityRole="button" accessibilityLabel="Keep as typed, with no due date" onPress={() => { setAsTyped(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onLime }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>Keep as typed ✕</Text>
               </Bouncy>
             ) : null}
+            {bits.length && pieces.length === 1 ? breakUp : null}
             {pieces.length > 1 ? (
               <Bouncy accessibilityRole="button" accessibilityLabel="Keep as one task" onPress={() => { setWhole(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onLime }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>Keep as one ✕</Text>
@@ -365,8 +434,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               if (!text && v && useUI.getState().toast) useUI.getState().hideToast();
               setText(v);
             }}
-            onSubmitEditing={submit}
-            placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
+            onSubmitEditing={() => submit()}
+            placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"oat milk"' : '"call mom 5pm"'}`}
             placeholderTextColor={full ? c.muted : field.hint}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -578,13 +647,14 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
                   <Text style={[styles.previewText, { color: c.onLime }]}>Drop to move to {useLists.getState().lists.find((l) => l.id === over)?.name}</Text>
                 </View>
               ) : null}
-              {list.length === 0 && !full ? (
-                <Animated.View entering={FadeIn} style={[styles.empty, { borderColor: c.muted }]}>
+              {writing ? <NewLine key={listId} onAdd={(typed) => tell(place(splitTasks(typed), { stay: true }), typed, { stay: true })} onClose={endLine} /> : null}
+              {list.length === 0 && !full && !writing ? (
+                <Animated.View entering={FadeIn} style={[styles.empty, { borderColor: c.muted, pointerEvents: 'none' }]}>
                   <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>
                     {filter === 'done' ? 'Nothing finished yet' : filter === 'today' ? 'Nothing due today' : 'No tasks yet'}
                   </Text>
                   <Text style={[type.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>
-                    {filter === 'done' ? 'Checked-off tasks will land here.' : 'Add one below. Try "Water plants tonight".'}
+                    {filter === 'done' ? 'Checked-off tasks will land here.' : wide ? 'Click anywhere here to start one, or add it below.' : 'Add one below. Try "Water plants tonight".'}
                   </Text>
                 </Animated.View>
               ) : null}
@@ -595,7 +665,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
                 <MicButton label="Speak a task" size={38} onStart={() => { spokenAfter.current = text; }}
               onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
                 {text.trim() ? (
-                  <Bouncy accessibilityRole="button" accessibilityLabel="Add task" onPress={submit} style={[styles.lineAdd, { backgroundColor: c.coral, borderColor: c.edge }]}>
+                  <Bouncy accessibilityRole="button" accessibilityLabel="Add task" onPress={() => submit()} style={[styles.lineAdd, { backgroundColor: c.coral, borderColor: c.edge }]}>
                     <Text style={[styles.chipText, { color: c.onCoral }]}>Enter ↵</Text>
                   </Bouncy>
                 ) : null}
@@ -603,7 +673,10 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               {typedAs}
               {/* the rest of the page: tap any line to write */}
               <Pressable onPress={() => composer.current?.focus()} accessible={false} tabIndex={-1} style={[styles.restOfPage, Platform.OS === 'web' && ({ cursor: 'text' } as object)]} />
-            </>) : null}
+            </>) : wide && !selecting ? (
+              // the space around and under the tasks: click it to start one. Keyboards and screen readers have the add field
+              <Pressable onPress={startLine} accessible={false} aria-hidden tabIndex={-1} style={[list.length ? styles.under : styles.around, Platform.OS === 'web' && ({ cursor: 'text' } as object)]} />
+            ) : null}
           </ScrollView>
           {full || !wide ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
             {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.hole, { backgroundColor: c.bg, borderColor: c.edge }]} />)}
@@ -620,7 +693,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             accessibilityRole="button"
             accessibilityLabel="Add task"
             aria-disabled={!text.trim()}
-            onPress={submit}
+            onPress={() => submit()}
             style={[styles.add, { backgroundColor: text.trim() ? c.coral : c.cardAlt, borderColor: c.edge }]}
           >
             <Text style={[styles.plus, { color: text.trim() ? c.onCoral : c.ink }]}>+</Text>
@@ -655,7 +728,7 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
   );
   return (
     <ScrollView>
-      <Text style={[type.title, { color: c.ink, marginBottom: 14 }]}>{task.title}</Text>
+      <Text style={[type.title, { color: c.ink, marginBottom: 14 }]}><LinkedWords>{task.title}</LinkedWords></Text>
       {field('List', (
         <View style={[styles.detailList]}>
           <ListDot color={list?.color ?? 'violet'} size={10} />
@@ -828,6 +901,10 @@ const styles = StyleSheet.create({
   lineInput: { flex: 1, minWidth: 0, height: RULE * 2, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent', fontFamily: font.semibold, fontSize: 18 },
   lineAdd: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   previewInline: { position: 'relative', bottom: 0, left: 0, alignSelf: 'flex-start', marginLeft: 34, marginRight: 6, marginBottom: 8, right: 0, maxWidth: '88%', flexShrink: 1 },
+  under: { flexGrow: 1, minHeight: RULE },
+  around: { ...StyleSheet.absoluteFill },
+  newLine: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: stroke, borderStyle: 'dashed', borderRadius: radius.md + 2, paddingHorizontal: 12, minHeight: 60, marginLeft: 22, marginBottom: 10 },
+  newBox: { width: 26, height: 26, borderRadius: 8, borderWidth: stroke },
   restOfPage: { flexGrow: 1, minHeight: RULE * 5 },
   pad: { paddingHorizontal: 20 },
   padWide: { paddingHorizontal: 4 },
@@ -842,6 +919,7 @@ const styles = StyleSheet.create({
   orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
   orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },
   orderText: { fontFamily: font.bold, fontSize: 11 },
+  breakBtn: { paddingHorizontal: 12, paddingVertical: 6 },
   keepBtn: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 },
   grip: { width: 22, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', marginBottom: 10 },
   dragRow: { flexDirection: 'row', alignItems: 'stretch' },
@@ -892,7 +970,7 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: font.bold, fontSize: 14 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
   composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10, paddingBottom: 4 },
-  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6, maxWidth: '94%' },
+  preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', rowGap: 6, borderWidth: stroke, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6, maxWidth: '94%' },
   previewText: { fontFamily: font.bold, fontSize: 12 },
   previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },

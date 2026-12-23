@@ -4,6 +4,8 @@
  * Pure function with an injectable "now" so it can be tested.
  */
 
+import { holdLinks } from './links.ts';
+
 export type Priority = 'low' | 'normal' | 'high';
 export type ParsedTask = { title: string; due: number | null; tag: string | null; priority: Priority };
 
@@ -41,7 +43,8 @@ function calendarDate(month: number, day: number, year: number | null, now: Date
 }
 
 export function parseTask(input: string, now: Date = new Date()): ParsedTask {
-  let text = ` ${input.trim()} `;
+  const { text: words, back } = holdLinks(input);
+  let text = ` ${words.trim()} `;
   let priority: Priority = 'normal';
   let tag: string | null = null;
   let hours: number | null = null;
@@ -138,7 +141,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
 
   // drop a word left hanging by the date or time taken out ("Book table for Friday" → "Book table"), but only then
   const title = text.replace(/\s+/g, ' ').trim().replace(due !== null ? /\s+(at|by|on|for|due)$/i : /$^/, '').trim();
-  return { title: title || input.trim(), due, tag, priority };
+  return { title: back(title) || input.trim(), due, tag, priority };
 }
 
 /** "Today 5:00 pm", "Tomorrow 9:00 am", "Fri 10:00 am", "Dec 3, 9:00 am" */
@@ -157,29 +160,32 @@ export function formatDue(ts: number, now: Date = new Date()): string {
 // words that end in a period without ending a sentence ("Dr. Lee", "St. Louis", "e.g. milk")
 const ABBREVIATIONS = new Set(['dr', 'mr', 'mrs', 'ms', 'st', 'jr', 'sr', 'vs', 'etc', 'e.g', 'i.e', 'a.m', 'p.m', 'no', 'approx', 'appt', 'ave', 'mt', 'ft']);
 
-/** List names that hold items rather than to-dos, where "milk, eggs, bread" always means three things. */
+/** List names that hold items rather than to-dos, where "milk, eggs, bread" means things, not to-dos. */
 export const isItemList = (name: string) => /grocer|shopping|\bshop\b|market|pantry|packing|\bpack\b|supplies|ingredients|to buy|wish ?list|gifts?\b/i.test(name);
 
 /**
- * Commas split a sentence into items when it reads like a list: always on item lists (groceries, packing), and
- * elsewhere when there are 3 or more short pieces ("lettuce, tomato, bread"). "Call mom, ask about Sunday" stays whole.
+ * The separate things in a comma list: "milk, eggs, and bread" → 3. Commas never split on their own (what's typed stays
+ * one task); this is what the "Break into 3 tasks" button makes. Empty when there's nothing to break up.
  */
-function splitCommas(sentence: string, itemList: boolean): string[] {
-  // never split a number like 2,000 or 1,5 kg
-  const parts = sentence.split(/\s*(?<!\d),(?!\d)\s*|\s*,\s+/).map((p) => p.replace(/^(?:and|or|&)\s+/i, '').trim()).filter(Boolean);
-  if (parts.length < 2) return [sentence];
-  const listLike = parts.length >= 3 && parts.every((p) => p.split(/\s+/).length <= 3);
-  return itemList || listLike ? parts : [sentence];
+export function commaPieces(input: string): string[] {
+  const { text, back } = holdLinks(input);
+  // not inside a number (2,000 or 1,5 kg) or a date (Dec 31, 2027)
+  const cut = (s: string) => s.split(/\s*(?<!\d),(?!\d)(?!\s+\d{4}\b)\s*|\s*(?<!\d),\s+(?!\d{4}\b)|\s*(?<=\d),\s+(?!\d{4}\b)/)
+    .map((p) => p.replace(/^(?:and|or|&)\s+/i, '').trim()).filter(Boolean);
+  const whole = splitTasks(text);
+  const parts = whole.flatMap(cut);
+  return parts.length > whole.length ? parts.map(back) : [];
 }
 
 /**
  * Splits typed or pasted text into separate tasks: one per line, per ";", and per sentence ("Buy stamps. Call the
- * bank tomorrow. Water plants"), plus comma lists (see splitCommas). List bullets ("- ", "• ", "1. ") are dropped.
+ * bank tomorrow. Water plants"). Commas stay (see commaPieces). List bullets ("- ", "• ", "1. ") are dropped.
  * Short words like "Dr." don't end a sentence.
  */
-export function splitTasks(input: string, opts: { itemList?: boolean } = {}): string[] {
+export function splitTasks(input: string): string[] {
+  const { text: words, back } = holdLinks(input);
   const out: string[] = [];
-  for (const line of input.split(/\r?\n|;/)) {
+  for (const line of words.split(/\r?\n|;/)) {
     const text = line.replace(/^\s*(?:[-*•–]|\d{1,2}[.)])\s+/, '').trim();
     if (!text) continue;
     let start = 0;
@@ -198,6 +204,6 @@ export function splitTasks(input: string, opts: { itemList?: boolean } = {}): st
   }
   return out
     .map((s) => s.trim().replace(/[.]+$/, '').trim())
-    .flatMap((s) => splitCommas(s, !!opts.itemList))
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(back);
 }
