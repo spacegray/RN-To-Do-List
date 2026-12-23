@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import Animated, {
-  Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeInUp, LinearTransition, ZoomIn,
+  Easing, FadeIn, FadeInDown, LinearTransition, SlideInLeft, SlideInRight, ZoomIn,
   interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -34,17 +34,14 @@ const INK = palette.ink;
 const PAPER = '#FFFDF6';
 const ease = Easing.bezier(0.22, 1, 0.36, 1); // ease-out-quint: long, soft landings
 
-/** Entrance choreography in ms ([delay, duration]); the whole scene settles in about 5 s. */
+/** Entrance choreography in ms ([delay, duration]). Four moves, each a whole group, all at rest in under 2 s. */
 const T = {
-  orb: (i: number) => [i * 220, 2600] as const,
-  kicker: [700, 1600] as const,
-  letter: (i: number) => [1000 + i * 220, 1800] as const,
-  key: [1700, 1500] as const,
-  pad: [1950, 1800] as const,
-  card: (k: number) => [2200 + k * 260, 1700] as const,
-  point: (i: number) => [3000 + i * 280, 1500] as const,
-  actions: [3700, 1500] as const,
-  doors: [1900, 1200] as const, // signing in shouldn't have to wait for the whole scene
+  orb: (i: number) => [i * 40, 700] as const,
+  title: [60, 900] as const, // "Plan" from the left, "& Figure." from the right
+  tools: [350, 800] as const, // notepad, calculator and note rise as one piece
+  pencil: 950, // then the pencil pops in and settles
+  points: [600, 700] as const,
+  actions: [700, 700] as const,
   exit: 2600,
 };
 
@@ -133,8 +130,10 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
   const card = { position: 'absolute' as const, borderWidth: 2, borderColor: INK, borderRadius: 12 * s, boxShadow: shadow, overflow: 'hidden' as const };
   return (
     <Animated.View style={[{ width: 236 * s, height: 150 * s }, sway]} aria-hidden>
+      {/* the three tools rise together, as one piece */}
+      <Animated.View entering={FadeInDown.delay(T.tools[0]).duration(T.tools[1]).easing(ease)} style={StyleSheet.absoluteFill}>
       {/* notepad */}
-      <Animated.View entering={FadeInUp.delay(T.card(0)[0]).duration(T.card(0)[1]).easing(ease)} style={{ position: 'absolute', left: 18 * s, top: 8 * s }}>
+      <View style={{ position: 'absolute', left: 18 * s, top: 8 * s }}>
         <View style={[card, { position: 'relative', width: 96 * s, height: 120 * s, backgroundColor: PAPER, transform: [{ rotate: '-10deg' }] }]}>
           {Array.from({ length: 9 }, (_, k) => <View key={k} style={{ position: 'absolute', left: 0, right: 0, top: (22 + k * 11) * s, height: 1, backgroundColor: '#DCE6F2' }} />)}
           <View style={{ position: 'absolute', left: 13 * s, top: 0, bottom: 0, width: 2, backgroundColor: palette.pink }} />
@@ -142,9 +141,9 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
             {[0, 1, 2].map((k) => <View key={k} style={{ width: 7 * s, height: 7 * s, borderRadius: 4 * s, borderWidth: 1.5, borderColor: INK, backgroundColor: FILL[1] }} />)}
           </View>
         </View>
-      </Animated.View>
+      </View>
       {/* calculator */}
-      <Animated.View entering={FadeInUp.delay(T.card(1)[0]).duration(T.card(1)[1]).easing(ease)} style={{ position: 'absolute', left: 96 * s, top: 0 }}>
+      <View style={{ position: 'absolute', left: 96 * s, top: 0 }}>
         <View style={[card, { position: 'relative', width: 82 * s, height: 110 * s, backgroundColor: palette.night, padding: 7 * s, transform: [{ rotate: '9deg' }] }]}>
           <View style={{ height: 22 * s, borderRadius: 5 * s, borderWidth: 1.5, borderColor: '#F4F1EA', alignItems: 'flex-end', justifyContent: 'center', paddingRight: 5 * s }}>
             <Text style={{ color: '#F4F1EA', fontFamily: font.monoBold, fontSize: 12 * s }}>42</Text>
@@ -155,16 +154,17 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
             ))}
           </View>
         </View>
-      </Animated.View>
+      </View>
       {/* sticky note */}
-      <Animated.View entering={FadeInUp.delay(T.card(2)[0]).duration(T.card(2)[1]).easing(ease)} style={{ position: 'absolute', left: 56 * s, top: 82 * s }}>
+      <View style={{ position: 'absolute', left: 56 * s, top: 82 * s }}>
         <View style={[card, { position: 'relative', width: 112 * s, height: 62 * s, backgroundColor: palette.lime, padding: 8 * s, transform: [{ rotate: '-4deg' }] }]}>
           <Text style={{ fontFamily: font.black, fontSize: 13 * s, color: INK }}>Water plants</Text>
           <Text style={{ fontFamily: font.mono, fontSize: 11 * s, color: INK, marginTop: 3 * s }}>7:00 pm</Text>
         </View>
+      </View>
       </Animated.View>
       {/* pencil coin */}
-      <Animated.View entering={FadeInUp.delay(T.card(3)[0]).duration(T.card(3)[1]).easing(ease)} style={{ position: 'absolute', left: 174 * s, top: 90 * s }}>
+      <Animated.View entering={ZoomIn.delay(T.pencil).springify().damping(9).stiffness(190).mass(0.8)} style={{ position: 'absolute', left: 174 * s, top: 90 * s }}>
         <View style={[card, { position: 'relative', width: 44 * s, height: 44 * s, borderRadius: 22 * s, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '12deg' }] }]}>
           <Pencil size={20 * s} color={INK} />
         </View>
@@ -178,9 +178,9 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
 const CLIP = (process.env.EXPO_OS === 'web' ? 'clip' : 'hidden') as 'hidden';
 
 const points = [
-  { text: 'Smart lists that keep you on track', Icon: ListCheck, shift: -12 },
-  { text: "A calc that's always mathing", Icon: Calc, shift: 26 },
-  { text: 'Notes that remind you', Icon: Bell, shift: -8 },
+  { text: 'Smart lists, on track', Icon: ListCheck },
+  { text: "A calc that's always mathing", Icon: Calc },
+  { text: 'Notes that remind you', Icon: Bell },
 ];
 
 export function Landing() {
@@ -227,7 +227,7 @@ export function Landing() {
   }, [reduce, appear]);
 
   useEffect(() => {
-    if (!reduce) drift.value = withDelay(4200, withRepeat(withTiming(1, { duration: 6250, easing: Easing.inOut(Easing.sin) }), -1, true));
+    if (!reduce) drift.value = withDelay(1800, withRepeat(withTiming(1, { duration: 6250, easing: Easing.inOut(Easing.sin) }), -1, true));
   }, [reduce, drift]);
 
   // Everything scales from one factor set by the tighter of width and height, so the column grows
@@ -322,22 +322,16 @@ export function Landing() {
           {/* title block: kicker, "Plan", then the "&" key and "Figure." */}
           <Animated.View
             layout={glide}
-            entering={wide ? FadeInRight.delay(T.kicker[0]).duration(T.pad[1] + 800).easing(ease) : undefined}
             style={{ alignItems: wide ? 'flex-start' : 'center' }}
           >
-            <Animated.Text entering={FadeInDown.delay(T.kicker[0]).duration(T.kicker[1]).easing(ease)} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>
+            {/* the smallest phones have no room for it beside the Colors button */}
+            {W < 350 ? null : <Animated.Text entering={FadeIn.delay(T.title[0]).duration(T.title[1])} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>}
             <Animated.View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
-              <View style={{ flexDirection: 'row' }}>
-                {'Plan'.split('').map((ch, i) => (
-                  <Animated.Text key={i} entering={FadeInDown.delay(T.letter(i)[0]).duration(T.letter(i)[1]).easing(ease)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>{ch}</Animated.Text>
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
-                <Animated.View entering={ZoomIn.delay(T.key[0]).duration(T.key[1]).easing(ease)}>
-                  <AmpKey size={pf * 0.84} />
-                </Animated.View>
-                <Animated.Text entering={FadeInRight.delay(T.pad[0]).duration(T.pad[1]).easing(ease)} style={[styles.pad, { color: accent, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Figure.</Animated.Text>
-              </View>
+              <Animated.Text entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(ease)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Plan</Animated.Text>
+              <Animated.View entering={SlideInRight.delay(T.title[0]).duration(T.title[1]).easing(ease)} style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
+                <AmpKey size={pf * 0.84} />
+                <Text style={[styles.pad, { color: accent, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Figure.</Text>
+              </Animated.View>
             </Animated.View>
           </Animated.View>
 
@@ -347,18 +341,17 @@ export function Landing() {
               <Cluster s={s} drift={drift} />
             </Animated.View>
 
-            {tight ? null : <View style={{ alignItems: wide ? 'flex-start' : 'center', marginTop: 16 * gap + (wide ? 8 : 0), gap: 10 * t }}>
-              {points.map(({ text, Icon, shift }, i) => (
-                <Animated.View
-                  key={text}
-                  entering={(wide || i % 2 === 0 ? FadeInLeft : FadeInRight).delay(T.point(i)[0]).duration(T.point(i)[1]).easing(ease)}
-                  style={[styles.point, { gap: 10 * t }, !wide && { marginLeft: shift * t, marginRight: -shift * t }]}
-                >
-                  <View style={[styles.pointIcon, { borderColor: fg, width: 26 * t, height: 26 * t, borderRadius: 13 * t }]}><Icon size={14 * t} color={fg} /></View>
-                  <Text style={[styles.pointText, { color: fg, fontSize: 13 * t }]}>{text}</Text>
-                </Animated.View>
-              ))}
-            </View>}
+            {/* one block, icons in a line; the block itself is centred on phones */}
+            {tight ? null : (
+              <Animated.View entering={FadeInDown.delay(T.points[0]).duration(T.points[1]).easing(ease)} style={{ alignItems: 'flex-start', marginTop: 16 * gap + (wide ? 8 : 0), gap: 10 * t }}>
+                {points.map(({ text, Icon }) => (
+                  <View key={text} style={[styles.point, { gap: 10 * t }]}>
+                    <View style={[styles.pointIcon, { borderColor: fg, width: 28 * t, height: 28 * t, borderRadius: 14 * t }]}><Icon size={15 * t} color={fg} /></View>
+                    <Text style={[styles.pointText, { color: fg, fontSize: 14 * t }]} numberOfLines={1}>{text}</Text>
+                  </View>
+                ))}
+              </Animated.View>
+            )}
 
             {!authReady ? null : signedIn ? (
               <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={[styles.actions, { marginTop: 26 * gap, gap: 12 * t, justifyContent: wide ? 'flex-start' : 'center' }]}>
@@ -370,7 +363,7 @@ export function Landing() {
                 </Bouncy>
               </Animated.View>
             ) : (
-              <Animated.View entering={FadeInDown.delay(T.doors[0]).duration(T.doors[1]).easing(ease)} style={{ width: doors, marginTop: (tight ? 16 : 22) * gap, gap: 8 }}>
+              <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={{ width: doors, marginTop: (tight ? 16 : 22) * gap, gap: 8 }}>
                 {providers.includes('google') && googleClientId ? <GoogleButton dark={false} /> : null}
                 <Bouncy accessibilityRole="button" accessibilityLabel="Sign in with your email" onPress={() => useAuth.getState().openAccount()} style={[styles.enter, styles.door, { boxShadow: `3px 3px 0px ${INK}` }]}>
                   <Mail size={18} color={INK} />
