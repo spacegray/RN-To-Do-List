@@ -3,12 +3,13 @@ import { StyleSheet, Text, useWindowDimensions, View, type HostInstance } from '
 import Animated, { FadeInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
+import { LogoCluster } from './LogoCluster';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, motion, PHONE, stroke, type } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useReveal } from './ThemeReveal';
 import { useTourTarget } from './tour';
-import { Dots, Palette, User } from './Icons';
+import { Dots, Palette, Saver, User } from './Icons';
 import { Avatar } from './AccountSheet';
 import { useAuth } from '../store/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -51,7 +52,7 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
   );
 }
 
-/** Colors, help and the theme switch: always showing on wide screens, behind ··· on phones. */
+/** The screen saver, colors, help and the theme switch: always showing on wide screens, behind ··· on phones. */
 export function AppTools() {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
@@ -68,6 +69,9 @@ export function AppTools() {
     toggleRef.current.measureInWindow((x, y, w, h) => startReveal({ x: x + w / 2, y: y + h / 2 }, next));
   };
   return (<>
+    <IconButton label="Screen saver: hide the screen" onPress={() => useUI.getState().setSaver(true)}>
+      <Saver size={20} color={c.ink} />
+    </IconButton>
     <IconButton label="Colors: pick your colors" onPress={() => { useUI.getState().setTools(false); openColors(true); }}>
       <Palette size={20} color={c.ink} />
     </IconButton>
@@ -97,10 +101,13 @@ export function MoreButton() {
 /** Phones: the tools themselves, on a row of their own that opens under the title. */
 export function ToolTray({ children, more }: { children: ReactNode; /** a second line of labelled actions */ more?: ReactNode }) {
   const open = useUI((s) => s.toolsOpen);
+  // Tasks has seven tools: closer together where that keeps them on one line
+  const { width } = useWindowDimensions();
+  const gap = Math.max(2, Math.min(6, Math.floor((width - 40 - 7 * 44) / 6)));
   if (!open) return null;
   return (
     <Animated.View entering={FadeInUp.duration(motion.base)} style={styles.tray} accessibilityRole="toolbar">
-      <View style={styles.trayRow}>{children}</View>
+      <View style={[styles.trayRow, { columnGap: gap }]}>{children}</View>
       <View style={styles.trayRow}>
         {more}
         <TrayAction label="Hide tabs" a11y="Hide the tab bar" onPress={() => useUI.setState({ toolsOpen: false, barHidden: true, footerOpen: false, footerPinned: false })} />
@@ -139,7 +146,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.brand}>
-          {width >= 350 || !left ? <AmpKey size={30} /> : null}
+          {phone ? (width >= 350 || !left ? <AmpKey size={30} /> : null) : <LogoCluster size={30} />}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>

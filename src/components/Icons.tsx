@@ -62,6 +62,17 @@ export function Bell({ size = 16, color }: P) {
   );
 }
 
+/** A screen with orbs on it: the screen saver */
+export function Saver({ size = 16, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 14.5v-8A2.5 2.5 0 0 1 5.5 4zM9 21h6" />
+      <Circle cx={9.3} cy={11.3} r={2.2} />
+      <Circle cx={14.8} cy={8.8} r={1.4} />
+    </Svg>
+  );
+}
+
 export function Calc({ size = 16, color }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">

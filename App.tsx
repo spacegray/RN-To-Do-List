@@ -20,6 +20,7 @@ import { Backdrop } from './src/components/Backdrop';
 import { BAR_H, BAR_H_CLOSED, BottomBar } from './src/components/BottomBar';
 import { Footer, FOOTER_H } from './src/components/Footer';
 import { Landing } from './src/components/Landing';
+import { ScreenSaver } from './src/components/ScreenSaver';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
@@ -72,6 +73,7 @@ function Shell() {
   if (view.tab !== tab) setView({ tab, dir: order.indexOf(tab) >= order.indexOf(view.tab) ? 1 : -1 });
   const dir = view.dir;
   const landing = useUI(selectLanding);
+  const saver = useUI((s) => s.saver);
   // tasks spread out on tablets and desktops (shelf, list, details); the other tabs keep the phone column
   const { width } = useWindowDimensions();
   const wide = tab === 'tasks' && width >= WIDE;
@@ -96,13 +98,13 @@ function Shell() {
   const fullPad = useUI((s) => s.fullPad) && tab === 'tasks';
   // whoever comes in next doesn't find a sheet about the last person's list open
   useEffect(() => { if (landing) useListSheets.getState().close(); }, [landing]);
-  // web: while the landing covers the app, Tab and screen readers skip what's behind it
+  // web: while the landing or the screen saver covers the app, Tab and screen readers skip what's behind it
   const behind = useRef<ViewInstance>(null);
   const footer = useRef<ViewInstance>(null);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    for (const el of [behind.current, footer.current]) (el as unknown as HTMLElement | null)?.toggleAttribute('inert', landing);
-  }, [landing]);
+    for (const el of [behind.current, footer.current]) (el as unknown as HTMLElement | null)?.toggleAttribute('inert', landing || saver);
+  }, [landing, saver]);
   const footerInset = Math.max(insets.bottom, 4);
 
   return (
@@ -139,6 +141,8 @@ function Shell() {
       <ThemeReveal />
       <ReminderWatcher />
       <TaskLink />
+      {/* last, so nothing on the screen shows over it */}
+      {saver ? <ScreenSaver /> : null}
     </View>
   );
 }

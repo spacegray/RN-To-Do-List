@@ -95,7 +95,7 @@ Type is **Bricolage Grotesque** for headings and interface, and **JetBrains Mono
 | State | Zustand stores with `persist` middleware on AsyncStorage (localStorage on the web) |
 | Motion | Reanimated 4 (springs, layout animations, UI-thread worklets) |
 | Gestures | React Native Gesture Handler |
-| Platform | expo-notifications, expo-haptics, expo-clipboard, expo-blur, expo-linear-gradient, expo-font |
+| Platform | expo-notifications, expo-haptics, expo-clipboard, expo-linear-gradient, expo-font |
 | Quality | ESLint (eslint-config-expo), `tsc --noEmit`, Node's built-in test runner |
 | Hosting | Vercel (static web export) |
 

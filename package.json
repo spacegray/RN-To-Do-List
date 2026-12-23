@@ -20,7 +20,6 @@
     "@tiptap/pm": "^3.35.3",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.21",
-    "expo-blur": "~58.0.6",
     "expo-clipboard": "~58.0.4",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",

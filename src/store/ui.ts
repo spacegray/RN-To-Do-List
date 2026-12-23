@@ -46,6 +46,9 @@ type UIState = {
   /** the task pad fills the window (not saved) */
   fullPad: boolean;
   setFullPad: (on: boolean) => void;
+  /** the screen saver covers the app: it hides the screen but doesn't lock it (not saved) */
+  saver: boolean;
+  setSaver: (on: boolean) => void;
   /** back to the landing, with everything on top of the app closed */
   lock: () => void;
   /** landing hero colors: 2-4 gradient stops and a direction, picked in the hero color panel */
@@ -119,7 +122,9 @@ export const useUI = create<UIState>()(
       setBarHidden: (barHidden) => set(barHidden ? { barHidden, footerOpen: false, footerPinned: false } : { barHidden }),
       fullPad: false,
       setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
-      lock: () => set({ landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      saver: false,
+      setSaver: (saver) => set({ saver, toolsOpen: false }),
+      lock: () => set({ saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],

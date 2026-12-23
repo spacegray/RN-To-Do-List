@@ -1,6 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -11,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
+import { FloatingOrb, ORBS } from './Orbs';
 import { GoogleButton } from './AccountSheet';
 import { Bell, Calc, ListCheck, Mail, Pencil } from './Icons';
 import { font, palette } from '../theme/tokens';
@@ -39,7 +39,6 @@ const bounce = Easing.bezier(0.34, 1.8, 0.5, 1); // overshoots, then rests (spri
 /** Entrance choreography in ms ([delay, duration]). It starts right away but moves
  * slowly: four moves, each a whole group, overlapping, at rest in about 3.5 s. */
 const T = {
-  orb: (i: number) => [i * 40, 700] as const,
   title: [60, 2000] as const, // "Plan" from the left, "& Figure." from the right
   tools: [600, 1700] as const, // notepad, calculator and note rise as one piece
   pencil: [2000, 800] as const, // then the pencil pops in, a little too big, and settles
@@ -47,84 +46,6 @@ const T = {
   actions: [1700, 1400] as const,
   exit: 2600,
 };
-
-type Orb = { x: number; y: number; r: number; color: string; o: number; home?: [number, number] };
-// x/y are fractions of the screen; `home` marks the orbs that settle into the app's corner cluster
-const ORBS: Orb[] = [
-  { x: 0.05, y: 0.04, r: 190, color: palette.pink, o: 0.95 },
-  { x: 0.92, y: 0.12, r: 170, color: palette.violetBright, o: 0.9, home: [-30, -20] },
-  { x: 0.78, y: 0.04, r: 140, color: palette.pink, o: 0.85, home: [-50, 30] },
-  { x: 0.98, y: 0.3, r: 130, color: palette.coral, o: 0.7, home: [0, 60] },
-  { x: 0.02, y: 0.5, r: 160, color: palette.coral, o: 0.6 },
-  { x: 0.95, y: 0.68, r: 180, color: palette.pink, o: 0.55 },
-  { x: 0.15, y: 0.9, r: 170, color: palette.violetBright, o: 0.6 },
-  { x: 0.62, y: 1.0, r: 150, color: palette.coral, o: 0.5 },
-];
-
-/** A soft orb: a radial gradient that fades to transparent, so it reads as blurred on every platform. */
-const OrbShape = memo(function OrbShape({ r, color, id }: { r: number; color: string; id: string }) {
-  return (
-    <Svg width={r * 2} height={r * 2}>
-      <Defs>
-        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={color} stopOpacity={1} />
-          <Stop offset="0.45" stopColor={color} stopOpacity={0.7} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Circle cx={r} cy={r} r={r} fill={`url(#${id})`} />
-    </Svg>
-  );
-});
-
-function FloatingOrb({ orb, i, out, drift, px, py, reduce }: { orb: Orb; i: number; out: SharedValue<number>; drift: SharedValue<number>; px: SharedValue<number>; py: SharedValue<number>; reduce: boolean }) {
-  const { width: W, height: H } = useWindowDimensions();
-  const cx = orb.x * W;
-  const cy = orb.y * H;
-  // orbs grow with the screen (up to double) so big displays stay just as cloudy
-  const r = orb.r * Math.max(1, Math.min(2, Math.max(W, H) / 900));
-  const sign = i % 2 ? 1 : -1;
-  const style = useAnimatedStyle(() => {
-    const e = interpolate(out.value, [0.1, 1], [0, 1], 'clamp');
-    const dx = sign * 26 * (drift.value - 0.5);
-    const dy = -sign * 20 * (drift.value - 0.5);
-    // each orb answers the cursor or finger on its own: a depth sway (nearer orbs move more), and a
-    // gentle push away when the pointer comes close, so the clouds part around it
-    const depth = 0.5 + (i % 3) * 0.35;
-    const fx = (px.value + 1) * 0.5 * W - cx;
-    const fy = (py.value + 1) * 0.5 * H - cy;
-    const d = Math.max(1, Math.hypot(fx, fy));
-    const push = Math.max(0, 1 - d / (r * 2.2)) * 46;
-    const ix = (px.value * 12 * depth - (fx / d) * push) * (1 - out.value);
-    const iy = (py.value * 9 * depth - (fy / d) * push) * (1 - out.value);
-    if (reduce) return { opacity: orb.o * (1 - e), transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
-    if (orb.home) {
-      // drift into the app's corner cluster (centre about 70px in from the right, 60px down) and shrink
-      const tx = W - 70 + orb.home[0] - cx;
-      const ty = 60 + orb.home[1] - cy;
-      return {
-        opacity: orb.o * interpolate(e, [0, 0.7, 1], [1, 0.9, 0]),
-        transform: [{ translateX: (dx + ix) * (1 - e) + tx * e }, { translateY: (dy + iy) * (1 - e) + ty * e }, { scale: interpolate(e, [0, 1], [1, 90 / r]) }],
-      };
-    }
-    // everything else flies outward from the centre, swelling and sinking as it fades
-    const vx = cx - W / 2;
-    const vy = cy - H / 2;
-    const len = Math.max(1, Math.hypot(vx, vy));
-    const dist = Math.max(W, H) * 0.8;
-    return {
-      opacity: orb.o * (1 - e),
-      transform: [{ translateX: dx + ix + (vx / len) * dist * e }, { translateY: dy + iy + (vy / len) * dist * e + 180 * e * e }, { scale: 1 + 0.5 * e }],
-    };
-  });
-  return (
-    <Animated.View entering={FadeIn.delay(T.orb(i)[0]).duration(T.orb(i)[1]).easing(ease)} style={{ position: 'absolute', left: cx - r, top: cy - r }}>
-      <Animated.View style={style}>
-        <OrbShape r={r} color={orb.color} id={`orb${i}`} />
-      </Animated.View>
-    </Animated.View>
-  );
-}
 
 /** Miniature notepad, calculator, sticky note and pencil, leaning on each other like a gift bag. */
 function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
