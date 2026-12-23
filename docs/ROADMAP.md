@@ -1,6 +1,6 @@
 # Plan & Figure roadmap
 
-Last updated: December 23, 2026 (voice typing built; email reminders built and waiting to go live; added calendar import, tasks from events, step break-downs, trip packing, phone test builds, push and widgets). Planning only: nothing below is built unless marked **Done** or **Built**.
+Last updated: December 23, 2026 (sorted the "Site changes" list into five batches). Planning only: nothing below is built unless marked **Done** or **Built**.
 Every phase gets a mockup and a plan before it's built.
 
 **Ease:** 🟢 easy · 🟡 medium · 🔴 hard (outside approvals, missing APIs, or a lot of work)
@@ -23,6 +23,50 @@ Other databases considered: Neon + Drizzle + Clerk (more pieces to wire), Fireba
 ---
 
 ## Phases
+
+### Site changes (asked for Dec 23, 2026)
+
+Thirteen ideas from the "Site changes" list, in suggested order: the small things met every day first, then the bigger
+features that lean on them. Anything that changes the look gets a mockup first.
+
+**Batch 1: writing and editing tasks** 🟢
+
+| Feature | Ease | Today, and what changes |
+|---|---|---|
+| Keyboard stays closed in full screen until a line or task is tapped | 🟢 | **Built** (Dec 2026). Check on an iPhone |
+| Edit a task's words: double-click on a computer, one tap on a phone | 🟢 | Today a computer needs a long press, and a phone tap opens the options but needs a second tap in the words. A single click on a wide screen keeps opening the details pane |
+| Click an empty list on a computer to start a task | 🟢 | Today only the add field, or a line in full screen, starts one |
+| Commas stay one task, with a "Break into 3 tasks" button | 🟢 | Today three or more short pieces split by themselves, and shopping or packing lists always do. Separate lines, sentences and semicolons keep splitting |
+| Clickable links in tasks, in the list and while editing | 🟡 | A tap on the link opens it, a tap on the other words edits. Editing a plain text field can't hold a live link, so an "Open link" button shows beside it. Only `http` and `https` links open |
+
+**Batch 2: look and play** (one mockup for all three)
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Balloon cluster at the top drifts away from the mouse | 🟢 | It floats on its own today. Stays still for people who ask for less motion |
+| Screen saver button: the landing background, moving, with only the enter button | 🟢 | Reuses the landing page's background. It hides the screen but doesn't lock it, and should say so |
+| Notepad and calculator icons with the "&" logo at the top left | 🟢 | Phone headers are already full, so probably tablet and desktop only |
+
+**Batch 3: password on notes** 🔴
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Password protection for chosen notes | 🔴 | Encrypt the note on the device so neither the server nor a synced device can read it without the password. A forgotten password means the note is gone, so that has to be plain when setting it. Locked notes leave search, previews, exports and reminder text. Same work as "Private journal mode" (phase 8): build it once |
+
+**Batch 4: Plan for me** 🟡
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Give a list one due date and get a suggested day for each task | 🟡 | The first version needs no AI: time guesses from simple rules that people can correct, spread over free days around tasks already due. Shown as a draft to approve, move or undo; nothing changes until then. Gets better with Google Calendar events (phase 4) and AI time estimates (phase 6) |
+
+**Batch 5: bigger projects**
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Connect Claude, GPT or Gemini | 🟡 | Already planned in [phase 6](#phase-6-ai), with an API key or OpenRouter. Needs encrypted key storage first |
+| Outlook and Teams calendar | 🟡 | Already planned in [phase 4](#phase-4-calendar), after Google Calendar |
+| Slack | 🟡 | New. Start with "save a Slack message as a task". Needs its own Slack app and sign-in |
+| My desk: a themed office with your own photos and keepsakes | 🔴 | Themes: mid-century modern, futuristic, posh, home, studio, 80s high-rise. Theme art lives in Cloudinary. People's own photos need private storage, size limits and a way to delete them with the account. Start with a mockup of one theme |
 
 ### Now: small fixes
 
