@@ -1,6 +1,6 @@
 # Plan & Figure roadmap
 
-Last updated: December 1, 2026 (added Google Calendar events and suggested lists, mocked up; marked privacy, terms, export and delete account done). Planning only: nothing below is built unless marked **Done**.
+Last updated: December 23, 2026 (voice typing built; email reminders built and waiting to go live; added calendar import, tasks from events, step break-downs, trip packing, phone test builds, push and widgets). Planning only: nothing below is built unless marked **Done** or **Built**.
 Every phase gets a mockup and a plan before it's built.
 
 **Ease:** 🟢 easy · 🟡 medium · 🔴 hard (outside approvals, missing APIs, or a lot of work)
@@ -52,7 +52,7 @@ this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work
 | The shelf: where saved lists live | 🟡 | One place for active and saved (archived) lists. Three looks, same data: **List** (default, plain and accessible), **Bookshelf** (each list is a spine in its colour, with a progress band), **File cabinet** (drawers by work, school, personal). Saved lists would never count towards a limit |
 | Save (archive) and restore a list; "Use again" | 🟢 | "Use again" copies a saved list with everything unchecked, so packing or grocery lists become reusable templates |
 | Wide screens show more | 🟡 | Phone: one column, as now. Tablet (768 px+): shelf + list side by side. Desktop (1200 px+): shelf, list, and a details pane for the selected task (notes, due date, priority, tag, created and done times) |
-| Voice to text | 🟢 | Mic button on the add-task field and in the note editor. Says several tasks at once ("milk, eggs, and call mom Friday") and splits them with the existing task parser. Browser speech recognition (Chrome, Edge, Safari; not Firefox, where the button hides); phones use built-in dictation until phase 12 |
+| Voice to text | 🟢 | **Built** (Dec 2026): microphone on the add-task field, the calendar's day panel and notes. Chrome, Edge and Safari; the button hides in Firefox and in phone apps until phase 12 |
 
 ### Phase 0: groundwork
 
@@ -148,6 +148,9 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Calendar view of tasks with due dates | 🟢 | **Built:** month and week views, mini month on the shelf, week agenda panel, add a task on a picked day |
 | See Google Calendar events next to tasks (read-only) | 🟡 | **Mocked up Dec 1, 2026.** Opt-in "Connect calendar" button, separate from Google sign-in. Reads the next few weeks of events in the browser (Google Identity Services token client, `calendar.events.readonly`); events stay on the device and are never stored in Supabase. Shown as outlined blocks in the month and week views and the week agenda; clicking one offers "Make it a task". Read-only; a Reconnect button when Google's one-hour access runs out. Needs: Calendar API enabled in Google Cloud, the scope added to the consent screen, test users listed. Sensitive scope: Google's review (demo video, privacy policy section) before it's open to everyone. Privacy policy and terms get a Google Calendar section |
 | Suggested lists from upcoming events | 🟢 | Built-in rules, nothing sent to an AI service: trip → "Packing list", dinner or party → "Groceries", birthday → "Gift ideas", appointment → a "Bring insurance card" task the day before. Card with Add list / Not now; dismissed suggestions don't come back. AI suggestions later (phase 6) |
+| Import a calendar file | 🟢 | **Asked for Dec 2026.** Upload an `.ics` file from any calendar; pick which events become tasks |
+| Subscribe to a calendar link | 🟡 | **Asked for Dec 2026.** Paste a private `.ics` link (Google, Outlook and iCloud all offer one) and it refreshes on a schedule. Works without Google's review, so it could ship before the Google connection. The link is a secret: store it encrypted, fetch it on the server, and block internal addresses |
+| Make tasks from an event | 🟡 | **Asked for Dec 2026.** "Plan this" on an event suggests the tasks it takes. Built-in checklists first (trip, party, move, interview, doctor); AI for everything else (phase 6). Nothing is added until the person picks what to keep |
 | Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus). Builds on the read-only connection above |
 | Outlook and Teams calendar | 🟡 | Microsoft Graph (Plus) |
 | iCloud calendar | 🔴 | No web API; use a subscription link, or the device calendar in the phone app |
@@ -156,9 +159,9 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Web push notifications | 🟡 | iPhone only after "Add to Home Screen" |
+| Web push notifications | 🟡 | **Asked for Dec 2026.** Needs a service worker, permission asked at the right moment (never on first load), and a stored subscription per device; reuses the email reminders' scheduler. iPhone only after "Add to Home Screen" |
 | Own sender for sign-in emails | 🟢 | **In progress.** Supabase's built-in sender is for testing (a few emails an hour, and only to the project's team). Trying Gmail SMTP from a dedicated account first; if Google keeps refusing it, a domain plus Resend. See `docs/PHASE-1.md` |
-| Email reminders | 🟢 | Resend (3,000 free a month) |
+| Email reminders | 🟢 | **Built** (Dec 2026), waiting to be switched on: "Email me" on a task, when it's due, an hour or a day before. Branded email with the task and a button that opens it. Resend's free plan is 100 a day, shared with sign-in codes, so reminders stop at 10 a day per person and 60 in total |
 | Reminder levels and quiet hours, time zones | 🟡 | Scheduled server jobs |
 
 ### Phase 6: AI
@@ -169,6 +172,13 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Free, on-device | Browser built-in AI in desktop Chrome (support still changing); Apple's on-device AI in the iPhone app | 🟡 |
 | Free, small daily allowance (you fund it) | Paragraph or pasted email → tasks; short task break-downs | 🟡 |
 | Connected account or Plus | Chat helper, smart packing lists with weather, budget shopping picks, dream interpretation, long summaries, screenshot → tasks | 🟡 |
+
+**Asked for Dec 2026.** Both need their own mockup and plan first.
+
+| Feature | Ease | Notes |
+|---|---|---|
+| Break it down (inspired by Goblin Tools) | 🟡 | A button on any task suggests the steps, with a "how small?" slider. **Explain** opens a guide: what you need (tools, parts, time), the steps, and tips. Example: "Build IKEA bed" → tools, build order, "get a second person for the frame". Answers link to the sources they used, the maker's own manual comes first, and safety-critical jobs (electrics, gas, medicine) say to use a professional. Our own design and wording, not a copy. Needs subtasks (phase 2) |
+| Trip packing list | 🟡 | "Pack for Costa Rica" reads the trip from the calendar (San José on Feb 20, Manuel Antonio Feb 22 to 27) and suggests what and how much, from the length, the places' weather and the plans. No activities on the calendar: clothes for the weather, with spare changes. Choose **Standard**, **Light packer** (wash and re-wear) or **I'll try my luck** (bare minimum, with a wink). Open-Meteo covers a forecast up to about 16 days out and typical weather before that. The quantity rules work without AI; AI adds activity-specific items |
 
 - Users connect their own AI through **OpenRouter sign-in** (one click) or by **pasting an API key** (OpenAI, Anthropic, Google AI Studio). Paid ChatGPT, Claude or Gemini subscriptions can't be used by other apps.
 - Default model: Claude Opus 5.5. Claude Haiku 5.5 is an option for simple, high-volume jobs to cut costs.
@@ -249,9 +259,10 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Feature | Ease | Notes |
 |---|---|---|
-| iOS and Android builds | 🟡 | EAS; Apple account $99/year |
+| Test versions: TestFlight and Google Play internal testing | 🟡 | **Asked for Dec 2026.** Expo already builds native apps, so there's no wrapper to add: EAS Build, then TestFlight and Play's internal track. Needs an Apple Developer account ($99 a year) and a Google Play account ($25 once; new personal accounts must run a closed test before going public). Also needs phone sign-in links, "Sign in with Apple", and phone versions of the note formatting and microphone |
+| iOS and Android in the stores | 🟡 | After testing: store pages, screenshots, privacy forms, review |
 | Phone push notifications, device calendar, on-device voice | 🟡 | |
-| Home-screen widgets | 🔴 | |
+| Home-screen widgets | 🔴 | **Asked for Dec 2026.** Today's tasks with check-off, and quick add. Written natively per platform, so it comes after the test builds. On the web, the pop-out window (phase 10) is the closest thing |
 | Location reminders ("when I get to the store") | 🔴 | |
 
 ---

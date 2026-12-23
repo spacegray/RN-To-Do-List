@@ -43,10 +43,11 @@
     <tr><td>Your email address</td><td>When you create an account</td><td>To sign you in and send sign-in codes</td></tr>
     <tr><td>Your name and profile photo</td><td>Only if you sign in with Google (or GitHub, when offered)</td><td>To show who's signed in. You can change the name in the app</td></tr>
     <tr><td>What you create: lists, tasks, notes, calculator tapes, reminder times, and settings such as theme and colours</td><td>When you're signed in</td><td>To keep it in sync across your devices</td></tr>
+    <tr><td>Email reminders: which tasks, how long before, and your time zone</td><td>Only when you turn on "Email me" for a task</td><td>To send you that reminder. The email contains the task's name, its list and when it's due</td></tr>
     <tr><td>Sign-in records: time, IP address and browser type</td><td>When you sign in</td><td>Kept by our database provider for security and to stop abuse</td></tr>
     <tr><td>Basic request logs: IP address and pages loaded</td><td>When you visit the site</td><td>Kept briefly by our hosting provider to run and protect the site</td></tr>
   </table>
-  <p>In the demo, without an account, Plan &amp; Figure saves everything in your browser's or phone's own storage, and none of what you create leaves your device. If you then sign in, we ask whether to add it to your account. Signing out clears your account's lists, tasks, notes, calculations and colors from the device; they stay in your account. We don't use advertising or tracking cookies, and we don't run analytics.</p>
+  <p>In the demo, without an account, Plan &amp; Figure saves everything in your browser's or phone's own storage, and none of what you create leaves your device, unless you use voice typing (see section 4). If you then sign in, we ask whether to add it to your account. Signing out clears your account's lists, tasks, notes, calculations and colors from the device; they stay in your account. We don't use advertising or tracking cookies, and we don't run analytics.</p>
 
   <h2>3. Google sign-in</h2>
   <p>If you choose "Continue with Google", Google shares your name, email address and profile photo with Plan &amp; Figure, and nothing else: no contacts, no files, no calendar. We use them only to create and show your account. We don't use Google data for advertising, don't sell it, and don't use it to train AI models. Opening Plan &amp; Figure while you're signed out loads Google's sign-in button, so Google can see that request. You can remove Plan &amp; Figure's access at any time from your Google Account.</p>
@@ -55,10 +56,12 @@
   <p>We use a small number of providers, only to run Plan &amp; Figure:</p>
   <ul>
     <li><strong>Supabase</strong>: database, sign-in, and sign-in emails. Servers in the United States (Ohio).</li>
+    <li><strong>Resend</strong>: delivers our emails (sign-in codes and the reminders you ask for), so it handles your email address and what the email says.</li>
     <li><strong>Vercel</strong>: hosts the website.</li>
     <li><strong>Frankfurter</strong> (frankfurter.dev): publishes the exchange rates. When you open the currency converter, your device asks it for the day's rates, so it sees your IP address as any website does. The amounts and currencies you convert are never sent.</li>
     <li><strong>Google</strong>, and <strong>GitHub</strong> when offered: only if you choose to sign in with them.</li>
   </ul>
+  <p><strong>Voice typing.</strong> When you tap the microphone, your browser turns your speech into text. Depending on the browser, it may send the audio to its maker (such as Apple, Google or Microsoft) to do that, under that company's privacy policy. Plan &amp; Figure never receives or stores the audio, only the words, which are treated like anything you type.</p>
   <p>We don't sell your personal information or share it for advertising. We would only disclose it if the law requires us to.</p>
 
   <h2>5. How long we keep it</h2>

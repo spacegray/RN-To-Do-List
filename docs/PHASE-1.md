@@ -296,3 +296,13 @@ name `daypad.vercel.app` are kept as they were done.
 - [ ] Google Cloud → Branding, then submit for verification: consent screen name **Plan & Figure**, homepage and privacy/terms links on the new domain, authorized domain `planandfigure.com`, and the new logo (`assets/brand/google-logo-120.png`).
 - [ ] Google Search Console: add and verify `https://planandfigure.com/`.
 - [ ] LinkedIn Post Inspector: refresh the new link preview.
+
+## Turning on email reminders
+
+Built and tested locally on the `mobile-toolbars` branch. Until these steps are done, "Email me" stays hidden for signed-in people.
+
+- [ ] Apply the migration `20261223120000_email_reminders.sql` to the live database.
+- [ ] Deploy the `send-reminders` function (no JWT check: it has its own secret).
+- [ ] Function secrets: `REMINDERS_SECRET` (random) and `RESEND_API_KEY` (a sending-only Resend key for `planandfigure.com`, typed into the Supabase dashboard by its owner).
+- [ ] Vault secrets: `reminders_url` (`https://vyuacpvdltolbeqzemiu.supabase.co/functions/v1/send-reminders`) and `reminders_secret` (the same random value).
+- [ ] Send one to yourself: a task due in a few minutes, "Email me" set to when it's due.
