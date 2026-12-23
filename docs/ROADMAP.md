@@ -44,8 +44,8 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Feature | Ease | Notes |
 |---|---|---|
 | Balloon cluster at the top drifts away from the mouse | 🟢 | **Built** (Dec 2026). Each balloon floats on its own and comes back. They stay still for people who ask for less motion |
-| Screen saver button: the landing background, moving, with only the enter button | 🟢 | **Built** (Dec 2026). It hides the screen but does not lock it. Reminder banners wait until you are back |
-| Notepad and calculator icons with the "&" logo at the top left | 🟢 | **Built** (Dec 2026). The "&" in front, a taller notepad behind on the left, a shorter calculator on the right. Tablet and desktop; phones keep the "&" alone |
+| Screen saver button: the landing background, moving, with only a way back in | 🟢 | **Built** (Dec 2026). It hides the screen but does not lock it. Reminder banners wait until you are back |
+| Notepad and calculator icons with the "&" logo at the top left | 🟢 | **Built** (Dec 2026). Three keys in a row: notepad, "&", calculator. Also on the screen saver's button. Tablet and desktop; phones keep the "&" alone |
 
 **Batch 3: password on notes** 🔴
 

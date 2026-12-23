@@ -146,7 +146,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.brand}>
-          {phone ? (width >= 350 || !left ? <AmpKey size={30} /> : null) : <LogoCluster size={30} />}
+          {phone ? (width >= 350 || !left ? <AmpKey size={30} /> : null) : <LogoCluster size={28} edge={c.mode === 'dark' ? c.edge : undefined} />}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>

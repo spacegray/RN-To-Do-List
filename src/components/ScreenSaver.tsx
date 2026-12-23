@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, FadeIn, FadeOut, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { FloatingOrb, ORBS } from './Orbs';
+import { LogoCluster } from './LogoCluster';
 import { heroPoints } from './HeroPanel';
 import { font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
@@ -57,7 +58,8 @@ export function ScreenSaver() {
         {ORBS.map((o, i) => <FloatingOrb key={i} orb={o} i={i} out={still} drift={drift} px={px} py={py} reduce={reduce} wander={wander} />)}
       </View>
       <Bouncy ref={enter} accessibilityRole="button" accessibilityLabel="Enter: back to the app" onPress={close} style={styles.enter}>
-        <Text style={styles.enterText}>Enter →</Text>
+        <LogoCluster size={38} />
+        <Text style={styles.arrow}>→</Text>
       </Bouncy>
     </Animated.View>
   );
@@ -65,6 +67,6 @@ export function ScreenSaver() {
 
 const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFill, zIndex: 100, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  enter: { minHeight: 58, paddingHorizontal: 32, borderRadius: 29, borderWidth: 2, borderColor: palette.ink, backgroundColor: palette.lime, justifyContent: 'center', boxShadow: `4px 4px 0px ${palette.ink}` },
-  enterText: { fontFamily: font.black, fontSize: 19, color: palette.ink },
+  enter: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 24, borderRadius: 32, borderWidth: 2, borderColor: palette.ink, backgroundColor: palette.lime, justifyContent: 'center', boxShadow: `4px 4px 0px ${palette.ink}` },
+  arrow: { fontFamily: font.black, fontSize: 26, lineHeight: 32, color: palette.ink },
 });
