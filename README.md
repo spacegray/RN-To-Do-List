@@ -63,6 +63,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Full screen.** Tasks and notes can fill the whole window. In a list, tap any empty line to write and press Enter for the next one. Esc goes back.
 - **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
+- **Locked notes.** Lock a note with a password and it's encrypted on your device (AES-256-GCM, the key wrapped with PBKDF2) before it's saved or synced, so the database never holds readable text. One password covers every locked note, with a one-time recovery code in case it's forgotten. Notes lock again on Lock now, the screen saver, signing out, or 5 minutes away. Titles stay readable. Web only for now.
 - **Pin, search, delete with Undo.** Pinned notes stay on top. Search is case and accent insensitive and also searches inside saved calculations. An empty new note is discarded when you close it.
 
 ### Across the app
@@ -158,7 +159,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-143 unit tests cover note formatting, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+151 unit tests cover note formatting, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

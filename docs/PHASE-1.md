@@ -306,3 +306,8 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 - [ ] Function secrets: `REMINDERS_SECRET` (random) and `RESEND_API_KEY` (a sending-only Resend key for `planandfigure.com`, typed into the Supabase dashboard by its owner).
 - [ ] Vault secrets: `reminders_url` (`https://vyuacpvdltolbeqzemiu.supabase.co/functions/v1/send-reminders`) and `reminders_secret` (the same random value).
 - [ ] Send one to yourself: a task due in a few minutes, "Email me" set to when it's due.
+
+### Locked notes: before they go live
+
+- [ ] Apply the migration `20261223170000_locked_notes.sql` to the live database first. Without it, syncing notes fails for everyone who is signed in.
+- [ ] `supabase db push` also applies `20261223120000_email_reminders.sql`, which is still waiting: decide on both together, or apply this one alone.
