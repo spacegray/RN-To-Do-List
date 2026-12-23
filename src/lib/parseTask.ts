@@ -11,6 +11,7 @@ export type ParsedTask = { title: string; due: number | null; tag: string | null
 const B = String.raw`(?<![\p{L}\p{N}_'’@/.:#-])`;
 const A = String.raw`(?![\p{L}\p{N}_'’@/])`;
 const TIME = new RegExp(`${B}(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)${A}|${B}(?:at\\s+)?([01]?\\d|2[0-3]):([0-5]\\d)${A}`, 'iu');
+const NOON = new RegExp(`${B}(?:12\\s+)?noon${A}`, 'iu'); // "noon", "12 noon"; not "afternoon"
 const DAY = new RegExp(`${B}(today|tonight|tomorrow|tmrw)${A}`, 'iu');
 // "Friday", "on fri", "next Monday". "sat" and "sun" are also ordinary words, so they need "on" or "next" in front.
 const WEEKDAY = new RegExp(`(?:${B}(on|next|this)\\s+)?${B}(sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)${A}\\.?`, 'iu');
@@ -94,6 +95,8 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   }
 
   let typedTime = false;
+  const noon = text.match(NOON);
+  if (noon && !isTopic(text, noon) && !TIME.test(text)) text = text.replace(NOON, '12pm');
   const m = text.match(TIME);
   if (m) {
     let h: number;
