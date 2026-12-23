@@ -86,6 +86,9 @@ test('the phone version fits a phone screen and keeps the same boxes', async () 
   const names = back.getForm().getFields().map((f) => f.getName());
   assert.equal(names.filter((n) => n.startsWith('task.')).length, 3 + 5);
   assert.equal(names.filter((n) => n.startsWith('line.')).length, 5 + 5);
+  // an empty line sits between entries: boxes are two lines apart, plus one for each line of details
+  const boxes = [1, 2, 3, 4].map((n) => back.getForm().getCheckBox(`task.${n}`).acroField.getWidgets()[0].getRectangle().y);
+  assert.deepEqual(boxes.slice(1).map((y, i) => Math.round((boxes[i] - y) / 30)), [3, 3, 2]);
   // a long list carries on over more sheets, with every task still there
   const many = Array.from({ length: 40 }, (_, i) => ({ ...today, title: `Task ${i + 1} with a name that wraps onto another line` }));
   const long = await toPdf({ ...doc, notes: [], lists: [{ ...doc.lists[0], tasks: many }] }, fonts, { ...look, paper: 'phone' });

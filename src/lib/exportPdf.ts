@@ -26,15 +26,16 @@ const PRINT = {
   row: 24, lift: 7, key: 30, brand: 15, date: 11, title: 21, side: 10.5, task: 13, small: 9.5, body: 12.5, bodySmall: 10.5, bodyLarge: 17, mono: 11, more: 12,
   box: 14, drop: 2.6, dot: 7, stroke: 1.4, field: 12, page: 9.5, button: 11, spare: 10,
 };
+/** `body` is the size for words the writer left alone; Small and Large, picked in the note, step down and up from it. */
 const PHONE: typeof PRINT = {
-  row: 34, lift: 10, key: 38, brand: 19, date: 16, title: 30, side: 16, task: 19, small: 15.5, body: 18, bodySmall: 15, bodyLarge: 23, mono: 16, more: 16,
-  box: 24, drop: 5, dot: 10, stroke: 2, field: 17, page: 14, button: 17, spare: 5,
+  row: 30, lift: 9, key: 38, brand: 19, date: 15, title: 28, side: 15, task: 17, small: 14, body: 17, bodySmall: 14, bodyLarge: 21, mono: 15, more: 15,
+  box: 22, drop: 5, dot: 9, stroke: 2, field: 16, page: 14, button: 17, spare: 5,
 };
 
 /** Where things sit on the sheet, from the page's bottom left. */
 function frame(paper: Paper) {
   if (paper === 'phone') {
-    const W = 390, rows = 19, bottom = 68, headY = bottom + rows * PHONE.row, H = headY + 78;
+    const W = 390, rows = 22, bottom = 68, headY = bottom + rows * PHONE.row, H = headY + 78;
     return { ...PHONE, phone: true, W, H, left: 0, right: W, top: H, headY, rows, bottom, margin: 14, text: 65, end: W - 16, link: { x: W / 2 - 100, y: 15, w: 200, h: 40 } };
   }
   const [W, H] = paper === 'letter' ? [612, 792] : [595, 842];
@@ -235,6 +236,9 @@ export async function toPdf(d: ExportDoc, bytes: PdfFonts, look: PdfLook): Promi
     });
   };
 
+  /** On a phone, an empty line sets each entry apart from the one above. At the foot of a sheet there's no need. */
+  const gap = () => { if (f.phone && row < f.rows) row++; };
+
   let box = 0;
   const checkbox = (base: number, label: string, on: boolean) => {
     const c = form.createCheckBox(`task.${++box}`);
@@ -244,7 +248,9 @@ export async function toPdf(d: ExportDoc, bytes: PdfFonts, look: PdfLook): Promi
   };
   /** Empty lines to type on. They use the PDF viewer's own Helvetica, which has every letter and adds no size. */
   const spareLines = (x: number, tick: boolean) => {
-    for (let i = 0; i < f.spare && row < f.rows - 1; i++) {
+    for (let i = 0; i < f.spare; i++) {
+      if (tick) gap();
+      if (row >= f.rows - 1) break;
       const base = nextRow();
       if (tick) checkbox(base, 'New task done', false);
       const t = form.createTextField(`line.${++box}`);
@@ -257,7 +263,8 @@ export async function toPdf(d: ExportDoc, bytes: PdfFonts, look: PdfLook): Promi
   for (const l of d.lists) {
     const done = l.tasks.filter((t) => t.done).length;
     start(l.name, l.tasks.length ? `${done} of ${l.tasks.length}${f.phone ? '' : ' done'}` : 'No tasks yet', hex(look.swatch(l.color)));
-    for (const t of l.tasks) {
+    for (const [n, t] of l.tasks.entries()) {
+      if (n) gap();
       const title: Run = { text: t.title, font: regular, size: f.task, color: INK };
       // the small print. On a phone: a line of its own, with the due date in bold
       const more: Run[] = f.phone
