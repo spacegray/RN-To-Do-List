@@ -1,4 +1,4 @@
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 type P = { size?: number; color: string };
 
@@ -216,6 +216,23 @@ export function BackIcon({ size = 20, color }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M15 5l-7 7 7 7" />
+    </Svg>
+  );
+}
+
+export function Dots({ size = 20, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <Circle cx={5} cy={12} r={2.2} /><Circle cx={12} cy={12} r={2.2} /><Circle cx={19} cy={12} r={2.2} />
+    </Svg>
+  );
+}
+
+export function Mic({ size = 20, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
+      <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
     </Svg>
   );
 }

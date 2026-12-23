@@ -140,7 +140,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                 autoFocus={!compact}
                 returnKeyType="done"
                 accessibilityLabel="Task name"
-                style={[type.body, styles.input, { color: c.ink, borderColor: c.violet }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+                style={[type.entry, styles.input, { color: c.ink, borderColor: c.violet }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
               />
               {metaLine}
               {open ? (
@@ -173,7 +173,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                 else setEditing(true);
               }}
             >
-              <Text style={[type.body, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
+              <Text style={[type.entry, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
                 {task.title}
               </Text>
               {metaLine}
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   tick: { color: '#fff', fontSize: 15, fontFamily: font.black, lineHeight: 18 },
   body: { flex: 1, minHeight: 36, justifyContent: 'center' },
   // 16 px: anything smaller makes iPhones zoom in on the field
-  input: { borderBottomWidth: 2, paddingVertical: 4, fontSize: 16 },
+  input: { borderBottomWidth: 2, paddingVertical: 4 },
   closeHit: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   // the buttons also use the space under the close arrow
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, marginRight: -36 },

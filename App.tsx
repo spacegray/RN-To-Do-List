@@ -17,8 +17,8 @@ import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400R
 import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
 
 import { Backdrop } from './src/components/Backdrop';
-import { TabBar } from './src/components/TabBar';
-import { Footer, FooterToggle, FOOTER_H } from './src/components/Footer';
+import { BAR_H, BAR_H_CLOSED, BottomBar } from './src/components/BottomBar';
+import { Footer, FOOTER_H } from './src/components/Footer';
 import { Landing } from './src/components/Landing';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
@@ -90,6 +90,7 @@ function Shell() {
 
   const Screen = tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
   const footerOpen = useUI((s) => s.footerOpen);
+  const barHidden = useUI((s) => s.barHidden);
   const fullPad = useUI((s) => s.fullPad) && tab === 'tasks';
   // whoever comes in next doesn't find a sheet about the last person's list open
   useEffect(() => { if (landing) useListSheets.getState().close(); }, [landing]);
@@ -115,10 +116,7 @@ function Shell() {
         >
           <Screen />
         </Animated.View>
-        <View style={[styles.tabs, wide && styles.tabsWide, fullPad && styles.gone]}>
-          <View style={{ flex: 1 }}><TabBar /></View>
-          <FooterToggle />
-        </View>
+        <View style={fullPad && styles.gone}><BottomBar wide={wide} /></View>
       </View>
       <View ref={footer} style={fullPad && styles.gone}><Footer inset={footerInset} /></View>
       <NoteEditorHost />
@@ -133,7 +131,7 @@ function Shell() {
       {landing ? <Landing /> : null}
       {/* above the landing too: signing in starts there */}
       <AccountSheetHost />
-      <Toast bottom={landing || fullPad ? insets.bottom + 16 : 60 + 18 + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
+      <Toast bottom={landing || fullPad ? insets.bottom + 16 : (barHidden ? BAR_H_CLOSED : BAR_H) + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       <HelpTour />
       <ThemeReveal />
       <ReminderWatcher />
@@ -169,7 +167,5 @@ const styles = StyleSheet.create({
   columnWide: { maxWidth: 1360 },
   columnFull: { maxWidth: '100%' },
   gone: { display: 'none' },
-  tabsWide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   screen: { flex: 1, overflow: 'hidden', marginBottom: 10 },
-  tabs: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 18 },
 });

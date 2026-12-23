@@ -1,10 +1,11 @@
 import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputInstance } from 'react-native';
 import { useTheme } from '../theme/useTheme';
+import { appendSpoken } from '../lib/speechText';
 import { font } from '../theme/tokens';
 import type { NoteFormat } from '../lib/noteFormat';
 
-export type NoteBodyHandle = { /** cursor after the last character */ focusEnd: () => void };
+export type NoteBodyHandle = { /** cursor after the last character */ focusEnd: () => void; /** put words where the cursor is */ insert: (text: string) => void };
 export type NoteBodyProps = {
   body: string;
   format: NoteFormat | null | undefined;
@@ -34,7 +35,8 @@ export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): 
       if (Platform.OS === 'web') (input.current as unknown as HTMLTextAreaElement | null)?.setSelectionRange(end, end);
       else input.current?.setSelection(end, end);
     },
-  }), [body.length]);
+    insert: (text) => onChange({ body: appendSpoken(body, text) }),
+  }), [body, onChange]);
   return (
     <TextInput
       value={body}
@@ -51,5 +53,5 @@ export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): 
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, minHeight: LINE * 3, fontFamily: font.medium, fontSize: 17, lineHeight: LINE, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
+  body: { flex: 1, minHeight: LINE * 3, fontFamily: font.medium, fontSize: 18, lineHeight: LINE, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
 });

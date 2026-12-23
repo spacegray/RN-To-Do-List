@@ -21,6 +21,7 @@ export function NoteBody({ ref, ...props }: NoteBodyProps) {
   const waiting = useRef(false);
   useImperativeHandle(ref, () => ({
     focusEnd: () => { if (inner.current) inner.current.focusEnd(); else waiting.current = true; },
+    insert: (text) => inner.current?.insert(text),
   }), []);
   // asked to focus before the editor had arrived: do it when it does
   const attach = (h: NoteBodyHandle | null) => {

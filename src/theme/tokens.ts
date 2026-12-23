@@ -59,10 +59,12 @@ export const font = {
 
 export const type = {
   hero: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1 },
-  title: { fontFamily: font.black, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
-  body: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20 },
-  small: { fontFamily: font.medium, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: font.mono, fontSize: 11, lineHeight: 14, letterSpacing: 1, textTransform: 'uppercase' as const },
+  title: { fontFamily: font.black, fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
+  /** what people write: task names, note text */
+  entry: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: font.semibold, fontSize: 16, lineHeight: 22 },
+  small: { fontFamily: font.medium, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: font.mono, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase' as const },
 } as const;
 
 /** Motion: one spring and two durations, so every animation feels related. */
@@ -73,6 +75,9 @@ export const motion = {
 } as const;
 
 export const minTap = 44;
+
+/** Narrower than this, tools move behind the ··· button. */
+export const PHONE = 600;
 
 /** List colours (the keys are stored in the database). `ink` is the readable text colour on top of each. */
 const LIST_SWATCH = {

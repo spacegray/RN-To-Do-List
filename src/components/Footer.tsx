@@ -24,8 +24,8 @@ function useFooterProgress() {
   return { open, p };
 }
 
-/** Citron arrow beside the tab bar. Points up when closed, down when open. */
-export function FooterToggle() {
+/** Citron arrow beside the tab bar. Points up when closed, down when open; `small` when it's all that's left of the bar. */
+export function FooterToggle({ small = false }: { small?: boolean }) {
   const c = useTheme();
   const toggle = useUI((s) => s.toggleFooter);
   const { open, p } = useFooterProgress();
@@ -33,10 +33,10 @@ export function FooterToggle() {
   return (
     <Bouncy
       accessibilityRole="button"
-      accessibilityLabel={open ? 'Hide credits' : 'Show credits'}
-      aria-expanded={open}
+      accessibilityLabel={small ? 'Show the tab bar' : open ? 'Hide credits' : 'Show credits'}
+      aria-expanded={small ? false : open}
       onPress={toggle}
-      style={[styles.toggle, { backgroundColor: c.lime, borderColor: c.edge }]}
+      style={[styles.toggle, small && styles.toggleSmall, { backgroundColor: c.lime, borderColor: c.edge }]}
     >
       <Animated.View style={spin}><ChevronUp color={c.onLime} /></Animated.View>
     </Bouncy>
@@ -111,4 +111,5 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', gap: 8 },
   link: { width: 44, height: 44, borderRadius: 22, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 54, height: 54, borderRadius: 27, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  toggleSmall: { height: 34 },
 });

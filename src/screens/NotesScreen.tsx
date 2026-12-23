@@ -22,7 +22,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
       <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open note ${note.title || 'Untitled'}`}
         style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }]}>
         <View style={styles.cardTop}>
-          <Text style={[type.title, { color: c.ink, fontSize: 18, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
+          <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
           {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
         </View>
         <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.calc ? 'From Calc · ' : ''}{when}</Text>
@@ -34,7 +34,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
             {note.calc.length > 3 ? <Text style={[styles.calcLine, { color: c.muted }]}>+ {note.calc.length - 3} more</Text> : null}
           </View>
         ) : null}
-        {note.body ? <Text style={[type.small, { color: c.ink, fontSize: 14, lineHeight: 20 }]} numberOfLines={3}>{note.body}</Text> : null}
+        {note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={3}>{note.body}</Text> : null}
         {note.reminder ? (
           <View style={[styles.rem, { backgroundColor: note.fired ? c.cardAlt : c.lime, borderColor: c.edge }]}>
             <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>⏰ {formatDue(note.reminder)}</Text>
@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 8 },
-  calcLine: { fontFamily: font.mono, fontSize: 12.5, lineHeight: 19 },
+  calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 21 },
   rem: { alignSelf: 'flex-start', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 10 },
-  remText: { fontFamily: font.bold, fontSize: 12 },
+  remText: { fontFamily: font.bold, fontSize: 13 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24 },
 });

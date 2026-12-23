@@ -4,7 +4,9 @@ import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, St
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
-import { Header } from '../components/Header';
+import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction } from '../components/Header';
+import { MicButton } from '../components/MicButton';
+import { appendSpoken } from '../lib/speechText';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
 import { ListDot, ShelfBody, TextLink, useListSheets } from '../components/Shelf';
@@ -30,7 +32,7 @@ function greeting(d = new Date()) {
   return h < 5 ? 'Up late.' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
 }
 
-function Progress({ value, narrow }: { value: number; narrow: boolean }) {
+function Progress({ value, slim = false }: { value: number; slim?: boolean }) {
   const c = useTheme();
   const heroFill = useUI((s) => s.heroFill); // in light mode the bar takes the colors picked in the color panel
   const barColors = c.mode === 'dark' ? c.gradient : (heroFill as unknown as readonly [string, string, ...string[]]);
@@ -44,7 +46,7 @@ function Progress({ value, narrow }: { value: number; narrow: boolean }) {
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
-      style={[styles.track, narrow && { marginTop: 10 }, { borderColor: c.edge, backgroundColor: c.card }]}
+      style={[styles.track, slim && styles.trackSlim, { borderColor: c.edge, backgroundColor: c.card }]}
     >
       <Animated.View style={[styles.fill, fill]}>
         <LinearGradient colors={barColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
@@ -125,7 +127,6 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const onMoveTask = useCallback((id: string) => useListSheets.getState().openMove([id]), []);
   const win = useWindowDimensions();
-  const short = !wide && win.height < 640;
   const tiny = !wide && win.width < 350;
   // leaving a list ends select mode (derived during render, so there's no extra pass)
   const [selFor, setSelFor] = useState(listId);
@@ -152,6 +153,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const pieces = whole ? [text.trim()] : split;
   const [focused, setFocused] = useState(false);
   const composer = useRef<TextInputInstance>(null);
+  /** what was in the field when the microphone was tapped; spoken words go after it */
+  const spokenAfter = useRef('');
   const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
   // "Keep as typed": save the words as written, without the date read from them (resets once the field is empty)
   const [asTyped, setAsTyped] = useState(false);
@@ -291,19 +294,18 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const endSelect = () => { setSelecting(false); setPicked([]); };
   const allPicked = list.length > 0 && list.every((t) => picked.includes(t.id));
 
+  const tool = (run: () => void) => () => { useUI.getState().setTools(false); run(); };
   const menu = (run: () => void) => () => { setMenuOpen(false); run(); };
   const lists = useLists.getState();
   const menuItems: { label: string; danger?: boolean; run: () => void }[] = current ? [
-    // the smallest phones have no room for its button
-    ...(tiny ? [{ label: 'Select tasks', run: () => setSelecting(true) }] : []),
     { label: 'Edit list', run: () => useListSheets.getState().openEditor(current.id) },
     { label: 'Duplicate', run: () => { const r = lists.duplicate(current.id); showToast({ message: r.ok ? `Copied "${current.name}"` : r.reason }); } },
-    { label: 'Save to shelf', run: () => {
+    { label: wide ? 'Save to shelf' : 'To shelf', run: () => {
       const r = useLists.getState().archive(current.id);
       if (r.ok) useUI.getState().flashShelf(current.id);
       showToast(r.ok ? { message: `"${current.name}" is on the shelf`, action: { label: 'Undo', run: () => useLists.getState().restore(current.id) } } : { message: r.reason });
     } },
-    { label: 'Delete list', danger: true, run: () => {
+    { label: wide ? 'Delete list' : 'Delete', danger: true, run: () => {
       const r = useLists.getState().remove(current.id);
       showToast(r.ok ? { message: `Deleted "${current.name}" and its ${total === 1 ? 'task' : 'tasks'}`, action: { label: 'Undo', run: useLists.getState().undoRemove } } : { message: r.reason });
     } },
@@ -360,7 +362,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               setText(v);
             }}
             onSubmitEditing={submit}
-            placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
+            placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
             placeholderTextColor={full ? c.muted : field.hint}
             autoFocus={full}
             onFocus={() => setFocused(true)}
@@ -404,6 +406,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <Text style={[styles.title, !wide && styles.titleNarrow, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
             {wide ? null : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
           </Pressable>
+          {wide ? (<>
           <Bouncy accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
             style={[styles.iconPill, { borderColor: c.edge, backgroundColor: c.card }]}>
             <CalendarIcon size={16} color={c.ink} />
@@ -413,17 +416,18 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <Expand size={16} color={c.ink} />
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
-            style={[wide ? [styles.pill, styles.newPill] : styles.iconPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
-            <Text style={[styles.chipText, { color: c.onLime }, !wide && styles.iconText]}>{wide ? '+ List' : '+'}</Text>
+            style={[styles.pill, styles.newPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
+            <Text style={[styles.chipText, { color: c.onLime }]}>+ List</Text>
           </Bouncy>
-          {tiny && !selecting ? null : <Bouncy accessibilityRole="button" accessibilityLabel={selecting ? 'Done selecting' : 'Select tasks'} onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
-            style={[wide || selecting ? styles.pill : styles.iconPill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
-            <Text style={[styles.chipText, { color: selecting ? c.inverseInk : c.ink }, !wide && !selecting && styles.iconText]}>{selecting ? 'Done' : wide ? 'Select' : '✓'}</Text>
-          </Bouncy>}
+          <Bouncy accessibilityRole="button" accessibilityLabel={selecting ? 'Done selecting' : 'Select tasks'} onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
+            style={[styles.pill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
+            <Text style={[styles.chipText, { color: selecting ? c.inverseInk : c.ink }]}>{selecting ? 'Done' : 'Select'}</Text>
+          </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel="List actions" aria-expanded={menuOpen} onPress={() => setMenuOpen(!menuOpen)}
             style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
             <Text style={[styles.chipText, { color: c.ink }]}>···</Text>
           </Bouncy>
+          </>) : (<><MoreButton /><AccountButton /></>)}
           {menuOpen ? (
             <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.menu, { backgroundColor: c.card, borderColor: c.edge, boxShadow: `4px 4px 0px ${c.edge}` }]} role="menu">
               {menuItems.map((m) => (
@@ -434,10 +438,17 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             </Animated.View>
           ) : null}
         </View>
-        <Text style={[type.title, { color: c.violet, marginTop: 2 }]}>{short ? '' : `${greeting()} `}{headline}</Text>
+        {wide ? <Text style={[type.title, { color: c.violet, marginTop: 2 }]}>{greeting()} {headline}</Text> : (
+          <ToolTray more={menuItems.map((m) => <TrayAction key={m.label} label={m.label} danger={m.danger} onPress={tool(m.run)} />)}>
+            <IconButton label="Calendar" onPress={tool(() => useUI.getState().openCalendar('week', now, null))}><CalendarIcon size={20} color={c.ink} /></IconButton>
+            <IconButton label="Select tasks" onPress={tool(() => setSelecting(true))}><Text style={[styles.toolText, { color: c.ink }]}>✓</Text></IconButton>
+            <IconButton label="New list" onPress={tool(() => useListSheets.getState().openEditor())}><Text style={[styles.toolText, { color: c.ink }]}>+</Text></IconButton>
+            <AppTools />
+          </ToolTray>
+        )}
       </View>
       <View style={pad}>
-        {short ? null : <Progress value={total ? done / total : 0} narrow={!wide} />}
+        {wide ? <Progress value={total ? done / total : 0} /> : null}
         {selecting ? (
           // always dark, in both themes: lime and coral links are unreadable on the light bar dark mode would give
           <View style={[styles.selectBar, { backgroundColor: palette.ink }]}>
@@ -450,6 +461,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               showToast({ message: `Deleted ${picked.length} ${picked.length === 1 ? 'task' : 'tasks'}`, action: { label: 'Undo', run: undoBatch } });
               endSelect();
             }}>Delete</TextLink>
+            {wide ? null : <TextLink color={palette.paper} onPress={endSelect}>Done</TextLink>}
           </View>
         ) : (
         <View ref={filtersRef} style={[styles.chips, !wide && styles.chipsNarrow]} accessibilityRole="radiogroup">
@@ -492,6 +504,17 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
       <View style={full ? styles.fullPad : [styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
         <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : { boxShadow: `5px 5px 0px ${c.edge}` }]}>
           <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.pink }]} aria-hidden />
+          {full || wide ? null : (
+            <View style={[styles.strip, { borderColor: c.rule }]}>
+              <Text style={[styles.stripText, { color: c.ink }]} numberOfLines={1}>{total === 0 ? 'A clean slate' : done === total ? 'All done' : `${done} of ${total} done`}</Text>
+              <Progress value={total ? done / total : 0} slim />
+              {/* always the logo's green, whatever colors are picked */}
+              <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" hitSlop={6} onPress={() => useUI.getState().setFullPad(true)}
+                style={[styles.expander, { borderColor: palette.ink, backgroundColor: palette.lime }]}>
+                <Expand size={18} color={palette.ink} />
+              </Bouncy>
+            </View>
+          )}
           <ScrollView
             ref={scroller}
             style={{ flex: 1 }}
@@ -543,6 +566,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             {full ? (<>
               <View style={styles.writeLine}>
                 {input}
+                <MicButton label="Speak a task" size={38} onStart={() => { spokenAfter.current = text; }}
+              onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
                 {text.trim() ? (
                   <Bouncy accessibilityRole="button" accessibilityLabel="Add task" onPress={submit} style={[styles.lineAdd, { backgroundColor: c.coral, borderColor: c.edge }]}>
                     <Text style={[styles.chipText, { color: c.onCoral }]}>Enter ↵</Text>
@@ -554,7 +579,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               <Pressable onPress={() => composer.current?.focus()} accessible={false} tabIndex={-1} style={[styles.restOfPage, Platform.OS === 'web' && ({ cursor: 'text' } as object)]} />
             </>) : null}
           </ScrollView>
-          {full ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
+          {full || !wide ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
             {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.hole, { backgroundColor: c.bg, borderColor: c.edge }]} />)}
           </View>}
         </View>
@@ -563,6 +588,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
         {typedAs}
         <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: `3px 3px 0px ${c.edge}` }]}>
           {input}
+          <MicButton label="Speak a task" size={46} onStart={() => { spokenAfter.current = text; }}
+              onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel="Add task"
@@ -699,7 +726,6 @@ function Panes() {
   if (width < WIDE) {
     return (
       <View style={{ flex: 1 }}>
-        <Header label={date} />
         {calendar ? <View style={[styles.pad, { flex: 1 }]}><CalendarView onOpen={openTask} /></View> : <ListPane wide={false} detailId={null} />}
       </View>
     );
@@ -763,7 +789,7 @@ const styles = StyleSheet.create({
   sheetFull: { borderWidth: 0, borderRadius: 0 },
   sheetScrollFull: { paddingTop: 14, paddingBottom: 0 },
   writeLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 34, paddingRight: 6 },
-  lineInput: { flex: 1, minWidth: 0, height: RULE * 2, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent', fontFamily: font.semibold, fontSize: 17 },
+  lineInput: { flex: 1, minWidth: 0, height: RULE * 2, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent', fontFamily: font.semibold, fontSize: 18 },
   lineAdd: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   previewInline: { position: 'relative', bottom: 0, left: 0, alignSelf: 'flex-start', marginLeft: 34, marginRight: 6, marginBottom: 8, right: 0, maxWidth: '88%', flexShrink: 1 },
   restOfPage: { flexGrow: 1, minHeight: RULE * 5 },
@@ -772,11 +798,10 @@ const styles = StyleSheet.create({
   titleWrap: { marginTop: 10, zIndex: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  title: { fontFamily: font.black, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, flexShrink: 1 },
+  title: { fontFamily: font.black, fontSize: 34, lineHeight: 39, letterSpacing: -0.8, flexShrink: 1 },
   chev: { fontFamily: font.black, fontSize: 18 },
   newPill: { paddingHorizontal: 10 },
-  iconText: { fontSize: 16, lineHeight: 18 },
-  titleNarrow: { fontSize: 26, lineHeight: 30 },
+  titleNarrow: { fontSize: 30, lineHeight: 35 },
   iconPill: { width: 34, height: 34, borderRadius: 17, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
   orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },
@@ -798,7 +823,7 @@ const styles = StyleSheet.create({
   // phones: the pad runs nearly edge to edge, and the drag handles sit in its margin, left of the pink line
   sheetPadNarrow: { paddingLeft: 10, paddingRight: 15, paddingBottom: 4 },
   marginNarrow: { left: 26 },
-  sheetScrollNarrow: { paddingTop: 26, paddingLeft: 2, paddingRight: 6 },
+  sheetScrollNarrow: { paddingTop: 12, paddingLeft: 2, paddingRight: 6 },
   composerNarrow: { paddingLeft: 10, paddingRight: 15 },
   composerWide: { paddingLeft: 0, paddingRight: 5 },
   panes: { flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingTop: 12 },
@@ -817,20 +842,25 @@ const styles = StyleSheet.create({
   lines: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   line: { height: RULE, borderBottomWidth: 1 },
   track: { height: 14, borderWidth: stroke, borderRadius: radius.pill, marginTop: 16, overflow: 'hidden', padding: 0 },
+  trackSlim: { flex: 1, height: 12, marginTop: 0 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 38, paddingRight: 7, borderBottomWidth: 1.5 },
+  stripText: { fontFamily: font.bold, fontSize: 15 },
+  expander: { width: 38, height: 38, borderRadius: 19, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  toolText: { fontFamily: font.black, fontSize: 20, lineHeight: 24 },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.pill, overflow: 'hidden' },
   chips: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 14, flexWrap: 'wrap' },
   chipsNarrow: { gap: 6, marginTop: 10, marginBottom: 10 },
   chipNarrow: { paddingHorizontal: 10, minHeight: 38 },
   chipTiny: { paddingHorizontal: 7 },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
-  chipText: { fontFamily: font.bold, fontSize: 13 },
+  chipText: { fontFamily: font.bold, fontSize: 14 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
-  composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10 },
+  composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10, paddingBottom: 4 },
   preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6, maxWidth: '94%' },
   previewText: { fontFamily: font.bold, fontSize: 12 },
   previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
-  input: { flex: 1, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 16, fontFamily: font.medium, fontSize: 16 },
+  input: { flex: 1, minWidth: 0, height: 46, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 16, fontFamily: font.medium, fontSize: 16 },
   add: { width: 46, height: 46, borderRadius: 23, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   plus: { fontFamily: font.black, fontSize: 28, lineHeight: 30 },
 });

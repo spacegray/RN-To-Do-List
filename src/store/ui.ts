@@ -35,6 +35,12 @@ type UIState = {
   locked: boolean;
   /** using the app without an account (saved) */
   demo: boolean;
+  /** phones: the row of tools behind the ··· button (not saved) */
+  toolsOpen: boolean;
+  setTools: (open: boolean) => void;
+  /** the tab bar is swiped away, leaving its arrow (not saved) */
+  barHidden: boolean;
+  setBarHidden: (hidden: boolean) => void;
   /** the task pad fills the window (not saved) */
   fullPad: boolean;
   setFullPad: (on: boolean) => void;
@@ -69,6 +75,8 @@ type UIState = {
   calendarDay: number | null;
   openCalendar: (view?: 'month' | 'week', at?: number, day?: number | null) => void;
   closeCalendar: () => void;
+  /** the picked day's panel under the calendar: open, or shrunk to its title (not saved) */
+  dayBarOpen: boolean;
   /** a task to light up and scroll to in the list (from the calendar or the week panel) */
   focusTask: string | null;
   setShelfOpen: (open: boolean) => void;
@@ -103,9 +111,13 @@ export const useUI = create<UIState>()(
       seenLanding: false,
       locked: false,
       demo: false,
+      toolsOpen: false,
+      setTools: (toolsOpen) => set({ toolsOpen }),
+      barHidden: false,
+      setBarHidden: (barHidden) => set(barHidden ? { barHidden, footerOpen: false, footerPinned: false } : { barHidden }),
       fullPad: false,
-      setFullPad: (fullPad) => set({ fullPad, footerOpen: false, footerPinned: false }),
-      lock: () => set({ landingOpen: true, locked: true, demo: false, fullPad: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
+      lock: () => set({ landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -124,14 +136,17 @@ export const useUI = create<UIState>()(
       calendarAt: Date.now(),
       calendarDay: null,
       openCalendar: (view, at, day) => set((s) => ({
+        // picking another day opens its panel again
+        dayBarOpen: day != null && day !== s.calendarDay ? true : s.dayBarOpen,
         calendar: view ?? s.calendar ?? 'month', calendarAt: at ?? s.calendarAt, calendarDay: day === undefined ? s.calendarDay : day,
       })),
       closeCalendar: () => set({ calendar: null, calendarDay: null }),
+      dayBarOpen: true,
       focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
-      setTab: (tab) => set({ tab, tourStep: 0, fullPad: false }),
+      setTab: (tab) => set({ tab, tourStep: 0, fullPad: false, toolsOpen: false }),
       setTheme: (theme) => set({ theme }),
-      openTour: () => set({ tourOpen: true, tourStep: 0 }),
+      openTour: () => set({ tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),
       setTourStep: (tourStep) => set({ tourStep }),
       showToast: (t) => set({ toast: { ...t, id: uid() } }),
@@ -148,10 +163,13 @@ export const useUI = create<UIState>()(
       removeHeroCustom: (id) => set((s) => ({ heroCustom: s.heroCustom.filter((c) => c.id !== id) })),
       setHeroPanel: (heroPanelOpen) => set(heroPanelOpen ? { heroPanelOpen, seenColorTip: true } : { heroPanelOpen }),
       closeLanding: () => set({ landingOpen: false, seenLanding: true, locked: false, heroPanelOpen: false }),
-      toggleFooter: () => { const open = !get().footerOpen; set({ footerOpen: open, footerPinned: open }); },
+      toggleFooter: () => {
+        if (get().barHidden) { set({ barHidden: false }); return; } // the first tap brings the tabs back
+        const open = !get().footerOpen; set({ footerOpen: open, footerPinned: open });
+      },
       setFooterFromScroll: (open) => {
         const s = get();
-        if (open && !s.footerOpen) set({ footerOpen: true });
+        if (open && !s.footerOpen && !s.barHidden) set({ footerOpen: true });
         else if (!open && s.footerOpen && !s.footerPinned) set({ footerOpen: false });
       },
     }),

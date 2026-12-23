@@ -4,11 +4,11 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
-import { Bell, Collapse, Expand } from './Icons';
+import { Bell, Collapse, Dots, Expand } from './Icons';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
-import { font, radius, stroke, type } from '../theme/tokens';
+import { font, palette, radius, stroke, type } from '../theme/tokens';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
 import { useEscape } from '../lib/useEscape';
@@ -54,6 +54,9 @@ export function NoteEditor({ id }: { id: string }) {
 
   // full screen: nothing but the page and its formatting bar
   const [full, setFull] = useState(false);
+  // phones: pin and delete, and the reminder choices, stay out of the way until asked for
+  const [more, setMore] = useState(false);
+  const [remind, setRemind] = useState(false);
   useEscape(() => { if (full) setFull(false); else close(); });
 
   const { width, height } = useWindowDimensions();
@@ -81,6 +84,19 @@ export function NoteEditor({ id }: { id: string }) {
           />
   );
 
+  const done = (
+            <Bouncy onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[styles.small, { borderColor: c.edge, backgroundColor: phone ? c.card : c.lime }]}>
+              <Text style={[styles.smallText, { color: phone ? c.ink : c.onLime }]}>Done</Text>
+            </Bouncy>
+  );
+  const expand = (
+            <Bouncy onPress={() => setFull(!full)} accessibilityRole="button" accessibilityLabel={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full}
+              style={phone ? [styles.icon, { borderColor: palette.ink, backgroundColor: palette.lime }] : [styles.small, styles.fullBtn, { borderColor: c.edge, backgroundColor: c.card }]}>
+              {full ? <Collapse size={18} color={phone ? palette.ink : c.ink} /> : <Expand size={18} color={phone ? palette.ink : c.ink} />}
+              {phone ? null : <Text style={[styles.smallText, { color: c.ink }]}>{full ? 'Exit full screen' : 'Full screen'}</Text>}
+            </Bouncy>
+  );
+
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
@@ -94,6 +110,8 @@ export function NoteEditor({ id }: { id: string }) {
         >
           <View style={styles.top}>
             {full ? <View style={{ flex: 1 }}>{title}</View> : (<>
+            {phone ? done : null}
+            {!phone || more ? (<>
             <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
               <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
             </Bouncy>
@@ -101,15 +119,23 @@ export function NoteEditor({ id }: { id: string }) {
               accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
               <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
             </Bouncy>
+            </>) : null}
             </>)}
-            <Bouncy onPress={() => setFull(!full)} accessibilityRole="button" accessibilityLabel={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full}
-              style={[styles.small, styles.fullBtn, { borderColor: c.edge, backgroundColor: c.card }]}>
-              {full ? <Collapse size={16} color={c.ink} /> : <Expand size={16} color={c.ink} />}
-              {phone ? null : <Text style={[styles.smallText, { color: c.ink }]}>{full ? 'Exit full screen' : 'Full screen'}</Text>}
-            </Bouncy>
-            <Bouncy onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[styles.small, { borderColor: c.edge, backgroundColor: c.lime }]}>
-              <Text style={[styles.smallText, { color: c.onLime }]}>Done</Text>
-            </Bouncy>
+            {phone && !full ? (<>
+              <View style={{ flex: 1 }} />
+              <Bouncy onPress={() => setRemind(!remind)} accessibilityRole="button" accessibilityLabel={note.reminder ? `Reminder ${formatDue(note.reminder)}` : 'Remind me'} aria-expanded={remind}
+                style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
+                <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
+              </Bouncy>
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide pin and delete' : 'Pin or delete'} aria-expanded={more}
+                style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
+                <Dots size={18} color={more ? c.onTab : c.ink} />
+              </Bouncy>
+            </>) : null}
+            {phone ? null : expand}
+            {phone && !full ? null : done}
+            {/* phones: the top right corner, always the logo's green */}
+            {phone ? expand : null}
           </View>
 
           {full ? null : title}
@@ -139,7 +165,7 @@ export function NoteEditor({ id }: { id: string }) {
             phone={phone}
           />
 
-          {full ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
+          {full || (phone && !remind) ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips} accessibilityLabel="Reminder">
               {note.reminder ? (
                 <Bouncy onPress={() => setReminder(id, null)} accessibilityRole="button" accessibilityLabel={`Reminder ${formatDue(note.reminder)}. Clear it`}
@@ -172,8 +198,9 @@ const styles = StyleSheet.create({
   fullBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   small: { minHeight: 44, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
-  smallText: { fontFamily: font.bold, fontSize: 13 },
-  title: { paddingVertical: 8 },
+  smallText: { fontFamily: font.bold, fontSize: 14 },
+  icon: { width: 44, height: 44, borderRadius: 22, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  title: { paddingVertical: 8, fontSize: 28, lineHeight: 34 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 8 },
   calcHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 22 },

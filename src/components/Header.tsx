@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type HostInstance } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
 import { useTheme } from '../theme/useTheme';
-import { font, minTap, motion, stroke, type } from '../theme/tokens';
+import { font, minTap, motion, PHONE, stroke, type } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useReveal } from './ThemeReveal';
 import { useTourTarget } from './tour';
-import { Palette, User } from './Icons';
+import { Dots, Palette, User } from './Icons';
 import { Avatar } from './AccountSheet';
 import { useAuth } from '../store/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -51,63 +51,103 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
   );
 }
 
-export function Header({ label, title, accent, left }: { label: string; title?: string; accent?: string; /** shown instead of the label */ left?: ReactNode }) {
+/** Colors, help and the theme switch: always showing on wide screens, behind ··· on phones. */
+export function AppTools() {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
   const openColors = useUI((s) => s.setHeroPanel);
-  const openAccount = useAuth((s) => s.openAccount);
-  const signedIn = useAuth((s) => !!s.session);
-  const authReady = useAuth((s) => s.ready);
   const startReveal = useReveal((s) => s.start);
   const setTheme = useUI((s) => s.setTheme);
   const reduce = useReducedMotion();
   const toggleRef = useRef<HostInstance | null>(null);
   const themeTarget = useTourTarget('theme');
   const isDark = c.mode === 'dark';
-  // On phones there isn't room for the mark, a switch and four buttons.
-  const { width } = useWindowDimensions();
-  const showMark = width >= 440 || !left;
-
   const toggle = () => {
     const next = isDark ? 'light' : 'dark';
     if (reduce || !toggleRef.current) return setTheme(next);
     toggleRef.current.measureInWindow((x, y, w, h) => startReveal({ x: x + w / 2, y: y + h / 2 }, next));
   };
+  return (<>
+    <IconButton label="Colors: pick your colors" onPress={() => { useUI.getState().setTools(false); openColors(true); }}>
+      <Palette size={20} color={c.ink} />
+    </IconButton>
+    <IconButton label="How this works" onPress={openTour}>
+      <Text style={[styles.q, { color: c.ink }]}>?</Text>
+    </IconButton>
+    <IconButton label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={toggle} refCb={(n) => { toggleRef.current = n; themeTarget(n); }}>
+      <SunMoon dark={isDark} />
+    </IconButton>
+  </>);
+}
 
+/** Phones: opens and closes the row of tools. */
+export function MoreButton() {
+  const c = useTheme();
+  const open = useUI((s) => s.toolsOpen);
+  // the tour's "Light and dark" step points here while the switch itself is tucked away
+  const target = useTourTarget('theme');
+  return (
+    <Bouncy ref={open ? undefined : target} accessibilityRole="button" accessibilityLabel={open ? 'Hide tools' : 'Show tools'} aria-expanded={open} hitSlop={4}
+      onPress={() => useUI.getState().setTools(!open)} style={[styles.btn, { borderColor: c.edge, backgroundColor: open ? c.tab : c.card }]}>
+      <Dots size={20} color={open ? c.onTab : c.ink} />
+    </Bouncy>
+  );
+}
+
+/** Phones: the tools themselves, on a row of their own that opens under the title. */
+export function ToolTray({ children, more }: { children: ReactNode; /** a second line of labelled actions */ more?: ReactNode }) {
+  const open = useUI((s) => s.toolsOpen);
+  if (!open) return null;
+  return (
+    <Animated.View entering={FadeInUp.duration(motion.base)} style={styles.tray} accessibilityRole="toolbar">
+      <View style={styles.trayRow}>{children}</View>
+      <View style={styles.trayRow}>
+        {more}
+        <TrayAction label="Hide tabs" a11y="Hide the tab bar" onPress={() => useUI.setState({ toolsOpen: false, barHidden: true, footerOpen: false, footerPinned: false })} />
+      </View>
+    </Animated.View>
+  );
+}
+
+export function TrayAction({ label, a11y, danger, onPress }: { label: string; a11y?: string; danger?: boolean; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Bouncy accessibilityRole="button" accessibilityLabel={a11y ?? label} onPress={onPress} style={[styles.action, { borderColor: c.edge, backgroundColor: c.card }]}>
+      <Text style={[styles.actionText, { color: danger ? c.danger : c.ink }]}>{label}</Text>
+    </Bouncy>
+  );
+}
+
+export function AccountButton() {
+  const c = useTheme();
+  const openAccount = useAuth((s) => s.openAccount);
+  const signedIn = useAuth((s) => !!s.session);
+  const authReady = useAuth((s) => s.ready);
+  if (!isSupabaseConfigured || !authReady) return null;
+  return signedIn ? (
+    <Bouncy accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={4}><Avatar size={minTap} dot /></Bouncy>
+  ) : (
+    <IconButton label="Sign in" onPress={openAccount}><User size={20} color={c.ink} /></IconButton>
+  );
+}
+
+export function Header({ label, title, accent, left }: { label: string; title?: string; accent?: string; /** shown instead of the label */ left?: ReactNode }) {
+  const c = useTheme();
+  const { width } = useWindowDimensions();
+  const phone = width < PHONE;
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <View style={[styles.brand, width < 400 && { gap: 6 }]}>
-          {showMark ? <AmpKey size={30} /> : null}
+        <View style={styles.brand}>
+          {width >= 350 || !left ? <AmpKey size={30} /> : null}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
-        <View style={[styles.icons, width < 400 && { gap: 4 }]}>
-          <IconButton label="Colors: pick your colors" onPress={() => openColors(true)}>
-            <Palette size={20} color={c.ink} />
-          </IconButton>
-          <IconButton label="How this works" onPress={openTour}>
-            <Text style={[styles.q, { color: c.ink }]}>?</Text>
-          </IconButton>
-          <IconButton
-            label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            onPress={toggle}
-            refCb={(n) => { toggleRef.current = n; themeTarget(n); }}
-          >
-            <SunMoon dark={isDark} />
-          </IconButton>
-          {isSupabaseConfigured && authReady ? (
-            signedIn ? (
-              <Bouncy accessibilityRole="button" accessibilityLabel="Your account" onPress={openAccount} hitSlop={4}>
-                <Avatar size={minTap} dot />
-              </Bouncy>
-            ) : (
-              <IconButton label="Sign in" onPress={openAccount}>
-                <User size={20} color={c.ink} />
-              </IconButton>
-            )
-          ) : null}
+        <View style={styles.icons}>
+          {phone ? <MoreButton /> : <AppTools />}
+          <AccountButton />
         </View>
       </View>
+      {phone ? <ToolTray><AppTools /></ToolTray> : null}
       {title ? (
         <Text style={[type.hero, { color: c.ink, marginTop: 14 }]} accessibilityRole="header">
           {title}
@@ -123,6 +163,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   icons: { flexDirection: 'row', gap: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  tray: { gap: 8, marginTop: 10 },
+  trayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  action: { minHeight: 38, paddingHorizontal: 12, borderRadius: 19, borderWidth: stroke, justifyContent: 'center' },
+  actionText: { fontFamily: font.bold, fontSize: 14 },
   btn: { width: minTap, height: minTap, borderRadius: minTap / 2, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   q: { fontFamily: font.black, fontSize: 19, lineHeight: 22 },
   icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },

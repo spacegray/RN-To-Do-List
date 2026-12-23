@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Editor } from '@tiptap/core';
 import { Slice, Fragment } from '@tiptap/pm/model';
 import { changeCase, extensions } from '../lib/noteSchema';
@@ -6,6 +6,8 @@ import { fromDoc, toDoc, type Align, type DocNode } from '../lib/noteFormat';
 import { useEscape } from '../lib/useEscape';
 import { useTheme } from '../theme/useTheme';
 import { font, noteInk, stroke } from '../theme/tokens';
+import { MicButton } from './MicButton';
+import { canListen } from '../lib/speech';
 import { AlignIcon, BackIcon, HighlighterIcon } from './Icons';
 import { LINE, ruled, type NoteBodyProps } from './PlainBody';
 
@@ -22,6 +24,7 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, redraw] = useState(0);
+  const heard = useRef('');
   const [menu, setMenu] = useState<Menu | null>(null);
   const latest = useRef({ body, format, onChange });
   /** what the editor last held, to tell its own edits from ones that arrive from another tab or device */
@@ -68,7 +71,18 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
     editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
   }, [editor, body, format]);
 
-  useImperativeHandle(ref, () => ({ focusEnd: () => { editor?.commands.focus('end'); } }), [editor]);
+  // spoken words go in at the cursor (at the end if the note was never tapped), keeping the formatting there
+  const insert = useCallback((text: string) => {
+    if (!editor || !text) return;
+    const { state } = editor;
+    const { from, to } = state.selection;
+    const before = state.doc.textBetween(Math.max(0, from - 1), from, '\n');
+    editor.view.dispatch(state.tr.insertText(before && !/\s/.test(before) ? ` ${text}` : text, from, to).scrollIntoView());
+  }, [editor]);
+  useImperativeHandle(ref, () => ({
+    focusEnd: () => { editor?.commands.focus('end'); },
+    insert,
+  }), [editor, insert]);
   useEscape(() => setMenu(null), menu != null);
 
   const has = (name: string, attrs?: object) => !!editor?.isActive(name, attrs);
@@ -117,8 +131,22 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
   const hiliteNow = value('hilite') as keyof typeof ink.hilite | null;
   const line = <span className="note-sep" />;
 
+  const [guess, setGuess] = useState('');
+  const written = useRef('');
+  const mic = (
+    <MicButton label="Speak into this note" size={phone ? 40 : 38} onStart={() => { written.current = ''; if (editor && !editor.isFocused && editor.state.selection.to <= 1) editor.commands.setTextSelection(editor.state.doc.content.size); }}
+      onText={({ settled, guess: g }) => {
+        // settled words are written as they come; the rest shows above the bar until it settles
+        if (settled.length > written.current.length) { insert(settled.slice(written.current.length).trim()); written.current = settled; }
+        setGuess(g);
+        heard.current = g;
+      }}
+      onStop={() => { insert(heard.current); heard.current = ''; setGuess(''); }} />
+  );
   const main = (
     <>
+      {mic}
+      {canListen ? line : null}
       {button({ label: 'Bold', on: has('bold'), run: toggle('bold'), show: <span style={{ fontFamily: font.black }}>B</span> })}
       {button({ label: 'Italic', on: has('italic'), run: toggle('italic'), show: <span style={{ fontStyle: 'italic' }}>I</span> })}
       {button({ label: 'Cross out', on: has('strike'), run: toggle('strike'), show: <span style={{ textDecoration: 'line-through' }}>S</span> })}
@@ -142,7 +170,9 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
   // pressing a button must not take the cursor (or a phone's keyboard) away from the text
   const bar = (
     <div role="toolbar" aria-label="Formatting" onMouseDown={(e) => e.preventDefault()} className={phone ? 'note-tools note-phone' : 'note-tools'}>
-      {phone && menu ? null : <div className="note-bar">{main}</div>}
+      {guess ? <div className="note-guess" aria-live="polite">{guess}…</div> : null}
+      {/* kept while a menu is open, so the microphone isn't cut off */}
+      <div className="note-bar" style={phone && menu ? { display: 'none' } : undefined}>{main}</div>
       {choices}
     </div>
   );
@@ -163,7 +193,7 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
 
 const CSS = `
 .note-page { flex: 1 1 0; min-height: ${LINE * 3}px; overflow-y: auto; cursor: text; }
-.note-text { outline: none; min-height: 100%; box-sizing: border-box; color: var(--ink); font: 17px/${LINE}px ${font.medium}; overflow-wrap: anywhere; }
+.note-text { outline: none; min-height: 100%; box-sizing: border-box; color: var(--ink); font: 18px/${LINE}px ${font.medium}; overflow-wrap: anywhere; }
 .note-text ::selection { background: color-mix(in srgb, var(--focus) 24%, transparent); }
 .note-text p { margin: 0; min-height: ${LINE}px; }
 .note-text p[data-align=center] { text-align: center; }
@@ -171,11 +201,13 @@ const CSS = `
 .note-text strong { font-family: ${font.bold}; font-weight: normal; }
 .note-text em { font-style: italic; }
 .note-text [data-size] { line-height: 0; }
-.note-text [data-size=small] { font-size: 14px; }
-.note-text [data-size=large] { font-size: 22px; }
+.note-text [data-size=small] { font-size: 15px; }
+.note-text [data-size=large] { font-size: 23px; }
 ${['violet', 'red', 'green', 'blue', 'gray'].map((t) => `.note-text [data-tone=${t}] { color: var(--tone-${t}); }`).join('\n')}
 ${['lime', 'pink', 'sun', 'sky'].map((h) => `.note-text [data-hilite=${h}] { background: var(--hi-${h}); border-radius: 3px; }`).join('\n')}
 .note-text p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
+
+.note-guess { font: 16px/22px ${font.medium}; color: var(--muted); padding: 4px 14px; }
 .note-tools { flex: none; padding: 2px 0 6px; }
 .note-tools.note-phone { padding: 4px 0; border-top: 1.5px solid var(--rule); margin: 0 -18px; }
 .note-bar { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
