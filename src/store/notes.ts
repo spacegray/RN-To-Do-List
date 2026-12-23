@@ -42,11 +42,11 @@ type NotesState = {
   pruneEmpty: (id: string) => void;
 };
 
-const now = Date.now();
 // the starter note's tape; an earlier version ended on a number that's a known hate symbol, replaced on load (v3)
 const SAMPLE_TAPE = [{ expr: '1,250 × 0.2', result: '250' }, { expr: '250 + 1,250', result: '1,500' }];
 const OLD_TAPE_RESULT = '1,' + '488';
-const seed: Note[] = [
+/** The examples the demo starts with. */
+export const starterNotes = (now = Date.now()): Note[] => [
   {
     id: uuid(), title: 'Café invoice', body: 'Includes the 20% rush fee. Send before Friday.',
     calc: SAMPLE_TAPE,
@@ -61,7 +61,7 @@ const seed: Note[] = [
 export const useNotes = create<NotesState>()(
   persist(
     (set, get) => ({
-      notes: seed,
+      notes: starterNotes(),
       editingId: null,
       lastDeleted: null,
 
@@ -123,7 +123,7 @@ export const useNotes = create<NotesState>()(
         const notes = Array.isArray(v.notes)
           ? withUuids(v.notes).map((n) => ({ ...n, changedAt: n.changedAt ?? n.updatedAt, sample: n.sample ?? (n.title === 'Café invoice' || n.title === 'Gift ideas') }))
             .map((n) => (n.calc?.some((l) => l.result === OLD_TAPE_RESULT && l.expr === '248 + 1,240') ? { ...n, calc: SAMPLE_TAPE, changedAt: Date.now() } : n))
-          : seed;
+          : starterNotes();
         return { notes };
       },
     }),

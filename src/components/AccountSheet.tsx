@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View, type HostInstance, type TextInputInstance } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy } from './Bouncy';
 import { Close, Download, GitHub, GoogleG, LogOut, Mail, Pencil, Trash } from './Icons';
-import { accountCounts, cancelDeletion, downloadData, erasedOn, requestDeletion } from '../store/account';
+import { accountCounts, cancelDeletion, downloadData, erasedOn, leaveAccount, requestDeletion, startDemo } from '../store/account';
 import { useNow } from '../lib/useNow';
 import { googleClientId, renderGoogleButton } from '../lib/googleSignIn';
 import { openLegal } from '../lib/legal';
@@ -13,8 +13,8 @@ import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { useAuth } from '../store/auth';
-import { resolveConflict, syncNow, useSync, type SyncStatus } from '../store/sync';
-import { useUI } from '../store/ui';
+import { resolveConflict, syncNow, takeOver, useSync, type SyncStatus } from '../store/sync';
+import { selectLanding, useUI } from '../store/ui';
 import { cleanCode, initials, isEmail, providerName } from '../lib/authText';
 
 const CODE = 6;
@@ -82,23 +82,58 @@ function SyncLine() {
   );
 }
 
-/** This device holds another account's things: add them here, or start fresh. */
-function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
+const many = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+
+/** Signed in after writing things in the demo: bring them along, or not. */
+function DemoThings({ counts }: { counts: { lists: number; tasks: number; notes: number } }) {
   const c = useTheme();
-  const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const parts = [counts.lists && many(counts.lists, 'list'), counts.tasks && many(counts.tasks, 'task'), counts.notes && many(counts.notes, 'note')].filter(Boolean) as string[];
+  const them = counts.lists + counts.tasks + counts.notes === 1 ? 'it' : 'them';
+  const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
   return (
     <>
-      <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">{"This device has someone else's stuff"}</Text>
-      <Text style={[styles.sub, { color: c.muted }]}>
-        It has {n(counts.tasks, 'task')} and {n(counts.notes, 'note')} from another account. Add them to your account, or start fresh?
-      </Text>
+      <Text style={[type.title, styles.clearOfClose, { color: c.ink }]} accessibilityRole="header">Keep what you wrote in the demo?</Text>
+      <Text style={[styles.sub, { color: c.muted }]}>You made {what} before signing in. Add {them} to your account, or start with a clean page.</Text>
       <Bouncy accessibilityRole="button" onPress={() => resolveConflict('add')} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime }]}>
-        <Text style={[styles.primaryText, { color: c.onLime }]}>Add them to my account</Text>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>Add {them} to my account</Text>
       </Bouncy>
-      <Bouncy accessibilityRole="button" onPress={() => resolveConflict('fresh')} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.card }]}>
-        <Text style={[styles.primaryText, { color: c.ink }]}>Start fresh</Text>
+      <Bouncy accessibilityRole="button" onPress={() => resolveConflict('leave')} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.primaryText, { color: c.ink }]}>Leave {them} out</Text>
       </Bouncy>
-      <Text style={[styles.small, { color: c.muted, marginTop: 10 }]}>Start fresh can be undone right after.</Text>
+    </>
+  );
+}
+
+/** Changes on this device never reached their account, and going on would erase them. */
+function Unsaved({ count, why }: { count: number; why: 'signout' | 'demo' | 'other' }) {
+  const c = useTheme();
+  const busy = useAuth((s) => s.busy);
+  const them = count === 1 ? 'it' : 'them';
+  const close = () => { useSync.setState({ unsaved: null }); useAuth.setState({ sheet: 'closed' }); };
+  const text = why === 'signout'
+    ? `${many(count, 'change')} couldn\u2019t be saved to your account. Signing out clears this device, so you would lose ${them}.`
+    : `The last account used here left ${many(count, 'change')} that never finished saving. Only that account can keep ${them}, by signing in again.`;
+  const [safe, erase] = why === 'signout' ? ['Try saving again', 'Sign out anyway'] : why === 'demo' ? ['Go back', `Erase ${them} and try the demo`] : ['Sign out, keep them safe', `Erase ${them} and continue`];
+  const onSafe = () => {
+    if (why === 'signout') void leaveAccount();
+    else if (why === 'demo') close();
+    else void leaveAccount(true); // not this account's to clear, so they stay for their owner
+  };
+  const onErase = () => {
+    if (why === 'signout') void leaveAccount(true);
+    else if (why === 'demo') { if (startDemo(true)) useAuth.setState({ sheet: 'closed' }); }
+    else takeOver();
+  };
+  return (
+    <>
+      <Text style={[type.title, styles.clearOfClose, { color: c.ink }]} accessibilityRole="header">Some changes aren{'\u2019'}t saved yet</Text>
+      <Text style={[styles.sub, { color: c.muted }]}>{text}</Text>
+      <Bouncy accessibilityRole="button" aria-disabled={busy} onPress={() => { if (!busy) onSafe(); }} style={[styles.primary, { borderColor: c.edge, backgroundColor: c.lime }]}>
+        <Text style={[styles.primaryText, { color: c.onLime }]}>{busy ? 'Saving…' : safe}</Text>
+      </Bouncy>
+      <Bouncy accessibilityRole="button" aria-disabled={busy} onPress={() => { if (!busy) onErase(); }} style={[styles.primary, { borderColor: c.danger, backgroundColor: c.card }]}>
+        <Text style={[styles.primaryText, { color: c.danger }]}>{erase}</Text>
+      </Bouncy>
     </>
   );
 }
@@ -107,8 +142,9 @@ function Conflict({ counts }: { counts: { tasks: number; notes: number } }) {
  * Web: Google's own button, so Google's screen names the app's own site instead of the Supabase project address. If Google's
  * script can't load (blocked or offline), a note points to email sign-in instead.
  */
-function GoogleButton() {
+export function GoogleButton({ dark }: { dark?: boolean }) {
   const c = useTheme();
+  const onDark = dark ?? c.mode === 'dark';
   const host = useRef<HostInstance>(null);
   const [width, setWidth] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -117,15 +153,15 @@ function GoogleButton() {
     if (!el || !width) return;
     let live = true;
     void renderGoogleButton(el, {
-      width, dark: c.mode === 'dark',
+      width, dark: onDark,
       onToken: (token, nonce) => { void useAuth.getState().signInWithGoogleToken(token, nonce); },
     }).then((ok) => { if (live && !ok) setFailed(true); });
     return () => { live = false; };
-  }, [width, c.mode]);
+  }, [width, onDark]);
   if (failed) {
     // Google's script was blocked or offline; the old redirect sign-in is switched off, so point to email instead
     return (
-      <View style={[styles.googleNote, { borderColor: c.muted }]} accessibilityLiveRegion="polite">
+      <View style={[styles.googleNote, { borderColor: c.muted, backgroundColor: c.card }]} accessibilityLiveRegion="polite">
         <GoogleG size={16} />
         <Text style={[styles.small, { color: c.muted, flex: 1 }]}>Google sign-in couldn{"\u2019"}t load. Use your email instead.</Text>
       </View>
@@ -140,6 +176,7 @@ function GoogleButton() {
 
 function SignIn() {
   const c = useTheme();
+  const landing = useUI(selectLanding);
   const { sendCode, busy, error, closeSheet, providers, loadProviders, signInWith } = useAuth();
   const [email, setEmail] = useState(useAuth.getState().email);
   useEffect(() => { void loadProviders(); }, [loadProviders]);
@@ -149,7 +186,7 @@ function SignIn() {
 
   return (
     <>
-      <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">Take your lists anywhere</Text>
+      <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">{landing ? 'Sign in or make an account' : 'Take your lists anywhere'}</Text>
       <Text style={[styles.sub, { color: c.muted }]}>Sign in to save your tasks, notes and colours. No password needed.</Text>
       {error ? (
         <View style={[styles.alert, { borderColor: c.danger }]} accessibilityLiveRegion="polite">
@@ -192,11 +229,13 @@ function SignIn() {
         <Text style={[styles.primaryText, { color: c.onLime }]}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Text>
       </Bouncy>
       <Bouncy accessibilityRole="button" onPress={closeSheet} hitSlop={8} style={styles.link}>
-        <Text style={[styles.linkText, { color: c.ink }]}>Keep using without an account</Text>
+        <Text style={[styles.linkText, { color: c.ink }]}>{landing ? 'Back' : 'Keep using the demo'}</Text>
       </Bouncy>
-      <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export', error: '' })} hitSlop={8} style={[styles.link, { marginTop: 4 }]}>
-        <Text style={[styles.small, { color: c.muted, textDecorationLine: 'underline' }]}>Download what{"\u2019"}s on this device</Text>
-      </Bouncy>
+      {landing ? null : (
+        <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export', error: '' })} hitSlop={8} style={[styles.link, { marginTop: 4 }]}>
+          <Text style={[styles.small, { color: c.muted, textDecorationLine: 'underline' }]}>Download what{"\u2019"}s on this device</Text>
+        </Bouncy>
+      )}
       <Text style={[styles.fine, { color: c.muted }]}>
         By continuing you agree to the{' '}
         <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={[styles.underline, { color: c.ink }]}>Terms</Text>
@@ -281,8 +320,7 @@ function CodeStep() {
 
 function Account() {
   const c = useTheme();
-  const { profile, session, rename, signOut, busy, error } = useAuth();
-  const showToast = useUI((s) => s.showToast);
+  const { profile, session, rename, busy, error } = useAuth();
   const saved = profile?.display_name ?? '';
   const [name, setName] = useState(saved);
   // the profile arrives (or changes) after the sheet opens: follow it
@@ -322,12 +360,12 @@ function Account() {
       {error ? <Text style={[styles.msg, { color: c.danger }]}>{error}</Text> : null}
       <SyncLine />
       <Bouncy accessibilityRole="button" aria-disabled={busy}
-        onPress={() => { void signOut().then(() => showToast({ message: 'Signed out. Everything is still on this device.' })); }}
+        onPress={() => { if (!busy) void leaveAccount(); }}
         style={[styles.primary, { borderColor: c.edge, backgroundColor: c.card }]}>
         <LogOut size={18} color={c.ink} />
-        <Text style={[styles.primaryText, { color: c.ink }]}>Sign out</Text>
+        <Text style={[styles.primaryText, { color: c.ink }]}>{busy ? 'Signing out…' : 'Sign out'}</Text>
       </Bouncy>
-      <Text style={[styles.small, { color: c.muted, marginTop: 10 }]}>Signing out keeps everything on this device.</Text>
+      <Text style={[styles.small, { color: c.muted, marginTop: 10 }]}>Signing out clears this device. Everything stays in your account.</Text>
       <YourData />
       <Text style={[styles.fine, { color: c.muted }]}>
         <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={[styles.underline, { color: c.ink }]}>Privacy</Text>
@@ -406,7 +444,7 @@ function ExportStep() {
   );
 }
 
-/** Confirm deleting the account: type the email, choose whether to clear this device. */
+/** Confirm deleting the account: type the email, then this device is signed out and emptied. */
 function DeleteStep() {
   const c = useTheme();
   const email = useAuth((s) => s.session?.user.email ?? '');
@@ -415,7 +453,6 @@ function DeleteStep() {
   const [counts, setCounts] = useState<{ lists: number; tasks: number; notes: number } | null>(null);
   useEffect(() => { let live = true; void accountCounts().then((n) => { if (live) setCounts(n); }); return () => { live = false; }; }, []);
   const [typed, setTyped] = useState('');
-  const [clear, setClear] = useState(true);
   const [busy, setBusy] = useState(false);
   // accounts without an email address (possible with some sign-in providers) type DELETE instead
   const word = email || 'DELETE';
@@ -424,7 +461,7 @@ function DeleteStep() {
   const what = counts ? `its ${n(counts.lists, 'list')}, ${n(counts.tasks, 'task')} and ${n(counts.notes, 'note')}` : 'everything in it';
   const now = useNow();
   const when = new Date(now + 7 * 86_400_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const go = async () => { if (!ok || busy) return; setBusy(true); await requestDeletion(clear); setBusy(false); };
+  const go = async () => { if (!ok || busy) return; setBusy(true); await requestDeletion(); setBusy(false); };
   return (
     <>
       <Text style={[type.title, { color: c.ink }]} accessibilityRole="header">Delete your account?</Text>
@@ -434,10 +471,7 @@ function DeleteStep() {
       <Bouncy accessibilityRole="button" onPress={() => useAuth.setState({ sheet: 'export' })} hitSlop={6}>
         <Text style={[styles.dataTitle, { color: c.violet }]}>Download my data first</Text>
       </Bouncy>
-      <View style={[styles.switchRow]}>
-        <Switch value={clear} onValueChange={setClear} accessibilityLabel="Also clear this device" trackColor={{ true: c.ink, false: c.cardAlt }} thumbColor={clear ? c.lime : c.card} />
-        <Text style={[styles.small, { color: c.ink, flex: 1 }]}>Also clear this device</Text>
-      </View>
+      <Text style={[styles.small, { color: c.muted, marginTop: 10 }]}>This signs you out and clears this device.</Text>
       <Text style={[type.label, { color: c.muted, marginTop: 14, marginBottom: 6 }]}>{email ? 'Type your email to confirm' : 'Type DELETE to confirm'}</Text>
       <TextInput value={typed} onChangeText={setTyped} onSubmitEditing={() => { void go(); }} placeholder={word} placeholderTextColor={c.muted}
         autoCapitalize="none" autoCorrect={false} keyboardType={email ? 'email-address' : 'default'} accessibilityLabel={email ? 'Type your email to confirm' : 'Type DELETE to confirm'}
@@ -477,7 +511,7 @@ function PendingStep() {
         <Download size={18} color={c.ink} />
         <Text style={[styles.primaryText, { color: c.ink }]}>Download my data</Text>
       </Bouncy>
-      <Bouncy accessibilityRole="button" onPress={() => { void useAuth.getState().signOut(); }} hitSlop={8} style={styles.link}>
+      <Bouncy accessibilityRole="button" onPress={() => { void leaveAccount(true); }} hitSlop={8} style={styles.link}>
         <Text style={[styles.linkText, { color: c.danger }]}>Sign out, keep the deletion</Text>
       </Bouncy>
     </>
@@ -490,6 +524,7 @@ function Sheet() {
   const sheet = useAuth((s) => s.sheet);
   const close = useAuth((s) => s.closeSheet);
   const conflict = useSync((s) => s.conflict);
+  const unsaved = useSync((s) => s.unsaved);
 
   useEscape(close);
   const area = useVisibleArea(); // web: stay above the on-screen keyboard
@@ -509,7 +544,8 @@ function Sheet() {
           <Bouncy accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={close} style={[styles.close, { borderColor: c.edge }]}>
             <Close size={16} color={c.ink} />
           </Bouncy>
-          {conflict && sheet === 'account' ? <Conflict counts={conflict} />
+          {conflict && sheet === 'account' ? <DemoThings counts={conflict} />
+            : unsaved && (sheet === 'unsaved' || unsaved.why === 'other') ? <Unsaved {...unsaved} />
             : sheet === 'signin' ? <SignIn />
             : sheet === 'code' ? <CodeStep />
             : sheet === 'export' ? <ExportStep />
@@ -533,6 +569,7 @@ const styles = StyleSheet.create({
   sheet: { width: '100%', maxWidth: 520, alignSelf: 'center', borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 14 },
   close: { position: 'absolute', top: 16, right: 16, width: 36, height: 36, borderRadius: 18, borderWidth: stroke, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  clearOfClose: { paddingRight: 40 },
   sub: { fontFamily: font.medium, fontSize: 14, lineHeight: 20, marginTop: 6, marginBottom: 16, paddingRight: 30 },
   field: { height: 50, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   msg: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, marginTop: 8 },
@@ -549,7 +586,6 @@ const styles = StyleSheet.create({
   dataRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: stroke, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 8 },
   dataTitle: { fontFamily: font.bold, fontSize: 15 },
   dataSub: { fontFamily: font.medium, fontSize: 12, marginTop: 1 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   fine: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 10 },
   underline: { textDecorationLine: 'underline', fontFamily: font.bold },
   who: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingRight: 40 },

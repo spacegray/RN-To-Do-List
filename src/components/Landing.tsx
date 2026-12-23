@@ -11,14 +11,21 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
-import { Bell, Calc, ListCheck, Pencil } from './Icons';
+import { GoogleButton } from './AccountSheet';
+import { Bell, Calc, ListCheck, Mail, Pencil } from './Icons';
 import { font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useAuth } from '../store/auth';
+import { useSync } from '../store/sync';
+import { startDemo } from '../store/account';
+import { contrast } from '../theme/accents';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { googleClientId } from '../lib/googleSignIn';
+import { openLegal } from '../lib/legal';
 import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
 
 /* Landing view: an ombre (Oat by default, picked in the color panel) full of the app's orbs, a giant "Plan / & Figure." title, a small
-   cluster of the app's tools and two ways in. Leaving it, the text lifts away, the orbs part like
+   cluster of the app's tools and ways in: sign in, or try it as a demo user. Leaving it, the text lifts away, the orbs part like
    clouds (one cluster drifts into the top-right corner where the app's own orbs live) and the fill
    fades to the grid underneath. Colors here are fixed: it is art, so it looks the same in both themes. */
 
@@ -37,6 +44,7 @@ const T = {
   card: (k: number) => [2200 + k * 260, 1700] as const,
   point: (i: number) => [3000 + i * 280, 1500] as const,
   actions: [3700, 1500] as const,
+  doors: [1900, 1200] as const, // signing in shouldn't have to wait for the whole scene
   exit: 2600,
 };
 
@@ -184,7 +192,16 @@ export function Landing() {
   // someone who has been here before gets a welcome back (with their first name once they're signed in)
   const [returning] = useState(() => useUI.getState().seenLanding);
   const firstName = useAuth((s) => s.profile?.display_name?.trim().split(/\s+/)[0] ?? null);
-  const kicker = returning ? (firstName ? `Welcome back, ${firstName}` : 'Welcome back') : 'Tasks · Calculator · Notes';
+  const uid = useAuth((s) => s.session?.user.id ?? null);
+  const resting = useAuth((s) => s.resting);
+  const authReady = useAuth((s) => s.ready);
+  const providers = useAuth((s) => s.providers);
+  // signed in, and this device has been set up for that account (nobody else's things are on it any more)
+  const mine = useSync((s) => !!uid && s.userId === uid);
+  const signedIn = !!uid || resting || !isSupabaseConfigured;
+  const demo = useUI((s) => s.demo);
+  useEffect(() => { if (!signedIn) void useAuth.getState().loadProviders(); }, [signedIn]);
+  const kicker = returning && (signedIn || demo) ? (firstName ? `Welcome back, ${firstName}` : 'Welcome back') : 'Tasks · Calculator · Notes';
   const out = useSharedValue(0);
   const drift = useSharedValue(0.5);
   const appear = useSharedValue(0); // color-panel fade-in
@@ -200,7 +217,9 @@ export function Landing() {
   const light = isLightFill(heroFill);
   const fg = light ? INK : '#FFFFFF';
   const fgSoft = light ? '#3D3B45' : 'rgba(255,255,255,0.92)';
-  const accent = light ? palette.violet : palette.lime;
+  // the usual accent, unless the picked colors are too close to it to read the name
+  const pop = light ? palette.violet : palette.lime;
+  const accent = heroFill.reduce((sum, f) => sum + contrast(pop, f), 0) / heroFill.length >= 3 ? pop : fg;
 
   // the color-panel launcher's fade-in (with panelFade below, so it also fades out on leaving)
   useEffect(() => {
@@ -221,6 +240,8 @@ export function Landing() {
   const s = wide ? clamp(g * 1.5, 1.15, 2) * 1.15 : clamp(g, 0.85, 1.7) * 1.15; // tool cluster, 15% fuller at rest
   const t = wide ? clamp(g * 1.1, 1, 1.45) : clamp(g, 0.95, 1.3); // body text and buttons
   const gap = clamp(g, 0.85, 1.4); // vertical spacing
+  const tight = !wide && !signedIn && H < 740; // three ways in need the room the feature list takes
+  const doors = Math.min(320, W - 40) * (wide ? Math.min(t, 1.15) : 1);
 
   // hover drift (web pointers): the title and cluster lean gently toward the cursor, in opposite directions
   const px = useSharedValue(0);
@@ -247,15 +268,31 @@ export function Landing() {
   const orbLean = useAnimatedStyle(() => ({ transform: [{ translateX: px.value * 18 }, { translateY: py.value * 12 }] }));
   const glide = LinearTransition.duration(900).easing(ease);
 
-  const leave = (demo: boolean) => {
+  const leave = (tour: boolean) => {
     if (leaving.current) return;
     leaving.current = true;
     const done = () => {
       close();
-      if (demo) setTimeout(openTour, 2400); // after the tab bar has glided open
+      if (tour) setTimeout(openTour, 2400); // after the tab bar has glided open
     };
     out.value = withTiming(1, { duration: reduce ? 450 : T.exit, easing: Easing.inOut(Easing.cubic) }, (f) => { if (f) scheduleOnRN(done); });
   };
+
+  // Signing in from here goes straight in; arriving already signed in waits for "Start planning". Either way the app only
+  // shows once the device is this account's, so what someone else left on it is never seen.
+  const [wants, setWants] = useState<'app' | 'tour' | null>(null);
+  const [wasOut, setWasOut] = useState(false);
+  if (authReady && !signedIn && !wasOut) setWasOut(true);
+  if (wasOut && signedIn && !wants) setWants('app');
+  useEffect(() => { if (wants && (mine || !uid)) leave(wants === 'tour'); });
+  const enter = (to: 'app' | 'tour') => {
+    const { conflict, unsaved } = useSync.getState();
+    if (!mine && (conflict || unsaved)) useAuth.setState({ sheet: conflict ? 'account' : 'unsaved' }); // still to answer
+    setWants(to);
+  };
+  const tryDemo = () => { if (startDemo()) leave(!useUI.getState().seenTour); };
+  // chosen from the "some changes aren't saved" sheet
+  useEffect(() => useUI.subscribe((s, p) => { if (s.demo && !p.demo) leave(!s.seenTour); }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fill = useAnimatedStyle(() => ({ opacity: interpolate(out.value, [0.2, 0.8], [1, 0], 'clamp') }));
   const panelFade = useAnimatedStyle(() => ({ opacity: appear.value * interpolate(out.value, [0, 0.2], [1, 0], 'clamp') }));
@@ -310,7 +347,7 @@ export function Landing() {
               <Cluster s={s} drift={drift} />
             </Animated.View>
 
-            <View style={{ alignItems: wide ? 'flex-start' : 'center', marginTop: 16 * gap + (wide ? 8 : 0), gap: 10 * t }}>
+            {tight ? null : <View style={{ alignItems: wide ? 'flex-start' : 'center', marginTop: 16 * gap + (wide ? 8 : 0), gap: 10 * t }}>
               {points.map(({ text, Icon, shift }, i) => (
                 <Animated.View
                   key={text}
@@ -321,16 +358,35 @@ export function Landing() {
                   <Text style={[styles.pointText, { color: fg, fontSize: 13 * t }]}>{text}</Text>
                 </Animated.View>
               ))}
-            </View>
+            </View>}
 
-            <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={[styles.actions, { marginTop: 26 * gap, gap: 12 * t, justifyContent: wide ? 'flex-start' : 'center' }]}>
-              <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => leave(false)} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
-                <Text style={[styles.enterText, { fontSize: 15 * t }]}>Start planning →</Text>
-              </Bouncy>
-              <Bouncy accessibilityRole="button" accessibilityLabel="Watch demo: enter Plan & Figure with a guided tour" onPress={() => leave(true)} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
-                <Text style={[styles.demoText, { color: fg, fontSize: 15 * t }]}>Watch demo</Text>
-              </Bouncy>
-            </Animated.View>
+            {!authReady ? null : signedIn ? (
+              <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={[styles.actions, { marginTop: 26 * gap, gap: 12 * t, justifyContent: wide ? 'flex-start' : 'center' }]}>
+                <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => enter('app')} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
+                  <Text style={[styles.enterText, { fontSize: 15 * t }]}>Start planning →</Text>
+                </Bouncy>
+                <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
+                  <Text style={[styles.demoText, { color: fg, fontSize: 15 * t }]}>Take the tour</Text>
+                </Bouncy>
+              </Animated.View>
+            ) : (
+              <Animated.View entering={FadeInDown.delay(T.doors[0]).duration(T.doors[1]).easing(ease)} style={{ width: doors, marginTop: (tight ? 16 : 22) * gap, gap: 8 }}>
+                {providers.includes('google') && googleClientId ? <GoogleButton dark={false} /> : null}
+                <Bouncy accessibilityRole="button" accessibilityLabel="Sign in with your email" onPress={() => useAuth.getState().openAccount()} style={[styles.enter, styles.door, { boxShadow: `3px 3px 0px ${INK}` }]}>
+                  <Mail size={18} color={INK} />
+                  <Text style={styles.enterText}>Sign in with your email</Text>
+                </Bouncy>
+                <Bouncy accessibilityRole="button" accessibilityLabel={demo ? 'Keep going as a demo user' : 'Try it as a demo user'} onPress={tryDemo} style={[styles.demo, styles.door, { borderColor: fg, borderStyle: 'dashed' }]}>
+                  <Text style={[styles.demoText, { color: fg }]}>{demo ? 'Keep going as a demo user' : 'Try it as a demo user'}</Text>
+                </Bouncy>
+                <Text style={[styles.fine, { color: fg, textAlign: wide ? 'left' : 'center' }]}>
+                  The demo stays on this device until you make an account. By continuing you agree to the{' '}
+                  <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={styles.fineLink}>Terms</Text>
+                  {' '}and{' '}
+                  <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={styles.fineLink}>Privacy Policy</Text>.
+                </Text>
+              </Animated.View>
+            )}
           </Animated.View>
         </Animated.View>
         <View style={{ flex: 1 }} />
@@ -357,6 +413,9 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap' },
   enter: { height: 52, paddingHorizontal: 24, borderRadius: 26, borderWidth: 2, borderColor: INK, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },
   enterText: { fontFamily: font.black, fontSize: 15, color: INK },
+  door: { flexDirection: 'row', gap: 8, height: 50, borderRadius: 25 },
+  fine: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, marginTop: 2 },
+  fineLink: { fontFamily: font.bold, textDecorationLine: 'underline' },
   demo: { height: 52, paddingHorizontal: 20, borderRadius: 26, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   demoText: { fontFamily: font.bold, fontSize: 15, color: '#fff' },
 });

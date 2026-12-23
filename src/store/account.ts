@@ -4,11 +4,12 @@ import { PAGE, readAllById } from '../lib/pages';
 import { buildExport, exportFile, type ExportData, type ExportFormat, type ExportNote } from '../lib/exportData';
 import { rowToList, rowToNote, rowToTask, type LocalNote } from '../lib/sync';
 import { useAuth } from './auth';
-import { useLists, resetLists } from './lists';
+import { useLists } from './lists';
+import { enterDemo, savedOwner } from './device';
 import { useTasks } from './tasks';
 import { useNotes } from './notes';
 import { useUI } from './ui';
-import { forgetAccount, syncNow } from './sync';
+import { emptyDevice, finishSync, forgetAccount, syncNow, unsentCount, useSync } from './sync';
 
 /*
  * "Your data": download everything (Markdown, CSV or JSON) and delete the account with a 7-day grace period.
@@ -89,30 +90,62 @@ export async function downloadData(format: ExportFormat): Promise<string> {
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-/** Clears every list, task and note on this device (after deleting the account, if asked). */
-function clearDevice() {
-  resetLists();
-  useTasks.setState({ tasks: [], lastDeleted: null, lastBatch: null });
-  useNotes.setState({ notes: [] });
-}
-
-// Other open tabs of the app clear too: otherwise a tab still holding the old copy can write it back.
+// Other open tabs empty too: otherwise a tab still holding the old copy can write it back.
 const tabs = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('daypad') : null;
 tabs?.addEventListener('message', (e: MessageEvent) => {
-  if (e.data === 'clear-device') { forgetAccount(); clearDevice(); }
-  if (e.data === 'forget-account') forgetAccount();
+  if (e.data !== 'clear-device') return;
+  // a tab that was asleep can hear this late, when someone has already signed in again elsewhere: then only forget
+  if (savedOwner() && savedOwner() !== useSync.getState().userId) forgetAccount();
+  else emptyDevice();
 });
 
-/** Schedules the account for deletion in 7 days, signs out, and optionally clears this device. */
-export async function requestDeletion(alsoClearDevice: boolean): Promise<boolean> {
+/**
+ * Signs out and empties this device. Anything not yet in the account is sent first; if that doesn't work, the person
+ * is asked before it's lost (`anyway` skips that).
+ */
+export async function leaveAccount(anyway = false): Promise<boolean> {
+  const { session, signOut } = useAuth.getState();
+  if (!session) return false;
+  useAuth.setState({ busy: true, error: '' });
+  // still being asked about demo things, or someone else's: they aren't this account's to clear
+  const mine = useSync.getState().userId === session.user.id;
+  const left = mine && !anyway ? await finishSync() : 0;
+  if (left > 0) {
+    useSync.setState({ unsaved: { count: left, why: 'signout' } });
+    useAuth.setState({ busy: false, sheet: 'unsaved' });
+    return false;
+  }
+  await signOut();
+  if (mine) { emptyDevice(); tabs?.postMessage('clear-device'); }
+  useUI.getState().showToast({ message: mine ? 'Signed out. Nothing is left on this device.' : 'Signed out.' });
+  return true;
+}
+
+/** "Try it as a demo user" on the landing. False if the last account left changes here that were never saved. */
+export function startDemo(anyway = false): boolean {
+  if (useSync.getState().userId) {
+    const count = unsentCount();
+    if (count > 0 && !anyway) {
+      useSync.setState({ unsaved: { count, why: 'demo' } });
+      useAuth.setState({ sheet: 'unsaved', error: '' });
+      return false;
+    }
+    emptyDevice();
+  }
+  useSync.setState({ unsaved: null });
+  enterDemo();
+  return true;
+}
+
+/** Schedules the account for deletion in 7 days, signs out, and empties this device. */
+export async function requestDeletion(): Promise<boolean> {
   if (!supabase) return false;
   const { data, error } = await supabase.rpc('request_account_deletion');
   if (error) { useAuth.setState({ error: "Couldn't schedule the deletion. Check your connection and try again." }); return false; }
   const when = data ? Date.parse(data as string) : Date.now() + 7 * 86_400_000;
   await useAuth.getState().signOut();
-  forgetAccount();
-  if (alsoClearDevice) clearDevice();
-  tabs?.postMessage(alsoClearDevice ? 'clear-device' : 'forget-account');
+  emptyDevice();
+  tabs?.postMessage('clear-device');
   useUI.getState().showToast({ message: `Your account will be erased after ${day(when)}. Sign back in before then to keep it.` });
   return true;
 }

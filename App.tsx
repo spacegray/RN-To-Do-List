@@ -22,7 +22,7 @@ import { Footer, FooterToggle, FOOTER_H } from './src/components/Footer';
 import { Landing } from './src/components/Landing';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
-import { ListSheetsHost } from './src/components/Shelf';
+import { ListSheetsHost, useListSheets } from './src/components/Shelf';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
@@ -90,6 +90,9 @@ function Shell() {
 
   const Screen = tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
   const footerOpen = useUI((s) => s.footerOpen);
+  const fullPad = useUI((s) => s.fullPad) && tab === 'tasks';
+  // whoever comes in next doesn't find a sheet about the last person's list open
+  useEffect(() => { if (landing) useListSheets.getState().close(); }, [landing]);
   // web: while the landing covers the app, Tab and screen readers skip what's behind it
   const behind = useRef<ViewInstance>(null);
   const footer = useRef<ViewInstance>(null);
@@ -103,26 +106,24 @@ function Shell() {
     <View style={[styles.root, { backgroundColor: c.bg }]}>
       <StatusBar style={c.mode === 'dark' ? 'light' : 'dark'} />
       <Backdrop />
-      <View ref={behind} style={[styles.column, wide && styles.columnWide, { paddingTop: insets.top + 8 }]}>
+      <View ref={behind} style={[styles.column, wide && styles.columnWide, fullPad && styles.columnFull, { paddingTop: insets.top + (fullPad ? 0 : 8) }]}>
         <Animated.View
           key={tab}
           entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(22).mass(0.7)}
           exiting={FadeOut.duration(120)}
-          style={styles.screen}
+          style={[styles.screen, fullPad && { marginBottom: insets.bottom }]}
         >
           <Screen />
         </Animated.View>
-        <View style={[styles.tabs, wide && styles.tabsWide]}>
+        <View style={[styles.tabs, wide && styles.tabsWide, fullPad && styles.gone]}>
           <View style={{ flex: 1 }}><TabBar /></View>
           <FooterToggle />
         </View>
       </View>
-      <View ref={footer}><Footer inset={footerInset} /></View>
+      <View ref={footer} style={fullPad && styles.gone}><Footer inset={footerInset} /></View>
       <NoteEditorHost />
       <ListSheetsHost />
       <CurrencyPickerHost />
-      <AccountSheetHost />
-      <Toast bottom={60 + 18 + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}
       {landing ? null : (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -130,6 +131,9 @@ function Shell() {
         </View>
       )}
       {landing ? <Landing /> : null}
+      {/* above the landing too: signing in starts there */}
+      <AccountSheetHost />
+      <Toast bottom={landing || fullPad ? insets.bottom + 16 : 60 + 18 + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       <HelpTour />
       <ThemeReveal />
       <ReminderWatcher />
@@ -163,6 +167,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
   column: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center' },
   columnWide: { maxWidth: 1360 },
+  columnFull: { maxWidth: '100%' },
+  gone: { display: 'none' },
   tabsWide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   screen: { flex: 1, overflow: 'hidden', marginBottom: 10 },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 18 },

@@ -57,7 +57,8 @@ type TasksState = {
 const order: Priority[] = ['normal', 'high', 'low'];
 const SAMPLE_TITLES = ['Send the café invoice', 'Pick up film from the lab', 'Try the "?" button for a tour', 'Morning run, 5 km'];
 
-const seed = (): Task[] => {
+/** The examples the demo starts with. */
+export const starterTasks = (): Task[] => {
   const now = Date.now();
   const at = (h: number, m = 0, addDays = 0) => {
     const d = new Date(); d.setDate(d.getDate() + addDays); d.setHours(h, m, 0, 0);
@@ -76,7 +77,7 @@ const seed = (): Task[] => {
 export const useTasks = create<TasksState>()(
   persist(
     (set, get) => ({
-      tasks: seed(),
+      tasks: starterTasks(),
       filter: 'all',
       lastDeleted: null,
       lastBatch: null,
@@ -197,7 +198,7 @@ export const useTasks = create<TasksState>()(
             ...t, listId: typeof t.listId === 'string' ? t.listId : '', position: typeof t.position === 'number' ? t.position : 0, changedAt: t.changedAt ?? t.createdAt,
             sample: t.sample ?? SAMPLE_TITLES.includes(t.title),
           }))
-          : seed();
+          : starterTasks();
         return { tasks, filter: v.filter ?? 'all' };
       },
     }),

@@ -305,22 +305,22 @@ export function isRefusedRow(error: unknown): boolean {
   return e?.code === '42501' && /row-level security/i.test(e.message ?? '');
 }
 
-type Things<L, T, N> = { lists: L[]; tasks: T[]; notes: N[] };
+/** The database already has a row with this ID that this account can't see: it's someone else's. */
+export const isTakenId = (error: unknown): boolean => (error as { code?: string } | null)?.code === '23505';
 
-/**
- * Splits off the items with these IDs. `rest` is everything else, untouched; `copies` are the split-off items with new
- * IDs, so this account can own them.
- */
-export function splitRefused<L extends { id: string; starter?: boolean }, T extends { id: string; listId: string }, N extends { id: string }>(
-  { lists, tasks, notes }: Things<L, T, N>, ids: Iterable<string>, makeId: () => string,
-): { rest: Things<L, T, N>; copies: Things<L, T, N> } {
-  const refused = new Set(ids);
-  const known = (items: { id: string }[]): Sent => Object.fromEntries(items.filter((i) => !refused.has(i.id)).map((i) => [i.id, 0]));
-  const r = rekeyUnsent(lists, tasks, notes, { lists: known(lists), tasks: known(tasks), notes: known(notes) }, makeId);
-  return {
-    rest: { lists: lists.filter((l) => !refused.has(l.id)), tasks: tasks.filter((t) => !refused.has(t.id)), notes: notes.filter((n) => !refused.has(n.id)) },
-    copies: { lists: r.lists.filter((_, i) => refused.has(lists[i].id)), tasks: r.tasks.filter((_, i) => refused.has(tasks[i].id)), notes: r.notes.filter((_, i) => refused.has(notes[i].id)) },
-  };
+/** Who the device belongs to when `userId` signs in, and so what to do with what's on it. */
+export type Claim =
+  | 'mine' // already this account's
+  | 'joined' // another tab just set the device up for this account
+  | 'clear' // someone else's, all of it safe in their account: empty the device
+  | 'unsaved' // someone else's, with changes that never reached their account: ask before losing them
+  | 'offer' // written in the demo: ask whether to bring it along
+  | 'take'; // nothing of anyone's here
+export function claimFor(userId: string, d: { owner: string | null; savedOwner: string | null; unsent: number; written: number }): Claim {
+  if (d.owner === userId) return 'mine';
+  if (d.savedOwner === userId) return 'joined';
+  if (d.owner) return d.unsent > 0 ? 'unsaved' : 'clear';
+  return d.written > 0 ? 'offer' : 'take';
 }
 
 /**

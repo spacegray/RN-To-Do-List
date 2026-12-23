@@ -4,13 +4,14 @@ import Animated, { FadeOutDown, SlideInDown } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
-import { useUI } from "../store/ui";
+import { selectLanding, useUI } from "../store/ui";
 import { useNotes } from "../store/notes";
 
 /** One toast at a time, above the tab bar. Undo toasts stay a little longer. */
 export function Toast({ bottom }: { bottom: number }) {
   const c = useTheme();
   const tab = useUI((s) => s.tab);
+  const bare = useUI((s) => s.fullPad || selectLanding(s)); // no field or tab bar to stay clear of
   const editing = useNotes((s) => s.editingId);
   const toast = useUI((s) => s.toast);
   const hide = useUI((s) => s.hideToast);
@@ -28,7 +29,7 @@ export function Toast({ bottom }: { bottom: number }) {
       key={toast.id}
       entering={SlideInDown.springify().damping(18)}
       exiting={FadeOutDown.duration(180)}
-      style={[styles.wrap, editing ? { bottom: 72 } : { bottom: tab === "tasks" ? bottom + 66 : bottom }]}
+      style={[styles.wrap, editing ? { bottom: 72 } : { bottom: tab === "tasks" && !bare ? bottom + 66 : bottom }]}
       pointerEvents="box-none"
     >
       <View
@@ -39,7 +40,7 @@ export function Toast({ bottom }: { bottom: number }) {
         <Text style={[styles.text, { color: reminder ? c.onLime : c.inverseInk }]}>{toast.message}</Text>
         {toast.action ? (
           <Bouncy onPress={() => { toast.action!.run(); hide(toast.id); }} accessibilityRole="button" hitSlop={8} style={[styles.btn, { backgroundColor: c.coral }]}>
-            <Text style={[styles.btnText, { color: c.onLime }]}>{toast.action.label}</Text>
+            <Text style={[styles.btnText, { color: c.onCoral }]}>{toast.action.label}</Text>
           </Bouncy>
         ) : (
           <Bouncy onPress={() => hide(toast.id)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} style={styles.x}>

@@ -152,7 +152,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-119 unit tests cover note formatting, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules and account deletion. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+124 unit tests cover note formatting, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules and account deletion. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

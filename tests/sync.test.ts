@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
-  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, isRefusedRow, splitRefused, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
+  retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, isRefusedRow, claimFor, isTakenId, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
@@ -242,16 +242,21 @@ test('a refused row is told apart from a missing sign-in, which has the same cod
   assert.equal(isRefusedRow(null), false);
 });
 
-test('splitRefused takes out only the refused items and gives the copies new IDs', () => {
-  const lists = [{ id: 'mine' }, { id: 'theirs' }];
-  const tasks = [{ id: 't1', listId: 'mine' }, { id: 't2', listId: 'theirs' }, { id: 't3', listId: 'mine' }];
-  const notes = [{ id: 'n1' }, { id: 'n2' }];
-  let k = 0;
-  const { rest, copies } = splitRefused({ lists, tasks, notes }, ['theirs', 't2', 't3', 'n2'], () => `new${k += 1}`);
-  assert.deepEqual(rest, { lists: [{ id: 'mine' }], tasks: [{ id: 't1', listId: 'mine' }], notes: [{ id: 'n1' }] });
-  assert.equal(copies.lists.length, 1);
-  assert.equal(copies.tasks[0].listId, copies.lists[0].id); // still on (the copy of) its list
-  assert.equal(copies.tasks[1].listId, 'mine'); // on a list this account already has
-  const ids = [...copies.lists, ...copies.tasks, ...copies.notes].map((x) => x.id);
-  assert.ok(ids.every((id) => id.startsWith('new')) && new Set(ids).size === 4);
+test('claimFor decides what happens to the device when someone signs in', () => {
+  const d = { owner: null, savedOwner: null, unsent: 0, written: 0 };
+  assert.equal(claimFor('me', d), 'take');
+  assert.equal(claimFor('me', { ...d, owner: 'me', savedOwner: 'me', unsent: 3 }), 'mine');
+  // another tab got there first: never clear or ask on top of it
+  assert.equal(claimFor('me', { ...d, owner: 'them', savedOwner: 'me', unsent: 3 }), 'joined');
+  assert.equal(claimFor('me', { ...d, savedOwner: 'me', written: 3 }), 'joined');
+  // someone else's things are never offered, only cleared, and not silently if they'd be lost
+  assert.equal(claimFor('me', { ...d, owner: 'them', savedOwner: 'them', written: 9 }), 'clear');
+  assert.equal(claimFor('me', { ...d, owner: 'them', savedOwner: 'them', unsent: 1, written: 9 }), 'unsaved');
+  assert.equal(claimFor('me', { ...d, written: 2 }), 'offer');
+});
+
+test('isTakenId knows an ID that belongs to another account from other failures', () => {
+  assert.equal(isTakenId({ code: '23505' }), true);
+  assert.equal(isTakenId({ code: '42501', message: 'new row violates row-level security policy' }), false);
+  assert.equal(isTakenId(null), false);
 });

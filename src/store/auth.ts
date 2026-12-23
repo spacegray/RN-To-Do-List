@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { AuthError, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -12,12 +13,15 @@ import type { Database } from '../lib/database.types';
  */
 
 type Profile = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'display_name' | 'avatar_url' | 'role' | 'deletion_requested_at'>;
-/** 'export': pick a download format; 'delete': confirm deleting the account; 'pending': the account is set to be deleted */
-export type AuthSheet = 'closed' | 'signin' | 'code' | 'account' | 'export' | 'delete' | 'pending';
+/** 'export': pick a download format; 'delete': confirm deleting the account; 'pending': the account is set to be deleted;
+    'unsaved': leaving would lose changes that never reached the account */
+export type AuthSheet = 'closed' | 'signin' | 'code' | 'account' | 'export' | 'delete' | 'pending' | 'unsaved';
 
 type AuthState = {
   /** true once the saved session has been read, so the toolbar doesn't flash "signed out" on load */
   ready: boolean;
+  /** signed in, but the connection is down and the session couldn't be renewed yet: the device still works */
+  resting: boolean;
   session: Session | null;
   profile: Profile | null;
   sheet: AuthSheet;
@@ -43,10 +47,13 @@ type AuthState = {
 };
 
 const OAUTH_KEY = 'daypad.oauth';
+/** Signed in: the sign-in steps close; anything the account opened meanwhile (a question about the device) stays. */
+const signedInSheet = (sheet: AuthSheet): AuthSheet => (sheet === 'signin' || sheet === 'code' ? 'closed' : sheet);
 const fail = (error: AuthError | { message?: string } | null) => ({ busy: false, error: authErrorText(error as AuthError) });
 
 export const useAuth = create<AuthState>()((set, get) => ({
   ready: !supabase,
+  resting: false,
   session: null,
   profile: null,
   sheet: 'closed',
@@ -89,7 +96,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     set({ busy: true, error: '' });
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce });
     if (error) { set({ busy: false, error: "Google sign-in didn't work. Try again, or use your email." }); return; }
-    set({ busy: false, sheet: 'account' });
+    set((s) => ({ busy: false, sheet: signedInSheet(s.sheet) }));
   },
 
   sendCode: async (email) => {
@@ -110,7 +117,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     set({ busy: true, error: '' });
     const { error } = await supabase.auth.verifyOtp({ email: get().email, token: code, type: 'email' });
     if (error) { set(fail(error)); return false; }
-    set({ busy: false, sheet: 'account', sentAt: null });
+    set((s) => ({ busy: false, sheet: signedInSheet(s.sheet), sentAt: null }));
     return true;
   },
 
@@ -129,7 +136,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     set({ busy: true });
     // 'local' signs out this device only; a dead connection shouldn't trap anyone signed in
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-    set({ busy: false, session: null, profile: null, sheet: 'closed', sentAt: null, email: '' });
+    set({ busy: false, session: null, resting: false, profile: null, sheet: 'closed', sentAt: null, email: '' });
   },
 }));
 
@@ -160,15 +167,23 @@ export async function isDeletionPending(userId: string): Promise<boolean> {
 if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
     const prev = useAuth.getState().session;
-    useAuth.setState({ session, ready: true });
-    if (!session) { useAuth.setState({ profile: null }); return; }
+    if (!session) {
+      useAuth.setState({ session, profile: null });
+      if (event !== 'INITIAL_SESSION') { useAuth.setState({ ready: true, resting: false }); return; }
+      // Nothing on load can also mean the saved session has expired and the connection is down. It's still saved then.
+      const { storageKey } = supabase!.auth as unknown as { storageKey: string };
+      void AsyncStorage.getItem(storageKey).catch(() => null)
+        .then((saved) => useAuth.setState((s) => ({ ready: true, resting: !!saved && !s.session })));
+      return;
+    }
+    useAuth.setState({ session, ready: true, resting: false });
     if (prev?.user.id !== session.user.id || event === 'USER_UPDATED') {
       // outside the callback: Supabase warns against awaiting its own calls inside it
       setTimeout(() => { void loadProfile(session.user.id); }, 0);
     }
     if (event === 'SIGNED_IN' && !prev) {
       useAuth.setState({ sentAt: null, email: '', error: '' });
-      if (useAuth.getState().sheet === 'code') useAuth.setState({ sheet: 'account' });
+      useAuth.setState((s) => ({ sheet: signedInSheet(s.sheet) }));
     }
   });
 }

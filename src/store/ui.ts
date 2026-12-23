@@ -31,6 +31,15 @@ type UIState = {
   /** landing view: shown on every web visit, and on first launch on phones (`seenLanding` is saved) */
   landingOpen: boolean;
   seenLanding: boolean;
+  /** nobody is signed in and the demo isn't on, so the landing stays up on phones too (not saved) */
+  locked: boolean;
+  /** using the app without an account (saved) */
+  demo: boolean;
+  /** the task pad fills the window (not saved) */
+  fullPad: boolean;
+  setFullPad: (on: boolean) => void;
+  /** back to the landing, with everything on top of the app closed */
+  lock: () => void;
   /** landing hero colors: 2-4 gradient stops and a direction, picked in the hero color panel */
   heroFill: string[];
   heroDir: HeroDir;
@@ -92,6 +101,11 @@ export const useUI = create<UIState>()(
       footerOpen: false,
       landingOpen: true,
       seenLanding: false,
+      locked: false,
+      demo: false,
+      fullPad: false,
+      setFullPad: (fullPad) => set({ fullPad, footerOpen: false, footerPinned: false }),
+      lock: () => set({ landingOpen: true, locked: true, demo: false, fullPad: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -115,7 +129,7 @@ export const useUI = create<UIState>()(
       closeCalendar: () => set({ calendar: null, calendarDay: null }),
       focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
-      setTab: (tab) => set({ tab, tourStep: 0 }),
+      setTab: (tab) => set({ tab, tourStep: 0, fullPad: false }),
       setTheme: (theme) => set({ theme }),
       openTour: () => set({ tourOpen: true, tourStep: 0 }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),
@@ -133,7 +147,7 @@ export const useUI = create<UIState>()(
       },
       removeHeroCustom: (id) => set((s) => ({ heroCustom: s.heroCustom.filter((c) => c.id !== id) })),
       setHeroPanel: (heroPanelOpen) => set(heroPanelOpen ? { heroPanelOpen, seenColorTip: true } : { heroPanelOpen }),
-      closeLanding: () => set({ landingOpen: false, seenLanding: true, heroPanelOpen: false }),
+      closeLanding: () => set({ landingOpen: false, seenLanding: true, locked: false, heroPanelOpen: false }),
       toggleFooter: () => { const open = !get().footerOpen; set({ footerOpen: open, footerPinned: open }); },
       setFooterFromScroll: (open) => {
         const s = get();
@@ -143,11 +157,17 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
-        ({ tab, theme, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
+      partialize: ({ tab, theme, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
+        ({ tab, theme, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
     }),
   ),
 );
 
 /** True while the landing view covers the app. */
-export const selectLanding = (s: UIState) => s.landingOpen && (process.env.EXPO_OS === 'web' || !s.seenLanding);
+export const selectLanding = (s: UIState) => s.landingOpen && (process.env.EXPO_OS === 'web' || !s.seenLanding || s.locked);
+
+/** What the interface goes back to when the device is emptied. */
+export const resetPersonal = () => ({
+  tab: 'tasks' as Tab, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
+  shelfLook: 'list' as ShelfLook, shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
+});

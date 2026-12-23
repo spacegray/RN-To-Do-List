@@ -4,7 +4,8 @@ Status: **1a–1d done** (1d built and checked locally; Google and GitHub need t
 
 ## Goal
 
-Anyone can keep using Daypad without an account, exactly as today. Signing in saves tasks, notes and settings to
+**Changed December 23, 2026:** the landing now asks people to sign in or try the app as a demo user, and signing out
+empties the device (see "Whose device is it" under Sync). Signing in saves tasks, notes and settings to
 the database so they follow you to any device, and sets up the pieces every later phase needs: users, roles, access
 rules and a sync engine.
 
@@ -53,8 +54,12 @@ rules and a sync engine.
 4. If the same item changed on two devices, the most recent change wins.
 5. Live updates between open devices (Supabase Realtime) come in phase 10 with shared lists.
 
-**First sign-in on a device:** everything on the device is added to the account (nothing is overwritten); a toast
-says "Moved 6 tasks and 3 notes into your account." Signing out keeps a local copy, so the app still works.
+**Whose device is it** (`claimFor` in `lib/sync.ts`): what's on a device belongs to one account, or to the demo.
+
+- Signing out sends anything unsent, then empties the device in every open tab. If something can't be sent, it asks first.
+- Signing in after writing in the demo asks once whether to add it. The demo's examples never go into an account.
+- Another account's things are never shown or offered. If they include changes that were never saved, the choice is to
+  sign out and keep them for their owner, or erase them.
 
 The merge, the dirty tracking and "most recent wins" are pure functions with unit tests, like the existing
 persistence tests.
