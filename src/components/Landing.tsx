@@ -33,15 +33,18 @@ const FILL = ['#F25AA6', '#D650C4', '#A14FE2', '#6B47F5'] as const;
 const INK = palette.ink;
 const PAPER = '#FFFDF6';
 const ease = Easing.bezier(0.22, 1, 0.36, 1); // ease-out-quint: long, soft landings
+const glideIn = Easing.bezier(0.4, 0.2, 0.2, 1); // the words cross the whole screen, so they spread the distance out more evenly
+const bounce = Easing.bezier(0.34, 1.8, 0.5, 1); // overshoots, then rests (springs don't play on the web)
 
-/** Entrance choreography in ms ([delay, duration]). Four moves, each a whole group, all at rest in under 2 s. */
+/** Entrance choreography in ms ([delay, duration]). It starts right away but moves
+ * slowly: four moves, each a whole group, overlapping, at rest in about 3.5 s. */
 const T = {
   orb: (i: number) => [i * 40, 700] as const,
-  title: [60, 900] as const, // "Plan" from the left, "& Figure." from the right
-  tools: [350, 800] as const, // notepad, calculator and note rise as one piece
-  pencil: 950, // then the pencil pops in and settles
-  points: [600, 700] as const,
-  actions: [700, 700] as const,
+  title: [60, 2000] as const, // "Plan" from the left, "& Figure." from the right
+  tools: [600, 1700] as const, // notepad, calculator and note rise as one piece
+  pencil: [2000, 800] as const, // then the pencil pops in, a little too big, and settles
+  points: [1250, 1500] as const,
+  actions: [1700, 1400] as const,
   exit: 2600,
 };
 
@@ -164,7 +167,7 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
       </View>
       </Animated.View>
       {/* pencil coin */}
-      <Animated.View entering={ZoomIn.delay(T.pencil).springify().damping(9).stiffness(190).mass(0.8)} style={{ position: 'absolute', left: 174 * s, top: 90 * s }}>
+      <Animated.View entering={ZoomIn.delay(T.pencil[0]).duration(T.pencil[1]).easing(bounce)} style={{ position: 'absolute', left: 174 * s, top: 90 * s }}>
         <View style={[card, { position: 'relative', width: 44 * s, height: 44 * s, borderRadius: 22 * s, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '12deg' }] }]}>
           <Pencil size={20 * s} color={INK} />
         </View>
@@ -227,7 +230,7 @@ export function Landing() {
   }, [reduce, appear]);
 
   useEffect(() => {
-    if (!reduce) drift.value = withDelay(1800, withRepeat(withTiming(1, { duration: 6250, easing: Easing.inOut(Easing.sin) }), -1, true));
+    if (!reduce) drift.value = withDelay(3400, withRepeat(withTiming(1, { duration: 6250, easing: Easing.inOut(Easing.sin) }), -1, true));
   }, [reduce, drift]);
 
   // Everything scales from one factor set by the tighter of width and height, so the column grows
@@ -327,8 +330,8 @@ export function Landing() {
             {/* the smallest phones have no room for it beside the Colors button */}
             {W < 350 ? null : <Animated.Text entering={FadeIn.delay(T.title[0]).duration(T.title[1])} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>}
             <Animated.View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
-              <Animated.Text entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(ease)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Plan</Animated.Text>
-              <Animated.View entering={SlideInRight.delay(T.title[0]).duration(T.title[1]).easing(ease)} style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
+              <Animated.Text entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Plan</Animated.Text>
+              <Animated.View entering={SlideInRight.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
                 <AmpKey size={pf * 0.84} />
                 <Text style={[styles.pad, { color: accent, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Figure.</Text>
               </Animated.View>
