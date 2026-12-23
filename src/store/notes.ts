@@ -5,6 +5,7 @@ import { withUuids } from '../lib/sync';
 import { persisted } from './persist';
 import type { TapeLine } from '../lib/calc';
 import type { NoteFormat } from '../lib/noteFormat';
+import type { Locked } from '../lib/noteLock';
 import { cancelReminder, scheduleReminder } from '../lib/reminders';
 
 export type Note = {
@@ -23,6 +24,8 @@ export type Note = {
   updatedAt: number;
   /** last change that should sync (ms); the newest change wins */
   changedAt: number;
+  /** a locked note: `body`, `format` and `calc` are empty and this holds them, encrypted (see lib/noteLock) */
+  locked?: Locked | null;
   /** one of the app's starter notes */
   sample?: boolean;
 };
@@ -110,7 +113,7 @@ export const useNotes = create<NotesState>()(
       /** A new note closed with nothing in it is discarded instead of cluttering the list. */
       pruneEmpty: (id) => {
         const n = get().notes.find((x) => x.id === id);
-        if (n && !n.title.trim() && !n.body.trim() && !n.calc && !n.reminder) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
+        if (n && !n.title.trim() && !n.body.trim() && !n.calc && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
       },
     }),
     persisted('notes', {

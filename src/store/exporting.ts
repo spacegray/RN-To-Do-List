@@ -7,6 +7,8 @@ import { useLists } from './lists';
 import { sortedNotes, useNotes } from './notes';
 import { useTasks, visibleTasks } from './tasks';
 import { useUI } from './ui';
+import { useVault } from './vault';
+import { LOCKED_LINE } from '../lib/exportData';
 
 /* What to export and how it's saved, shared by the Export sheet and the one-tap Save buttons. Everything is made on the device. */
 
@@ -20,7 +22,12 @@ export const closeExport = () => useExport.setState({ target: null });
 /** The lists or notes themselves, in the same order as on screen. */
 export function docFor({ what, id }: Target, finished = true): ExportDoc {
   const made = Date.now();
-  if (what === 'note') return { made, lists: [], notes: sortedNotes(useNotes.getState().notes).filter((n) => id == null || n.id === id) };
+  if (what === 'note') return { made, lists: [], notes: sortedNotes(useNotes.getState().notes).filter((n) => id == null || n.id === id).map((n) => {
+    if (!n.locked) return n;
+    // a locked note's text only goes in when that note is open and was asked for by itself
+    const secret = id == null ? null : useVault.getState().plain[n.id];
+    return { ...n, ...(secret ?? { body: LOCKED_LINE, format: null, calc: null }) };
+  }) };
   const tasks = useTasks.getState().tasks;
   return {
     made, notes: [],

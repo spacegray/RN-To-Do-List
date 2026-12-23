@@ -9,6 +9,7 @@
 
 import { isColor, isKind, isSortMode, type TaskList } from './lists.ts';
 import { formatToSend, readFormat, type NoteFormat } from './noteFormat.ts';
+import { readLocked, type Locked } from './noteLock.ts';
 
 export type Sent = Record<string, number>;
 
@@ -208,16 +209,16 @@ export const keepListDevice = (remote: TaskList, local: TaskList | undefined): T
 export type CalcLine = { expr: string; result: string };
 export type LocalNote = Syncable & {
   title: string; body: string; format?: NoteFormat | null; calc: CalcLine[] | null; reminder: number | null; pinned: boolean;
-  updatedAt: number; notifId: string | null; fired: boolean; sample?: boolean;
+  updatedAt: number; notifId: string | null; fired: boolean; sample?: boolean; locked?: Locked | null;
 };
 export type NoteRow = {
   id: string; user_id: string; title: string; body: string; format: NoteFormat | null; calc: CalcLine[] | null; reminder_at: string | null;
-  pinned: boolean; created_at: string; updated_at: string; deleted_at: string | null;
+  pinned: boolean; created_at: string; updated_at: string; deleted_at: string | null; locked?: Locked | null;
 };
 
 export const noteToRow = (n: LocalNote, userId: string): NoteRow => ({
   id: n.id, user_id: userId, title: clip(n.title, 500), body: clip(n.body, 100000), format: formatToSend(n.format, clip(n.body, 100000)), calc: n.calc,
-  reminder_at: iso(n.reminder), pinned: n.pinned, created_at: iso(n.createdAt)!, updated_at: iso(n.changedAt)!, deleted_at: null,
+  reminder_at: iso(n.reminder), pinned: n.pinned, created_at: iso(n.createdAt)!, updated_at: iso(n.changedAt)!, deleted_at: null, locked: n.locked ?? null,
 });
 
 export const rowToNote = (r: Omit<NoteRow, 'user_id'>, now = Date.now()): Incoming<LocalNote> => {
@@ -226,7 +227,7 @@ export const rowToNote = (r: Omit<NoteRow, 'user_id'>, now = Date.now()): Incomi
   return {
     deleted: r.deleted_at != null,
     item: {
-      id: r.id, title: r.title, body: r.body, format: readFormat(r.format, r.body), calc: Array.isArray(r.calc) ? r.calc : null, reminder, pinned: r.pinned,
+      id: r.id, title: r.title, body: r.body, format: readFormat(r.format, r.body), calc: Array.isArray(r.calc) ? r.calc : null, reminder, pinned: r.pinned, locked: readLocked(r.locked),
       createdAt: ms(r.created_at)!, changedAt, updatedAt: changedAt,
       notifId: null, fired: reminder != null && reminder <= now,
     },
@@ -250,7 +251,7 @@ export function keepNoteDevice(remote: LocalNote, local: LocalNote | undefined):
     notifId: same ? local.notifId : null,
     fired: same ? local.fired : remote.fired,
     // pinning elsewhere shouldn't reshuffle by "last edited"; only real edits move a note up
-    updatedAt: local.title === remote.title && local.body === remote.body && sameFormat(local, remote) ? local.updatedAt : remote.updatedAt,
+    updatedAt: local.title === remote.title && local.body === remote.body && sameFormat(local, remote) && local.locked?.d === remote.locked?.d ? local.updatedAt : remote.updatedAt,
     sample: local.sample,
   };
 }

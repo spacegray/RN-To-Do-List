@@ -8,6 +8,7 @@ import { resetLists, tidyLists, useLists } from './lists';
 import { starterNotes, useNotes } from './notes';
 import { starterTasks, useTasks } from './tasks';
 import { resetPersonal, useUI } from './ui';
+import { forgetKeys } from './vault';
 
 /*
  * What's on this device belongs to one account, or to the demo. Signing out empties it, so the next person never sees
@@ -26,6 +27,7 @@ export const savedOwner = (): string | null => parseSaved<{ userId?: string | nu
 
 /** Empties the device: lists, tasks, notes, calculator, half-typed text and picked colors. Light or dark stays. */
 export function clearDevice() {
+  forgetKeys();
   for (const t of useTasks.getState().tasks) if (t.notifId) cancelReminder(t.notifId);
   for (const n of useNotes.getState().notes) if (n.notifId) cancelReminder(n.notifId);
   useTasks.setState({ tasks: [], filter: 'all', lastDeleted: null, lastBatch: null });
