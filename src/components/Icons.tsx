@@ -255,3 +255,20 @@ export function Mic({ size = 20, color }: P) {
     </Svg>
   );
 }
+
+export function Lock({ size = 18, color, open = false }: P & { open?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M7 11h10a2.5 2.5 0 0 1 2.5 2.5v5A2.5 2.5 0 0 1 17 21H7a2.5 2.5 0 0 1-2.5-2.5v-5A2.5 2.5 0 0 1 7 11zM12 15v2" />
+      <Path d={open ? 'M8 11V7a4 4 0 0 1 7.7-1.5' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
+    </Svg>
+  );
+}
+
+export function Pin({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M9 3h6M10 3v6l-3.5 4v2h11v-2L14 9V3M12 15v6" />
+    </Svg>
+  );
+}

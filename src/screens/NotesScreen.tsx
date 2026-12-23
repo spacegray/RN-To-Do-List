@@ -5,6 +5,7 @@ import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-nativ
 import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
+import { Lock } from '../components/Icons';
 import { ExportButton } from '../components/ExportSheet';
 import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
@@ -20,7 +21,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
   const when = new Date(note.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(180)} layout={LinearTransition.springify().damping(20)}>
-      <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open note ${note.title || 'Untitled'}`}
+      <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open ${note.locked ? 'locked ' : ''}note ${note.title || 'Untitled'}`}
         style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }]}>
         <View style={styles.cardTop}>
           <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
@@ -36,6 +37,11 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
           </View>
         ) : null}
         {note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={3}>{note.body}</Text> : null}
+        {note.locked ? (
+          <View style={[styles.rem, styles.locked, { backgroundColor: c.pink, borderColor: c.edge }]}>
+            <Lock size={14} color={c.onPink} /><Text style={[styles.remText, { color: c.onPink }]}>Locked</Text>
+          </View>
+        ) : null}
         {note.reminder ? (
           <View style={[styles.rem, { backgroundColor: note.fired ? c.cardAlt : c.lime, borderColor: c.edge }]}>
             <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>⏰ {formatDue(note.reminder)}</Text>
@@ -114,6 +120,7 @@ const styles = StyleSheet.create({
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 8 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 21 },
   rem: { alignSelf: 'flex-start', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 10 },
+  locked: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0 },
   remText: { fontFamily: font.bold, fontSize: 13 },
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24 },
 });

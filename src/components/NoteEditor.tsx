@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, KeyboardAvoidingView, useWindowDimensions, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
-import { Bell, Collapse, Dots, Expand } from './Icons';
+import { Bell, Collapse, Dots, Expand, Lock, Pin, Trash } from './Icons';
+import { LockedPanel, lockAndClose } from './NoteLock';
 import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import type { NoteBodyHandle } from './PlainBody';
@@ -12,6 +13,8 @@ import { useTheme } from '../theme/useTheme';
 import { font, palette, radius, stroke, type } from '../theme/tokens';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
+import { edit, lockNow, passwordFor, removeLock, useVault } from '../store/vault';
+import { canLock } from '../lib/noteLock';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { tapeToText } from '../lib/calc';
@@ -34,6 +37,8 @@ export function NoteEditor({ id }: { id: string }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const note = useNotes((s) => s.notes.find((n) => n.id === id));
+  // a locked note's text is only here while its password is open
+  const secret = useVault((s) => s.plain[id]);
   const { update, open, togglePin, setReminder, remove, undoRemove, pruneEmpty } = useNotes.getState();
   const showToast = useUI((s) => s.showToast);
   const titleRef = useRef<TextInputInstance>(null);
@@ -49,6 +54,7 @@ export function NoteEditor({ id }: { id: string }) {
       if (!n) return;
       // write after what's already there (a saved conversion starts with its rate), not in front of it
       // (on phones that would open the keyboard over it, so there it waits for a tap)
+      if (n.locked) return; // it asks for the password first
       if (n.calc) { if (!small.current) bodyRef.current?.focusEnd(); }
       else if (!n.title && !n.body) titleRef.current?.focus();
     }, 380);
@@ -67,6 +73,13 @@ export function NoteEditor({ id }: { id: string }) {
   const area = useVisibleArea();
 
   if (!note) return null;
+  const shut = !!note.locked && !secret;
+  const text = secret && note.locked ? secret : note;
+  const lock = () => {
+    if (note.locked) { void removeLock(id).then((ok) => ok && showToast({ message: 'Lock removed' })); return; }
+    if (passwordFor(useNotes.getState().notes, useVault.getState().open) === 'open') void lockAndClose(id);
+    else useVault.setState({ locking: id });
+  };
   const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
   // phones get the whole screen for writing (above the keyboard, on the web); wider screens a tall sheet
   const room = area ? { top: area.top, height: area.height } : { top: 0, bottom: 0 };
@@ -81,6 +94,7 @@ export function NoteEditor({ id }: { id: string }) {
             accessibilityLabel="Note title"
             returnKeyType="next"
             submitBehavior="submit"
+            editable={!shut}
             onSubmitEditing={() => bodyRef.current?.focusEnd()}
             ref={titleRef}
             style={[type.title, styles.title, { color: c.ink }, web]}
@@ -100,15 +114,19 @@ export function NoteEditor({ id }: { id: string }) {
             </Bouncy>
   );
 
+  const erase = () => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); };
+  // three icons of one size: they share the row on phones, and sit together at the left elsewhere
+  const act = (label: string, press: () => void, icon: ReactNode, fill: string, on?: boolean, alone = !phone) => (
+    <Bouncy key={label} onPress={press} accessibilityRole="button" accessibilityLabel={label} aria-pressed={on}
+      style={[alone ? styles.icon : styles.third, { borderColor: c.edge, backgroundColor: fill }]}>{icon}</Bouncy>
+  );
   const actions = (<>
-            <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
-              <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
-            </Bouncy>
-            <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
-              accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
-              <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
-            </Bouncy>
+            {act(note.pinned ? 'Unpin note' : 'Pin note', () => togglePin(id), <Pin size={20} color={note.pinned ? c.inverseInk : c.ink} />, note.pinned ? c.ink : c.card, note.pinned)}
+            {canLock() ? act(note.locked ? 'Remove the lock' : 'Lock note', lock, <Lock size={20} open={!!note.locked} color={note.locked ? c.onPink : c.ink} />, note.locked ? c.pink : c.card) : null}
+            {act('Delete note', erase, <Trash size={20} color={c.danger} />, c.card)}
   </>);
+  // a locked note only offers this one
+  const bin = act('Delete note', erase, <Trash size={20} color={c.danger} />, c.card, undefined, true);
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
@@ -122,58 +140,68 @@ export function NoteEditor({ id }: { id: string }) {
           style={[styles.sheet, sheetSize, full ? [styles.sheetFull, { paddingTop: insets.top + 8, paddingHorizontal: phone ? 14 : 40 }] : phone ? { paddingTop: insets.top + 8 } : styles.sheetWide, { backgroundColor: c.paper, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 8) }]}
         >
           <View style={styles.top}>
-            {full && !phone ? <View style={{ flex: 1 }}>{title}</View> : (<>
+            {full && !phone && !shut ? <View style={{ flex: 1 }}>{title}</View> : (<>
             {phone ? done : null}
-            {phone || full ? null : actions}
+            {phone || full ? null : shut ? bin : actions}
             </>)}
             {phone ? <View style={{ flex: 1 }} /> : null}
-            {full ? <SaveButton what="note" id={id} named={!phone} /> : null}
-            <ExportButton what="note" id={id} label="Export note" named={!phone} />
-            {phone && !full ? (<>
+            {full && !shut ? <SaveButton what="note" id={id} named={!phone} /> : null}
+            {shut ? null : <ExportButton what="note" id={id} label="Export note" named={!phone} />}
+            {phone && shut ? bin : null}
+            {phone && !full && !shut ? (<>
               <Bouncy onPress={() => setRemind(!remind)} accessibilityRole="button" accessibilityLabel={note.reminder ? `Reminder ${formatDue(note.reminder)}` : 'Remind me'} aria-expanded={remind}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
                 <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
               </Bouncy>
-              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : 'Pin or delete'} aria-expanded={more}
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : canLock() ? 'Pin, lock or delete' : 'Pin or delete'} aria-expanded={more}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
                 <Dots size={18} color={more ? c.onTab : c.ink} />
               </Bouncy>
             </>) : null}
-            {phone ? null : expand}
+            {phone || shut ? null : expand}
+            {shut && !phone ? <View style={{ flex: 1 }} /> : null}
             {phone ? null : done}
             {/* phones: the top right corner, always the logo's green */}
-            {phone ? expand : null}
+            {phone && !shut ? expand : null}
           </View>
 
-          {phone && more && !full ? <View style={styles.top}>{actions}</View> : null}
-          {full && !phone ? null : title}
-          {note.calc && !full ? (
+          {phone && more && !full && !shut ? <View style={styles.top}>{actions}</View> : null}
+          {shut || (full && !phone) ? null : title}
+          {note.locked && !shut && !full ? (
+            <View style={[styles.open, { borderColor: c.edge, backgroundColor: c.lime }]}>
+              <Text style={[styles.smallText, { color: c.onLime, flex: 1 }]}>Unlocked for now</Text>
+              <Bouncy onPress={() => { void lockNow().then(close); }} accessibilityRole="button" style={[styles.small, styles.lockNow, { borderColor: c.edge, backgroundColor: c.card }]}>
+                <Lock size={16} color={c.ink} /><Text style={[styles.smallText, { color: c.ink }]}>Lock now</Text>
+              </Bouncy>
+            </View>
+          ) : null}
+          {text.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
               <View style={styles.calcHead}>
                 <Text style={[type.label, { color: c.muted }]}>Saved from Calc</Text>
-                <Bouncy hitSlop={12} onPress={async () => { await Clipboard.setStringAsync(tapeToText(note.calc!)); showToast({ message: 'Calculation copied' }); }}
+                <Bouncy hitSlop={12} onPress={async () => { await Clipboard.setStringAsync(tapeToText(text.calc!)); showToast({ message: 'Calculation copied' }); }}
                   accessibilityRole="button" accessibilityLabel="Copy calculation">
                   <Text style={[type.label, { color: c.violet }]}>Copy</Text>
                 </Bouncy>
               </View>
               {/* a long tape scrolls inside its own box, so it never pushes the writing area off the screen */}
               <ScrollView style={{ maxHeight: phone ? 88 : 154 }} nestedScrollEnabled>
-                {note.calc.map((l, i) => (
+                {text.calc.map((l, i) => (
                   <Text key={i} style={[styles.calcLine, { color: c.ink }]} selectable>{l.expr} = <Text style={{ fontFamily: font.monoBold }}>{l.result}</Text></Text>
                 ))}
               </ScrollView>
             </View>
           ) : null}
-          <NoteBody
+          {shut ? <LockedPanel id={id} title={note.title} /> : <NoteBody
             ref={bodyRef}
-            body={note.body}
-            format={note.format}
-            onChange={(patch) => update(id, patch)}
-            placeholder={note.calc ? 'Write a note under it…' : 'Write anything…'}
+            body={text.body}
+            format={text.format}
+            onChange={(patch) => (note.locked ? edit(id, patch) : update(id, patch))}
+            placeholder={text.calc ? 'Write a note under it…' : 'Write anything…'}
             phone={phone}
-          />
+          />}
 
-          {full || (phone && !remind) ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
+          {shut || full || (phone && !remind) ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips} accessibilityLabel="Reminder">
               {note.reminder ? (
                 <Bouncy onPress={() => setReminder(id, null)} accessibilityRole="button" accessibilityLabel={`Reminder ${formatDue(note.reminder)}. Clear it`}
@@ -207,6 +235,9 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   small: { minHeight: 44, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   smallText: { fontFamily: font.bold, fontSize: 14 },
+  third: { flex: 1, height: 48, borderRadius: radius.pill, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  open: { flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: radius.md, paddingLeft: 14, paddingRight: 5, paddingVertical: 5, marginBottom: 8 },
+  lockNow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   icon: { width: 44, height: 44, borderRadius: 22, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   title: { paddingVertical: 8, fontSize: 28, lineHeight: 34 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 8 },
