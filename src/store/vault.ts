@@ -73,7 +73,7 @@ export function edit(id: string, change: Partial<Secret>) {
     // the password may have changed meanwhile: keep the newest one
     const env = envelopes([{ locked }, { locked: note(id)?.locked }])[0];
     shown.set(id, locked.d);
-    patch(id, { locked: { ...locked, ...env }, body: '', format: null, calc: null }, true);
+    patch(id, { locked: { ...locked, ...env }, body: '', format: null, calc: null, form: null }, true);
   }).finally(() => { if (writing.get(id) === job) writing.delete(id); });
   writing.set(id, job);
 }
@@ -126,12 +126,12 @@ export async function lockNote(id: string, made?: Prepared): Promise<boolean> {
   const key = made?.key ?? (env && keys.get(env.kid));
   const n = note(id);
   if (!env || !key || !n || n.locked) return false;
-  const locked = await seal(key, env, { body: n.body, format: n.format ?? null, calc: n.calc });
+  const locked = await seal(key, env, { body: n.body, format: n.format ?? null, calc: n.calc, form: n.form ?? null });
   const now = note(id);
   if (!now) return false;
-  if (now.body !== n.body || now.format !== n.format) return lockNote(id, made); // it changed while being encrypted
+  if (now.body !== n.body || now.format !== n.format || now.form !== n.form) return lockNote(id, made); // it changed while being encrypted
   // an untitled empty-looking note would be thrown away by app versions that don't know about locks
-  patch(id, { locked, title: now.title.trim() ? now.title : 'Locked note', body: '', format: null, calc: null });
+  patch(id, { locked, title: now.title.trim() ? now.title : 'Locked note', body: '', format: null, calc: null, form: null });
   // reminders already scheduled on a phone quote the text
   if (now.reminder && !now.fired) useNotes.getState().setReminder(id, now.reminder);
   if (made) opened(env.kid, key);

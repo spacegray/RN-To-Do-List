@@ -5,6 +5,7 @@ import {
   applyPull, classifyFailure, stableUuid, dropUntouchedSamples, isUuid, keepNoteDevice, keepTaskDevice, markSent, noteToRow, planPush,
   retryDelay, rowToNote, rowToTask, taskToRow, withUuids, listToRow, rowToList, keepListDevice, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, isRefusedRow, claimFor, isTakenId, clip, dedupeById, afterRow, type LocalNote, type LocalTask,
 } from '../src/lib/sync.ts';
+import { newForm } from '../src/lib/noteForm.ts';
 import type { TaskList } from '../src/lib/lists.ts';
 
 const task = (id: string, changedAt: number, extra: Partial<LocalTask> = {}): LocalTask => ({
@@ -259,4 +260,14 @@ test('isTakenId knows an ID that belongs to another account from other failures'
   assert.equal(isTakenId({ code: '23505' }), true);
   assert.equal(isTakenId({ code: '42501', message: 'new row violates row-level security policy' }), false);
   assert.equal(isTakenId(null), false);
+});
+
+test('a template goes up and comes back with its boxes, and an outdated one is left behind', () => {
+  const made = newForm('trip');
+  const n = note({ ...made });
+  const row = noteToRow(n, 'user');
+  assert.deepEqual(rowToNote(JSON.parse(JSON.stringify(row))).item.form, made.form);
+  assert.equal(rowToNote({ ...row, body: 'edited by an older version' }).item.form, null);
+  assert.equal(noteToRow({ ...n, body: 'changed' }, 'user').form, null);
+  assert.equal(noteToRow(note({}), 'user').form, null);
 });

@@ -5,6 +5,7 @@ import { withUuids } from '../lib/sync';
 import { persisted } from './persist';
 import type { TapeLine } from '../lib/calc';
 import type { NoteFormat } from '../lib/noteFormat';
+import type { NoteForm } from '../lib/noteForm';
 import type { Locked } from '../lib/noteLock';
 import { cancelReminder, scheduleReminder } from '../lib/reminders';
 
@@ -14,6 +15,8 @@ export type Note = {
   body: string;
   /** which characters are bold, colored and so on (see lib/noteFormat); ignored when it isn't for this text */
   format?: NoteFormat | null;
+  /** made from a template: what's in its boxes (see lib/noteForm); `body` holds the same as text */
+  form?: NoteForm | null;
   calc: TapeLine[] | null; // a saved result (one line) or a full tape
   reminder: number | null;
   notifId: string | null;
@@ -24,7 +27,7 @@ export type Note = {
   updatedAt: number;
   /** last change that should sync (ms); the newest change wins */
   changedAt: number;
-  /** a locked note: `body`, `format` and `calc` are empty and this holds them, encrypted (see lib/noteLock) */
+  /** a locked note: `body`, `format`, `calc` and `form` are empty and this holds them, encrypted (see lib/noteLock) */
   locked?: Locked | null;
   /** one of the app's starter notes */
   sample?: boolean;
@@ -34,8 +37,8 @@ type NotesState = {
   notes: Note[];
   editingId: string | null;
   lastDeleted: Note | null;
-  create: (init?: Partial<Pick<Note, 'title' | 'body' | 'calc'>>) => string;
-  update: (id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'format'>>) => void;
+  create: (init?: Partial<Pick<Note, 'title' | 'body' | 'calc' | 'form'>>) => string;
+  update: (id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'format' | 'form'>>) => void;
   togglePin: (id: string) => void;
   setReminder: (id: string, at: number | null) => void;
   remove: (id: string) => void;
@@ -71,7 +74,7 @@ export const useNotes = create<NotesState>()(
       create: (init = {}) => {
         const t = Date.now();
         const note: Note = {
-          id: uuid(), title: init.title ?? '', body: init.body ?? '', calc: init.calc ?? null,
+          id: uuid(), title: init.title ?? '', body: init.body ?? '', calc: init.calc ?? null, form: init.form ?? null,
           reminder: null, notifId: null, fired: false, pinned: false, createdAt: t, updatedAt: t, changedAt: t,
         };
         set((s) => ({ notes: [note, ...s.notes], editingId: note.id }));
@@ -113,7 +116,9 @@ export const useNotes = create<NotesState>()(
       /** A new note closed with nothing in it is discarded instead of cluttering the list. */
       pruneEmpty: (id) => {
         const n = get().notes.find((x) => x.id === id);
-        if (n && !n.title.trim() && !n.body.trim() && !n.calc && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
+        // a template nobody typed in counts as empty too
+        const untouched = !!n?.form && n.updatedAt === n.createdAt && !n.pinned;
+        if (n && (untouched || (!n.title.trim() && !n.body.trim() && !n.calc)) && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
       },
     }),
     persisted('notes', {

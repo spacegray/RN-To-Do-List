@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanCode, createKey, envelopeOf, envelopes, newCode, openWithPassword, readLocked, resetPassword, seal, unseal, withStray, type Secret } from '../src/lib/noteLock.ts';
 import { fingerprint } from '../src/lib/noteFormat.ts';
+import { newForm, readForm } from '../src/lib/noteForm.ts';
 import { keepNoteDevice, noteToRow, rowToNote, type LocalNote } from '../src/lib/sync.ts';
 import { toMarkdown, toJSON, buildExport } from '../src/lib/exportData.ts';
 
 const body = 'Flights 420 ✈️\nhotel 610';
-const secret: Secret = { body, format: { v: 1, h: fingerprint(body), lines: [{ n: 0, s: [{ f: 0, t: 7, b: 1 }] }] }, calc: [{ expr: '420 + 610', result: '1,030' }] };
+const secret: Secret = { body, format: { v: 1, h: fingerprint(body), lines: [{ n: 0, s: [{ f: 0, t: 7, b: 1 }] }] }, calc: [{ expr: '420 + 610', result: '1,030' }], form: null };
 
 test('a locked note opens with its password and with nothing else', async () => {
   const { env, key } = await createKey('correct horse');
@@ -86,4 +87,17 @@ test('downloads say a note is locked instead of showing it empty', () => {
   const d = buildExport({ lists: [], tasks: [], notes: [note], settings: {}, account: null, from: 'device' });
   assert.match(toMarkdown(d), /This note is locked/);
   assert.equal(JSON.parse(toJSON(d)).notes[0].locked, true);
+});
+
+test('a locked template keeps its boxes, and text added beside it goes under Notes', async () => {
+  const { env, key } = await createKey('correct horse');
+  const made = newForm('split');
+  const locked = await seal(key, env, { ...made, format: null, calc: null });
+  assert.ok(!JSON.stringify(locked).includes('person pays') && !JSON.stringify(locked).includes('"split"'));
+  const secret = (await unseal(key, locked))!;
+  assert.deepEqual(secret.form, made.form);
+  const both = withStray(secret, { body: 'from an older app', calc: null });
+  assert.equal(both.form!.notes, 'from an older app');
+  assert.deepEqual(readForm(both.form, both.body), both.form);
+  assert.equal(withStray({ body: 'a', format: null, calc: null }, { body: 'b', calc: null }).form, null);
 });

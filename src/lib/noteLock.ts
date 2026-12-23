@@ -10,9 +10,10 @@
  */
 
 import { readFormat, type NoteFormat } from './noteFormat.ts';
+import { readForm, setNotes, withText, type NoteForm } from './noteForm.ts';
 
 /** What a locked note hides. The title stays readable. */
-export type Secret = { body: string; format: NoteFormat | null; calc: { expr: string; result: string }[] | null };
+export type Secret = { body: string; format: NoteFormat | null; calc: { expr: string; result: string }[] | null; form?: NoteForm | null };
 /** The notes key, encrypted: salt, rounds, nonce, wrapped key (base64). */
 export type Wrapped = { s: string; n: number; iv: string; k: string };
 /** `kid` names the notes key; `at` says when the password was chosen, and the newest one counts. */
@@ -111,7 +112,7 @@ export async function unseal(key: CryptoKey, locked: Locked): Promise<Secret | n
     const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(locked.iv) }, key, fromBase64(locked.d));
     const s = JSON.parse(new TextDecoder().decode(text)) as Partial<Secret>;
     const body = typeof s.body === 'string' ? s.body : '';
-    return { body, format: readFormat(s.format, body), calc: Array.isArray(s.calc) ? s.calc : null };
+    return { body, format: readFormat(s.format, body), calc: Array.isArray(s.calc) ? s.calc : null, form: readForm(s.form, body) };
   } catch { return null; }
 }
 
@@ -137,7 +138,10 @@ export function envelopes(notes: { locked?: Locked | null }[]): Envelope[] {
 /** An app version that doesn't know about locks may have added text beside the locked text: keep both. */
 export function withStray(secret: Secret, stray: { body: string; calc: Secret['calc'] }): Secret {
   if (!stray.body && !stray.calc?.length) return secret;
+  const calc = [...(secret.calc ?? []), ...(stray.calc ?? [])];
+  // a template keeps its boxes: the extra text goes under Notes
+  if (secret.form && stray.body) return { format: null, calc: calc.length ? calc : null, ...withText(setNotes(secret.form, [secret.form.notes, stray.body].filter(Boolean).join('\n\n'))) };
   const body = [secret.body, stray.body].filter(Boolean).join('\n\n');
   // formatting is tied to the exact text, so it's re-stamped only when the text didn't change
-  return { body, format: stray.body ? null : secret.format, calc: [...(secret.calc ?? []), ...(stray.calc ?? [])] };
+  return { body, format: stray.body ? null : secret.format, calc, form: secret.form ?? null };
 }

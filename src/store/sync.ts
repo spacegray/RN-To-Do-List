@@ -184,7 +184,7 @@ function claim(userId: string): boolean {
 const COLS: Record<Table, string> = {
   lists: 'id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at, server_updated_at',
   tasks: 'id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
-  notes: 'id, title, body, format, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
+  notes: 'id, title, body, format, form, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
 };
 
 /** Thrown when the signed-in account changes while a round is running: stop without applying anything else. */

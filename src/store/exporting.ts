@@ -4,10 +4,11 @@ import { fileName, toAssistant, toPlainText, type ExportDoc } from '../lib/expor
 import { canPdf, makePdf, type PdfSize } from '../lib/makePdf';
 import { saveFile, type Saved } from '../lib/saveFile';
 import { useLists } from './lists';
-import { sortedNotes, useNotes } from './notes';
+import { sortedNotes, useNotes, type Note } from './notes';
 import { useTasks, visibleTasks } from './tasks';
 import { useUI } from './ui';
 import { useVault } from './vault';
+import { formStyle, readForm } from '../lib/noteForm';
 import { LOCKED_LINE } from '../lib/exportData';
 
 /* What to export and how it's saved, shared by the Export sheet and the one-tap Save buttons. Everything is made on the device. */
@@ -19,14 +20,17 @@ export const useExport = create<{ target: Target | null; busy: boolean }>()(() =
 export const openExport = (what: Target['what'], id: string | null) => useExport.setState({ target: { what, id } });
 export const closeExport = () => useExport.setState({ target: null });
 
+/** A template's totals and day headings stand out in the file. */
+const styled = (n: Note): Note => { const form = readForm(n.form, n.body); return form ? { ...n, format: formStyle(form, n.body) } : n; };
+
 /** The lists or notes themselves, in the same order as on screen. */
 export function docFor({ what, id }: Target, finished = true): ExportDoc {
   const made = Date.now();
   if (what === 'note') return { made, lists: [], notes: sortedNotes(useNotes.getState().notes).filter((n) => id == null || n.id === id).map((n) => {
-    if (!n.locked) return n;
+    if (!n.locked) return styled(n);
     // a locked note's text only goes in when that note is open and was asked for by itself
     const secret = id == null ? null : useVault.getState().plain[n.id];
-    return { ...n, ...(secret ?? { body: LOCKED_LINE, format: null, calc: null }) };
+    return styled({ ...n, ...(secret ?? { body: LOCKED_LINE, format: null, calc: null, form: null }) });
   }) };
   const tasks = useTasks.getState().tasks;
   return {
