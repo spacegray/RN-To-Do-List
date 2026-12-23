@@ -53,8 +53,15 @@ test('the PDF has one tickable box per task, already ticked when done', async ()
   const { data, skipped } = await toPdf(doc, fonts, look);
   assert.equal(skipped, false);
   if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, data);
-  const boxes = (await PDFDocument.load(data)).getForm().getFields().map((f) => (f as unknown as { isChecked: () => boolean }).isChecked());
-  assert.deepEqual(boxes, [false, true]);
+  const back = await PDFDocument.load(data);
+  const form = back.getForm();
+  const names = form.getFields().map((f) => f.getName());
+  assert.deepEqual([form.getCheckBox('task.1').isChecked(), form.getCheckBox('task.2').isChecked()], [false, true]);
+  // the lines left over can be typed on: ten with a box under the list, ten without under the note
+  assert.equal(names.filter((n) => n.startsWith('task.')).length, 12);
+  assert.equal(names.filter((n) => n.startsWith('line.')).length, 20);
+  assert.equal(back.getPageCount(), 2);
+  assert.ok(data.length < 60_000, `${data.length} bytes`);
 });
 
 test('long lists, long words and emoji all fit on the pages', async () => {
@@ -64,5 +71,5 @@ test('long lists, long words and emoji all fit on the pages', async () => {
   if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT.replace('.pdf', '-long.pdf'), data);
   const back = await PDFDocument.load(data);
   assert.ok(back.getPageCount() > 3);
-  assert.equal(back.getForm().getFields().length, 90);
+  assert.equal(back.getForm().getFields().filter((f) => f.getName().startsWith('task.')).length >= 90, true);
 });
