@@ -7,7 +7,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction } from '../components/Header';
 import { MicButton } from '../components/MicButton';
 import { appendSpoken } from '../lib/speechText';
-import { openExport } from '../components/ExportSheet';
+import { ExportButton, SaveButton } from '../components/ExportSheet';
+import { openExport } from '../store/exporting';
 import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
@@ -367,7 +368,6 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             onSubmitEditing={submit}
             placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"milk, eggs, bread"' : '"call mom 5pm"'}`}
             placeholderTextColor={full ? c.muted : field.hint}
-            autoFocus={full}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             returnKeyType="done"
@@ -378,24 +378,45 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           />
   );
 
+  // full screen: the few things worth having at hand. Nothing opens the keyboard until a line (or New line) is tapped.
+  const fullTools = (
+    <View style={styles.fullTools} accessibilityRole="toolbar">
+      <Bouncy accessibilityRole="button" accessibilityLabel="New line" onPress={() => { composer.current?.focus(); scroller.current?.scrollToEnd({ animated: true }); }}
+        style={[styles.pill, styles.fullTool, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.chipText, { color: c.ink }]}>+ Line</Text>
+      </Bouncy>
+      <Bouncy accessibilityRole="button" accessibilityLabel={mode === 'smart' ? 'Order: smart. Switch to my order' : 'Order: mine. Switch to smart order'} onPress={() => setOrder(mode === 'smart' ? 'manual' : 'smart')}
+        style={[styles.pill, styles.fullTool, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.chipText, { color: c.ink }]}>⇅ {mode === 'smart' ? 'Smart' : 'Mine'}</Text>
+      </Bouncy>
+      {wide ? null : <View style={{ flex: 1 }} />}
+      {current ? (<>
+        <SaveButton what="list" id={current.id} size={38} named={wide} />
+        <ExportButton what="list" id={current.id} label="Export this list" size={38} named={!tiny} />
+      </>) : null}
+    </View>
+  );
+
   const headline = total === 0 ? 'A clean slate.' : done === total ? 'All done.' : `${done} of ${total} done.`;
   const pad = wide ? styles.padWide : styles.pad;
 
   return (
     <View style={{ flex: 1 }}>
       {menuOpen ? <Pressable style={[StyleSheet.absoluteFill, { zIndex: 9 }]} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu" /> : null}
-      {full ? (
+      {full ? (<>
         <View style={[styles.fullTop, { borderColor: c.edge, backgroundColor: c.paper }]}>
           <ListDot color={current?.color ?? 'violet'} size={14} />
           <Text style={[styles.title, styles.fullTitle, { color: c.ink }]} numberOfLines={1} accessibilityRole="header">{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
           <Text style={[type.small, { color: c.muted }]} numberOfLines={1}>{done} of {total}</Text>
+          {wide ? fullTools : null}
           <Bouncy accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={() => useUI.getState().setFullPad(false)}
-            style={[styles.pill, styles.fullExit, { borderColor: c.edge, backgroundColor: c.lime }]}>
-            <Collapse size={16} color={c.onLime} />
-            {wide ? <Text style={[styles.chipText, { color: c.onLime }]}>Exit full screen</Text> : null}
+            style={[styles.pill, styles.fullExit, { borderColor: palette.ink, backgroundColor: palette.lime }]}>
+            <Collapse size={16} color={palette.ink} />
+            {wide ? <Text style={[styles.chipText, { color: palette.ink }]}>Exit full screen</Text> : null}
           </Bouncy>
         </View>
-      ) : (<>
+        {wide ? null : <View style={[styles.fullBar, { borderColor: c.rule, backgroundColor: c.paper }]}>{fullTools}</View>}
+      </>) : (<>
       <View style={[pad, styles.titleWrap]}>
         <View style={styles.titleRow}>
           <Pressable
@@ -414,6 +435,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             style={[styles.iconPill, { borderColor: c.edge, backgroundColor: c.card }]}>
             <CalendarIcon size={16} color={c.ink} />
           </Bouncy>
+          {current ? <ExportButton what="list" id={current.id} label="Export this list" size={34} named={win.width >= ROOMY} /> : null}
           <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" onPress={() => { setMenuOpen(false); useUI.getState().setFullPad(true); }}
             style={[styles.iconPill, { borderColor: c.edge, backgroundColor: c.card }]}>
             <Expand size={16} color={c.ink} />
@@ -511,6 +533,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <View style={[styles.strip, { borderColor: c.rule }]}>
               <Text style={[styles.stripText, { color: c.ink }]} numberOfLines={1}>{total === 0 ? 'A clean slate' : done === total ? 'All done' : `${done} of ${total} done`}</Text>
               <Progress value={total ? done / total : 0} slim />
+              {current ? <ExportButton what="list" id={current.id} label="Export this list" size={38} /> : null}
               {/* always the logo's green, whatever colors are picked */}
               <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" hitSlop={6} onPress={() => useUI.getState().setFullPad(true)}
                 style={[styles.expander, { borderColor: palette.ink, backgroundColor: palette.lime }]}>
@@ -693,13 +716,16 @@ function ShelfRail() {
 
 /** The task pad on its own, edge to edge. */
 function FullPad() {
+  const c = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const area = useVisibleArea(); // web: stay above the on-screen keyboard
   useEscape(() => useUI.getState().setFullPad(false));
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={area ? { marginTop: area.top, height: area.height - insets.top } : { flex: 1 }}>
-      <ListPane wide={width >= WIDE} detailId={null} full />
+      <View style={[styles.fullPage, width > 860 && [styles.fullPageWide, { borderColor: c.edge }]]}>
+        <ListPane wide={width >= WIDE} detailId={null} full />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -790,6 +816,12 @@ const styles = StyleSheet.create({
   fullTitle: { flex: 1, fontSize: 22, lineHeight: 26 },
   fullExit: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38 },
   fullPad: { flex: 1 },
+  // wide screens: a page, not a banner
+  fullPage: { flex: 1, width: '100%', maxWidth: 860, alignSelf: 'center' },
+  fullPageWide: { borderLeftWidth: stroke, borderRightWidth: stroke },
+  fullBar: { paddingHorizontal: 10, paddingVertical: 7, borderBottomWidth: 1 },
+  fullTools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fullTool: { minHeight: 38 },
   sheetFull: { borderWidth: 0, borderRadius: 0 },
   sheetScrollFull: { paddingTop: 14, paddingBottom: 0 },
   writeLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 34, paddingRight: 6 },

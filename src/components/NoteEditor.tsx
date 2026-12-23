@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { Bell, Collapse, Dots, Expand } from './Icons';
-import { openExport } from './ExportSheet';
+import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
@@ -38,6 +38,9 @@ export function NoteEditor({ id }: { id: string }) {
   const showToast = useUI((s) => s.showToast);
   const titleRef = useRef<TextInputInstance>(null);
   const bodyRef = useRef<NoteBodyHandle>(null);
+  const { width, height } = useWindowDimensions();
+  const phone = width < 600;
+  const small = useRef(phone);
 
   // focus after the sheet has slid in (autoFocus during the animation is unreliable on the web)
   useEffect(() => {
@@ -45,8 +48,9 @@ export function NoteEditor({ id }: { id: string }) {
       const n = useNotes.getState().notes.find((x) => x.id === id);
       if (!n) return;
       // write after what's already there (a saved conversion starts with its rate), not in front of it
-      if (n.calc) bodyRef.current?.focusEnd();
-      else if (!n.title) titleRef.current?.focus();
+      // (on phones that would open the keyboard over it, so there it waits for a tap)
+      if (n.calc) { if (!small.current) bodyRef.current?.focusEnd(); }
+      else if (!n.title && !n.body) titleRef.current?.focus();
     }, 380);
     return () => clearTimeout(t);
   }, [id]);
@@ -60,9 +64,7 @@ export function NoteEditor({ id }: { id: string }) {
   const [remind, setRemind] = useState(false);
   useEscape(() => { if (full) setFull(false); else close(); });
 
-  const { width, height } = useWindowDimensions();
   const area = useVisibleArea();
-  const phone = width < 600;
 
   if (!note) return null;
   const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
@@ -102,9 +104,6 @@ export function NoteEditor({ id }: { id: string }) {
             <Bouncy onPress={() => togglePin(id)} accessibilityRole="button" aria-pressed={note.pinned} style={[styles.small, { borderColor: c.edge, backgroundColor: note.pinned ? c.ink : c.card }]}>
               <Text style={[styles.smallText, { color: note.pinned ? c.inverseInk : c.ink }]}>{note.pinned ? 'Pinned' : 'Pin'}</Text>
             </Bouncy>
-            <Bouncy onPress={() => openExport('note', id)} accessibilityRole="button" accessibilityLabel="Export note" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
-              <Text style={[styles.smallText, { color: c.ink }]}>Export</Text>
-            </Bouncy>
             <Bouncy onPress={() => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); }}
               accessibilityRole="button" style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
               <Text style={[styles.smallText, { color: c.danger }]}>Delete</Text>
@@ -123,29 +122,31 @@ export function NoteEditor({ id }: { id: string }) {
           style={[styles.sheet, sheetSize, full ? [styles.sheetFull, { paddingTop: insets.top + 8, paddingHorizontal: phone ? 14 : 40 }] : phone ? { paddingTop: insets.top + 8 } : styles.sheetWide, { backgroundColor: c.paper, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 8) }]}
         >
           <View style={styles.top}>
-            {full ? <View style={{ flex: 1 }}>{title}</View> : (<>
+            {full && !phone ? <View style={{ flex: 1 }}>{title}</View> : (<>
             {phone ? done : null}
-            {phone ? null : actions}
+            {phone || full ? null : actions}
             </>)}
+            {phone ? <View style={{ flex: 1 }} /> : null}
+            {full ? <SaveButton what="note" id={id} named={!phone} /> : null}
+            <ExportButton what="note" id={id} label="Export note" named={!phone} />
             {phone && !full ? (<>
-              <View style={{ flex: 1 }} />
               <Bouncy onPress={() => setRemind(!remind)} accessibilityRole="button" accessibilityLabel={note.reminder ? `Reminder ${formatDue(note.reminder)}` : 'Remind me'} aria-expanded={remind}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
                 <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
               </Bouncy>
-              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : 'Pin, export or delete'} aria-expanded={more}
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : 'Pin or delete'} aria-expanded={more}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
                 <Dots size={18} color={more ? c.onTab : c.ink} />
               </Bouncy>
             </>) : null}
             {phone ? null : expand}
-            {phone && !full ? null : done}
+            {phone ? null : done}
             {/* phones: the top right corner, always the logo's green */}
             {phone ? expand : null}
           </View>
 
           {phone && more && !full ? <View style={styles.top}>{actions}</View> : null}
-          {full ? null : title}
+          {full && !phone ? null : title}
           {note.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
               <View style={styles.calcHead}>
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   kav: { position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center', paddingHorizontal: 18 },
   sheetWide: { maxWidth: 640, borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 18 },
-  sheetFull: { maxWidth: '100%' },
+  sheetFull: { maxWidth: 860 }, // wide screens: a page, not a banner
   fullBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   small: { minHeight: 44, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
