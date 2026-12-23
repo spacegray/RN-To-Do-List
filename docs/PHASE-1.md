@@ -310,4 +310,5 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 ### Locked notes and templates: before they go live
 
 - [x] (Done Dec 23, 2026) Apply the migrations `20261223170000_locked_notes.sql` and `20261223180000_note_templates.sql` to the live database first. Without them, syncing notes fails for everyone who is signed in.
+- [ ] Twice a year (January and July): refresh the state averages in `src/lib/salesTax.ts` from the Tax Foundation. California rates are looked up live.
 - [ ] `20261223120000_email_reminders.sql` was left out on purpose and is still waiting. It is now older than the newest applied migration, so when email reminders are switched on, push it with `--include-all` (dry run first).
