@@ -8,6 +8,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { activeLists } from '../lib/lists';
 import { canPdf } from '../lib/makePdf';
+import { savesByShare } from '../lib/saveFile';
 import { closeExport, docFor, openExport, quickSave, saveDoc, textOf, useExport, type Target, type Way } from '../store/exporting';
 import { useLists } from '../store/lists';
 import { useNotes } from '../store/notes';
@@ -89,6 +90,7 @@ function ExportSheet({ target }: { target: Target }) {
           </View>
         );
       })}
+      {savesByShare() && !empty ? <Text style={[styles.sub, { color: c.muted }]}>To keep the file on this device, tap Save, then choose Save to Files.</Text> : null}
       {error ? <Text style={[styles.sub, { color: c.danger, marginTop: 10 }]} accessibilityLiveRegion="polite">{error}</Text> : null}
     </SheetFrame>
   );

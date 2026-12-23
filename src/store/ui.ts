@@ -17,6 +17,8 @@ export type Toast = {
   message: string;
   tone?: 'default' | 'reminder';
   action?: { label: string; run: () => void };
+  /** waits a minute for its button, instead of a few seconds */
+  stay?: boolean;
 };
 
 type UIState = {

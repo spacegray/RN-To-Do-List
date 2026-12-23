@@ -4,6 +4,7 @@ import { buildExport, exportFile, type ExportData, type ExportFormat, type Expor
 import { rowToList, rowToNote, rowToTask, type LocalNote } from '../lib/sync';
 import { saveFile } from '../lib/saveFile';
 import { useAuth } from './auth';
+import { tell } from './exporting';
 import { useLists } from './lists';
 import { enterDemo, savedOwner } from './device';
 import { useTasks } from './tasks';
@@ -71,10 +72,9 @@ function within<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /** Saves the file (web) or opens the share sheet with its text (phones). */
-export async function downloadData(format: ExportFormat): Promise<string> {
+export async function downloadData(format: ExportFormat): Promise<void> {
   const file = exportFile(await within(gatherExport(), 30_000), format);
-  await saveFile(file.name, file.type, file.text);
-  return file.name;
+  tell(file.name, await saveFile(file.name, file.type, file.text));
 }
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });

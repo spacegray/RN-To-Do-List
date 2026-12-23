@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { activeLists } from '../lib/lists';
 import { fileName, toAssistant, toPlainText, type ExportDoc } from '../lib/exportDocs';
 import { canPdf, makePdf } from '../lib/makePdf';
-import { saveFile } from '../lib/saveFile';
+import { saveFile, type Saved } from '../lib/saveFile';
 import { useLists } from './lists';
 import { sortedNotes, useNotes } from './notes';
 import { useTasks, visibleTasks } from './tasks';
@@ -33,6 +33,15 @@ export function docFor({ what, id }: Target, finished = true): ExportDoc {
 
 export const textOf = (doc: ExportDoc, way: Way) => (way === 'ai' ? toAssistant(doc) : toPlainText(doc));
 
+/** Says what happened to a file, and offers the button when the share sheet needs a tap of its own. */
+export function tell(name: string, result: Saved, note = '') {
+  const { showToast } = useUI.getState();
+  const failed = () => showToast({ message: "Couldn't save the file. Try again." });
+  if (result.how === 'saved') showToast({ message: `Saved ${name}${note}` });
+  else if (result.how === 'tap') showToast({ message: 'Your file is ready', stay: true, action: { label: 'Save file', run: () => { result.again().then((r) => tell(name, r, note), failed); } } });
+  else if (result.how === 'shared' && note) showToast({ message: note.replace(/^\. /, '') });
+}
+
 /** Saves the file and says so. False when it didn't work. */
 export async function saveDoc(doc: ExportDoc, way: Way): Promise<boolean> {
   if (useExport.getState().busy) return true; // a second tap while the first is still being made
@@ -40,12 +49,13 @@ export async function saveDoc(doc: ExportDoc, way: Way): Promise<boolean> {
   try {
     const name = fileName(doc, way === 'pdf' ? 'pdf' : way === 'ai' ? 'md' : 'txt');
     let note = '';
+    let result: Saved;
     if (way === 'pdf') {
       const { data, skipped } = await makePdf(doc);
-      await saveFile(name, 'application/pdf', data);
+      result = await saveFile(name, 'application/pdf', data);
       if (skipped) note = ". Emoji and some characters can't be shown in the PDF.";
-    } else await saveFile(name, way === 'ai' ? 'text/markdown' : 'text/plain', textOf(doc, way));
-    useUI.getState().showToast({ message: `Saved ${name}${note}` });
+    } else result = await saveFile(name, way === 'ai' ? 'text/markdown' : 'text/plain', textOf(doc, way));
+    tell(name, result, note);
     return true;
   } catch { return false; } finally { useExport.setState({ busy: false }); }
 }

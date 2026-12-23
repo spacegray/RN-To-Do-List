@@ -18,7 +18,7 @@ export function Toast({ bottom }: { bottom: number }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => hide(toast.id), toast.action ? 6000 : toast.tone === 'reminder' ? 8000 : 2800);
+    const t = setTimeout(() => hide(toast.id), toast.stay ? 60_000 : toast.action ? 6000 : toast.tone === 'reminder' ? 8000 : 2800);
     return () => clearTimeout(t);
   }, [toast, hide]);
 

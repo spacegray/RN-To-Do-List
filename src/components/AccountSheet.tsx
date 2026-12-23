@@ -415,8 +415,7 @@ function ExportStep() {
   const go = async (f: 'md' | 'csv' | 'json') => {
     setBusy(f); setError('');
     try {
-      const name = await downloadData(f);
-      useUI.getState().showToast({ message: `Saved ${name}` });
+      await downloadData(f);
     } catch {
       setError("Couldn't get your data. Check your connection and try again.");
     }

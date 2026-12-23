@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { fileName, toAssistant, toPlainText, type ExportDoc } from '../src/lib/exportDocs.ts';
+import { isAppleTouch } from '../src/lib/appleTouch.ts';
 import { toPdf } from '../src/lib/exportPdf.ts';
 import { fromDoc } from '../src/lib/noteFormat.ts';
 
@@ -40,6 +41,14 @@ test('files are named after the one list or note', () => {
   assert.equal(fileName({ ...doc, made: at(23, 7, 5), notes: [] }, 'pdf'), 'cafe-run-2026-12-23-0705.pdf');
   assert.equal(fileName({ ...doc, made: at(23, 19, 31), lists: [...doc.lists, ...doc.lists] }, 'txt'), 'lists-2026-12-23-1931.txt');
   assert.equal(fileName({ made: at(23), lists: [], notes: [{ ...doc.notes[0], title: '🎉' }] }, 'md'), 'notes-2026-12-23-0000.md');
+});
+
+test('iPhones and iPads save through the share sheet, computers and Android download', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15';
+  assert.equal(isAppleTouch({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', maxTouchPoints: 5 }), true);
+  assert.equal(isAppleTouch({ userAgent: mac, maxTouchPoints: 5 }), true); // an iPad
+  assert.equal(isAppleTouch({ userAgent: mac, maxTouchPoints: 0 }), false);
+  assert.equal(isAppleTouch({ userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 }), false);
 });
 
 const ttf = (path: string) => new Uint8Array(readFileSync(new URL(`../node_modules/@expo-google-fonts/${path}`, import.meta.url)));
