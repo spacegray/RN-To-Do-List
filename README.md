@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-195_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-207_passing-1E7A5E)
 
 </div>
 
@@ -47,6 +47,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Links open.** Web links in a task are clickable in the list, and get an "Open" button while you edit.
 - **Swipe to delete, with Undo.** A spring-driven pan gesture. The deleted task returns to the same position.
 - **Plan for me.** Pick a finish date and get a suggested day for every undated task on a list, in order and around what's already on the calendar. Correct the time guesses, move tasks, then add them all at once, with one Undo.
+- **Weather and Google Calendar.** A 16-day forecast on each day, and your Google events beside your tasks in the month, week and agenda views. Events are read-only, stay on the device, and turn into a task with one tap.
 - **Filters and progress.** All, Today (due today or overdue) and Done, with live counts, a headline that updates ("3 of 5 done", "All done") and an animated gradient progress bar.
 - **Smart sorting.** Open tasks first, then by priority, then by due time. Finished tasks sink to the bottom. Overdue tasks are labelled in red.
 
@@ -170,7 +171,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-195 unit tests cover the Ledger theme, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+207 unit tests cover the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

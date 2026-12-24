@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { create } from 'zustand';
+import { Bouncy } from './Bouncy';
+import { SkyIcon } from './Icons';
+import { linkProps } from './Links';
+import { SheetFrame, TextLink } from './Shelf';
+import { useTheme } from '../theme/useTheme';
+import { font, radius, stroke, type, type ThemeColors } from '../theme/tokens';
+import { themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
+import { eventDue, eventsByDay, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
+import { calendarOffered } from '../lib/googleToken';
+import { loadGoogle } from '../lib/googleSignIn';
+import { canLocate } from '../lib/salesTax';
+import { degrees, forecastFor, sayWeather, type Place } from '../lib/weather';
+import { useNow } from '../lib/useNow';
+import { useAuth } from '../store/auth';
+import { canRefresh, useGoogleCalendar } from '../store/googleCalendar';
+import { selectCurrent, useLists } from '../store/lists';
+import { useTasks } from '../store/tasks';
+import { useUI } from '../store/ui';
+import { findPlaces, placeHere, useWeather } from '../store/weather';
+
+/*
+ * What the calendar shows beside tasks: the weather, and events from Google Calendar. Tasks are filled with their
+ * list's color; events are outlined, so the two are told apart by shape and not by color alone.
+ */
+
+const useExtras = create<{ setup: boolean; event: GoogleEvent | null }>(() => ({ setup: false, event: null }));
+const openSetup = () => { void loadGoogle(); useExtras.setState({ setup: true }); }; // loaded early: a popup has to open right on the tap
+const openEvent = (event: GoogleEvent) => useExtras.setState({ event });
+export const closeCalendarExtras = () => useExtras.setState({ setup: false, event: null });
+
+const eventInk = (c: ThemeColors) => (isLedger() ? c.muted : c.mode === 'dark' ? '#7FD6A8' : '#1F7A4D');
+
+/** Keeps the forecast and events fresh while a calendar is on screen. Both skip it when what they have is new enough. */
+export function useCalendarFeeds() {
+  const now = useNow();
+  const place = useWeather((s) => s.place);
+  useEffect(() => { void useWeather.getState().refresh(); void useGoogleCalendar.getState().refresh(); }, [now, place]);
+}
+
+/** Events by day, with a sentence for screen readers. */
+export function useEventDays() {
+  const events = useGoogleCalendar((s) => s.events);
+  return useMemo(() => eventsByDay(events), [events]);
+}
+export const countEvents = (n: number) => (n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : '');
+
+/** A day's forecast in words, or nothing. */
+export function useSayWeather() {
+  const now = useNow();
+  const { days, unit } = useWeather();
+  return (day: number) => { const w = forecastFor(days, day, now); return w ? `. ${sayWeather(w, unit)}` : ''; };
+}
+
+/** Icon, high and low for a day. Empty when there's no forecast for it. */
+export function DayForecast({ day, short = false }: { day: number; /** the high only */ short?: boolean }) {
+  const c = useTheme();
+  const now = useNow();
+  const unit = useWeather((s) => s.unit);
+  const w = useWeather((s) => forecastFor(s.days, day, now));
+  if (!w) return null;
+  return (
+    <View pointerEvents="none" role="img" accessibilityLabel={sayWeather(w, unit)} style={styles.sky}>
+      <SkyIcon sky={w.sky} size={short ? 14 : 16} color={c.muted} />
+      <Text style={[styles.temp, short && { fontSize: 11 }, { color: c.muted }]}>{degrees(w.high, unit)}°{short ? '' : <Text>/{degrees(w.low, unit)}°</Text>}</Text>
+    </View>
+  );
+}
+
+/** An event in the month (one line) or week view. */
+export function EventChip({ e, day, compact, slim }: { e: GoogleEvent; day: number; compact?: boolean; slim?: boolean }) {
+  const c = useTheme();
+  const ink = eventInk(c);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} onPress={() => openEvent(e)}
+      style={[compact ? styles.chip : styles.block, slim && { paddingHorizontal: 4 }, { borderColor: ink, backgroundColor: c.card }]}>
+      <Text style={[compact ? styles.chipText : styles.blockText, slim && { fontSize: 12.5, lineHeight: 16 }, { color: c.ink }]} numberOfLines={compact ? 1 : 3}>{e.title}</Text>
+      {compact ? null : <Text style={[styles.time, slim && { fontSize: 11 }, { color: c.muted, marginTop: 1 }]}>{timeOn(e, day)}</Text>}
+    </Pressable>
+  );
+}
+
+/** An event on one line, in the week agenda and the day panel. */
+export function EventRow({ e, day }: { e: GoogleEvent; day: number }) {
+  const c = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} onPress={() => openEvent(e)} style={styles.row}>
+      <View style={[styles.ring, { borderColor: eventInk(c) }]} />
+      <Text style={[styles.rowText, { color: c.ink }]} numberOfLines={1}>{e.title}</Text>
+      <Text style={[styles.time, { color: c.muted }]}>{timeOn(e, day)}</Text>
+    </Pressable>
+  );
+}
+/** The small mark for an event where only dots fit. */
+export function EventDot() {
+  return <View style={[styles.dot, { borderColor: eventInk(useTheme()) }]} />;
+}
+
+const at = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+/** "9:40 am", or "Dec 22" when it wasn't today. */
+const updated = (ms: number, now: number) => (new Date(ms).toDateString() === new Date(now).toDateString() ? at(ms) : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+
+/** The line under a calendar: whose weather it is, and the way in to set both up. */
+export function CalendarExtrasLine() {
+  const c = useTheme();
+  const place = useWeather((s) => s.place);
+  const source = useGoogleCalendar((s) => s.source);
+  const label = place || source ? 'Calendar settings' : calendarOffered ? 'Add weather and Google Calendar' : 'Add the weather';
+  return (
+    <View style={styles.line}>
+      <Bouncy accessibilityRole="button" onPress={openSetup} style={[styles.small, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.smallText, { color: c.ink }]}>{label}</Text>
+      </Bouncy>
+      {place ? <Credit place={place} /> : null}
+    </View>
+  );
+}
+/** Open-Meteo asks for a link wherever its data shows. */
+function Credit({ place }: { place: Place }) {
+  const c = useTheme();
+  return (
+    <Text style={[styles.credit, { color: c.muted }]}>
+      {place.name.split(',')[0]} · <Text {...linkProps('https://open-meteo.com/')} style={{ textDecorationLine: 'underline', color: c.muted }}>Weather data by Open-Meteo.com</Text>
+    </Text>
+  );
+}
+
+// ---- One event ---------------------------------------------------------------------------------------------------
+
+function EventSheet({ e }: { e: GoogleEvent }) {
+  const c = useTheme();
+  const list = useLists(selectCurrent);
+  const now = useNow();
+  const unit = useWeather((s) => s.unit);
+  const w = useWeather((s) => forecastFor(s.days, e.start, now));
+  const close = () => useExtras.setState({ event: null });
+  const make = () => {
+    if (!list) return;
+    const [t] = useTasks.getState().addMany([e.title], list.id, { asTyped: true, due: () => eventDue(e) });
+    if (t) useUI.getState().showToast({ message: `Added "${t.title}" to ${list.name}`, action: { label: 'Undo', run: () => useTasks.getState().removeMany([t.id]) } });
+    close();
+  };
+  return (
+    <SheetFrame title={e.title} onClose={close}>
+      <Text style={[type.label, { color: c.muted }]}>{e.id.startsWith('sample-') ? 'Sample event' : 'From Google Calendar'}</Text>
+      <Text style={[styles.body, { color: c.ink }]}>{sayWhen(e)}</Text>
+      {e.place ? <Text style={[styles.body, { color: c.ink }]}>{e.place}</Text> : null}
+      {w ? <View style={[styles.sky, { marginTop: 8 }]}><SkyIcon sky={w.sky} size={18} color={c.muted} /><Text style={[styles.note, { color: c.muted }]}>{sayWeather(w, unit)}</Text></View> : null}
+      <View style={styles.actions}>
+        <Bouncy accessibilityRole="button" onPress={make} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }]}>
+          <Text style={[styles.buttonText, { color: c.onLime }]}>Make it a task</Text>
+        </Bouncy>
+        {e.link ? (
+          <Bouncy {...linkProps(e.link)} style={[styles.button, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <Text style={[styles.buttonText, { color: c.ink }]}>Open in Google Calendar</Text>
+          </Bouncy>
+        ) : null}
+      </View>
+    </SheetFrame>
+  );
+}
+
+// ---- Setting them up ---------------------------------------------------------------------------------------------
+
+function WeatherSetup() {
+  const c = useTheme();
+  const { place, unit, choose, setUnit } = useWeather();
+  const [changing, setChanging] = useState(false);
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<Place[] | null>(null);
+  const [say, setSay] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pick = (p: Place) => { choose(p); setChanging(false); setText(''); setFound(null); setSay(''); };
+  const search = async () => {
+    if (text.trim().length < 2 || busy) return;
+    setBusy(true); setSay('');
+    const r = await findPlaces(text);
+    setBusy(false); setFound(r);
+    if (!r) setSay('Couldn’t search. Check your connection and try again.');
+    else if (!r.length) setSay('No place by that name. Try the city on its own, or a ZIP code.');
+  };
+  const here = async () => {
+    if (busy) return;
+    setBusy(true); setSay('');
+    const r = await placeHere();
+    setBusy(false);
+    if (r === 'denied') setSay('Your browser didn’t share your location. You can type a city instead.');
+    else if (r === 'failed') setSay('Couldn’t find your location. You can type a city instead.');
+    else pick(r);
+  };
+  if (place && !changing) {
+    return (
+      <View style={[styles.card, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.cardTitle, { color: c.ink }]}>{place.name}</Text>
+        <View style={[styles.actions, { marginTop: 10 }]} accessibilityRole="radiogroup" accessibilityLabel="Degrees">
+          {(['F', 'C'] as const).map((u) => (
+            <Bouncy key={u} accessibilityRole="radio" aria-checked={unit === u} accessibilityLabel={u === 'F' ? 'Fahrenheit' : 'Celsius'} onPress={() => setUnit(u)}
+              style={[styles.button, { borderColor: c.edge, backgroundColor: unit === u ? c.tab : c.card }]}>
+              <Text style={[styles.buttonText, { color: unit === u ? c.onTab : c.ink }]}>°{u}</Text>
+            </Bouncy>
+          ))}
+        </View>
+        <View style={styles.links}>
+          <TextLink onPress={() => setChanging(true)}>Change place</TextLink>
+          <TextLink onPress={() => choose(null)}>Turn off weather</TextLink>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.card, { borderColor: c.edge, backgroundColor: c.card }]}>
+      <Text style={[styles.note, { color: c.muted }]}>A small forecast on each day, up to 16 days ahead.</Text>
+      <View style={styles.search}>
+        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => { void search(); }} placeholder="City or ZIP code" placeholderTextColor={c.muted}
+          accessibilityLabel="City or ZIP code" returnKeyType="search" autoCorrect={false} maxLength={80}
+          style={[styles.field, { color: c.ink, borderColor: c.edge, backgroundColor: c.bg }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+        <Bouncy accessibilityRole="button" onPress={() => { void search(); }} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }]}>
+          <Text style={[styles.buttonText, { color: c.onLime }]}>Search</Text>
+        </Bouncy>
+      </View>
+      {found?.map((p) => (
+        <Pressable key={p.name} accessibilityRole="button" onPress={() => pick(p)} style={[styles.found, { borderColor: c.rule }]}>
+          <Text style={[styles.foundText, { color: c.ink }]}>{p.name}</Text>
+        </Pressable>
+      ))}
+      <View style={styles.links}>
+        {canLocate() ? <TextLink onPress={() => { void here(); }}>Use my location</TextLink> : null}
+        {place ? <TextLink onPress={() => setChanging(false)}>Keep {place.name.split(',')[0]}</TextLink> : null}
+        {busy ? <ActivityIndicator size="small" color={c.muted} /> : null}
+      </View>
+      {say ? <Text role="status" style={[styles.note, { color: c.danger, marginTop: 8 }]}>{say}</Text> : null}
+      <Text style={[styles.fine, { color: c.muted }]}>
+        The place, rounded to about 10 km, goes to <Text {...linkProps('https://open-meteo.com/')} style={styles.under}>Open-Meteo</Text> for the forecast. It stays on this device. Place names from <Text {...linkProps('https://www.geonames.org/')} style={styles.under}>GeoNames</Text>.
+      </Text>
+    </View>
+  );
+}
+
+function GoogleSetup() {
+  const c = useTheme();
+  const now = useNow();
+  const { source, owner, events, fetchedAt, busy, problem, connect, disconnect, showSample } = useGoogleCalendar();
+  const signedIn = useAuth((s) => !!s.session);
+  const go = () => { void connect(); };
+  const key = (label: string, onPress: () => void) => (
+    <Bouncy accessibilityRole="button" onPress={onPress} disabled={busy} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }, busy && { opacity: 0.6 }]}>
+      <Text style={[styles.buttonText, { color: c.onLime }]}>{busy ? 'Getting your events…' : label}</Text>
+    </Bouncy>
+  );
+  return (
+    <View style={[styles.card, { borderColor: c.edge, backgroundColor: c.card }]}>
+      {source === 'google' ? (<>
+        <Text style={[styles.cardTitle, { color: c.ink }]}>{owner ?? 'Connected'}</Text>
+        <Text style={[styles.note, { color: c.muted }]}>{events.length} {events.length === 1 ? 'event' : 'events'}, updated {updated(fetchedAt, now)}</Text>
+        <View style={styles.actions}>{key('Refresh', go)}</View>
+        <Text style={[styles.fine, { color: c.muted }]}>{canRefresh() ? 'New events appear by themselves for about an hour, then tap Refresh.' : 'Tap Refresh to get new events. Google’s window may open for a moment.'}</Text>
+        <View style={styles.links}><TextLink onPress={disconnect}>Disconnect and remove events</TextLink></View>
+      </>) : source === 'sample' ? (<>
+        <Text style={[styles.cardTitle, { color: c.ink }]}>Sample events</Text>
+        <Text style={[styles.note, { color: c.muted }]}>Made-up events, so you can see how yours would look.</Text>
+        <View style={styles.links}><TextLink onPress={disconnect}>Remove them</TextLink></View>
+      </>) : (<>
+        <Text style={[styles.note, { color: c.muted }]}>See your events beside your tasks. Plan & Figure can read your main calendar, not change it. Events stay on this device and are never saved to your account.</Text>
+        <View style={styles.actions}>{key('Connect Google Calendar', go)}</View>
+        {signedIn ? null : <View style={styles.links}><TextLink onPress={showSample}>Try it with sample events</TextLink></View>}
+      </>)}
+      {problem ? <Text role="alert" style={[styles.note, { color: c.danger, marginTop: 8 }]}>{problem}</Text> : null}
+    </View>
+  );
+}
+
+export function CalendarExtrasHost() {
+  const c = useTheme();
+  const { setup, event } = useExtras();
+  return (<>
+    {setup ? (
+      <SheetFrame title="Calendar settings" onClose={() => useExtras.setState({ setup: false })}>
+        <Text accessibilityRole="header" style={[type.label, styles.section, { color: c.muted }]}>Weather</Text>
+        <WeatherSetup />
+        {calendarOffered ? (<>
+          <Text accessibilityRole="header" style={[type.label, styles.section, { color: c.muted }]}>Google Calendar</Text>
+          <GoogleSetup />
+        </>) : null}
+      </SheetFrame>
+    ) : null}
+    {event ? <EventSheet e={event} /> : null}
+  </>);
+}
+
+const styles = themed({
+  sky: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  temp: { fontFamily: font.mono, fontSize: 12 },
+  chip: { borderWidth: 1.5, borderRadius: 5, paddingHorizontal: 3 },
+  chipText: { fontFamily: font.bold, fontSize: 11.5 },
+  block: { borderWidth: 1.5, borderLeftWidth: 4, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 5 },
+  blockText: { fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 3 },
+  rowText: { flex: 1, fontFamily: font.bold, fontSize: 15 },
+  time: { fontFamily: font.mono, fontSize: 12 },
+  ring: { width: 10, height: 10, borderRadius: 3, borderWidth: 2 },
+  dot: { width: 5, height: 5, borderRadius: 1, borderWidth: 1.5 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6, marginTop: 4, marginBottom: 8 },
+  small: { borderWidth: 1.5, borderRadius: radius.pill, minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
+  smallText: { fontFamily: font.bold, fontSize: 13 },
+  credit: { fontFamily: font.medium, fontSize: 12, flexShrink: 1 },
+  section: { marginTop: 12, marginBottom: 8 },
+  card: { borderWidth: stroke, borderRadius: radius.md, padding: 14 },
+  cardTitle: { fontFamily: font.bold, fontSize: 17 },
+  body: { fontFamily: font.medium, fontSize: 17, lineHeight: 24, marginTop: 6 },
+  note: { fontFamily: font.medium, fontSize: 15, lineHeight: 21, flexShrink: 1 },
+  fine: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, marginTop: 12 },
+  under: { textDecorationLine: 'underline' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  button: { borderWidth: stroke, borderRadius: radius.pill, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center' },
+  buttonText: { fontFamily: font.bold, fontSize: 15 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 18, marginTop: 12 },
+  search: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  field: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 14, fontFamily: font.medium, fontSize: 16 },
+  found: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 1 },
+  foundText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20, paddingVertical: 6 },
+});

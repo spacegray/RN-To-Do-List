@@ -9,6 +9,8 @@ import { starterNotes, useNotes } from './notes';
 import { starterTasks, useTasks } from './tasks';
 import { resetPersonal, useUI } from './ui';
 import { forgetKeys } from './vault';
+import { clearGoogleCalendar } from './googleCalendar';
+import { clearWeather } from './weather';
 
 /*
  * What's on this device belongs to one account, or to the demo. Signing out empties it, so the next person never sees
@@ -25,7 +27,7 @@ export const clearedStamp = () => read(CLEARED);
 /** Web: the account the saved copy of this device belongs to, as the last tab to save it left it. */
 export const savedOwner = (): string | null => parseSaved<{ userId?: string | null }>(read('daypad.sync'))?.state.userId ?? null;
 
-/** Empties the device: lists, tasks, notes, calculator, half-typed text and picked colors. Light or dark stays. */
+/** Empties the device: lists, tasks, notes, calculator, half-typed text, picked colors, Google events and the weather's place. Light or dark stays. */
 export function clearDevice() {
   forgetKeys();
   for (const t of useTasks.getState().tasks) if (t.notifId) cancelReminder(t.notifId);
@@ -36,6 +38,8 @@ export function clearDevice() {
   useCalc.setState({ ...initialCalc });
   useDrafts.setState({ values: {} });
   useUI.setState(resetPersonal());
+  clearGoogleCalendar();
+  clearWeather();
   if (web) { try { window.localStorage.setItem(CLEARED, `${Date.now()}.${Math.random()}`); } catch { /* storage blocked */ } }
   flushPersisted();
 }

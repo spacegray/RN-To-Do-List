@@ -336,3 +336,21 @@ export function Books({ size = 18, color }: P) {
     </Svg>
   );
 }
+
+const SKY = {
+  sun: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.500v2M12 19.500v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M18.7 5.300l-1.4 1.400M6.7 17.300l-1.4 1.4',
+  partly: 'M8 3v1.500M3.7 4.700l1 1M2 9h1.500M12.3 4.700l-1 1M5.2 11.800A4 4 0 1 1 11.7 7.600M9 20a4 4 0 0 1-.3-8a5.2 5.2 0 0 1 10 1.200A3.5 3.5 0 0 1 18 20z',
+  cloud: 'M7 18.500a4.2 4.2 0 0 1-.3-8.400a5.8 5.8 0 0 1 11.2 1.400A3.6 3.6 0 0 1 17.5 18.500z',
+  fog: 'M7 14a4 4 0 0 1-.2-8a5.5 5.5 0 0 1 10.6 1.300A3.4 3.4 0 0 1 17 14M4 17.500h16M7 21h10',
+  rain: 'M7 14.500a4 4 0 0 1-.2-8a5.5 5.5 0 0 1 10.6 1.300A3.4 3.4 0 0 1 17 14.500zM8 18l-1 3M12.5 18l-1 3M17 18l-1 3',
+  snow: 'M7 14.500a4 4 0 0 1-.2-8a5.5 5.5 0 0 1 10.6 1.300A3.4 3.4 0 0 1 17 14.500zM8 18.500h.01M12 18.500h.01M16 18.500h.01M10 21.500h.01M14 21.500h.01',
+  storm: 'M7 14.500a4 4 0 0 1-.2-8a5.5 5.5 0 0 1 10.6 1.300A3.4 3.4 0 0 1 17 14.500M13 11.500l-3 5h4l-3 5',
+};
+/** The weather: one icon for each sky in lib/weather. */
+export function SkyIcon({ sky, size = 16, color }: P & { sky: keyof typeof SKY }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={SKY[sky]} />
+    </Svg>
+  );
+}

@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
+import { CalendarExtrasLine, DayForecast, EventChip, EventDot, EventRow, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
 import { MicButton } from './MicButton';
 import { appendSpoken } from '../lib/speechText';
 import { CalendarIcon, Chevron, Close, Dots, Expand } from './Icons';
@@ -19,10 +20,12 @@ import { addDays, addMonths, byDay, dayKey, dueOnDay, monthGrid, startOfDay, wee
 import { commaPieces, formatDue, splitTasks } from '../lib/parseTask';
 import { useNow } from '../lib/useNow';
 import { swiping } from '../lib/swipeGuard';
+import type { GoogleEvent } from '../lib/googleCalendar';
 
 /*
  * Calendar views of due tasks from every active list, in list colours: a mini month for the shelf, a month and a week
  * view for the middle pane, and a week agenda and strip for the right panel. Tasks without a due date don't show.
+ * The weather and Google Calendar events beside them come from CalendarExtras.
  */
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -105,23 +108,23 @@ export function MiniCalendar() {
 
 // ---- Month and week views (middle pane) --------------------------------------------------------------------------
 
-function Chip({ t, color, onOpen, compact }: { t: Task; color: string; onOpen: OpenTask; compact?: boolean }) {
+function Chip({ t, color, onOpen, compact, slim }: { t: Task; color: string; onOpen: OpenTask; compact?: boolean; /** in a narrow column: small enough that words stay whole */ slim?: boolean }) {
   const c = useTheme();
   const sw = listSwatch(color, c.mode);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${t.title}, due ${formatDue(t.due!)}`} onPress={() => onOpen(t)}
-      style={[compact ? styles.chip : styles.weekItem, compact ? { backgroundColor: sw.fill } : { borderLeftColor: sw.fill, backgroundColor: c.cardAlt }, t.done && { opacity: 0.5 }]}>
-      <Text style={[compact ? styles.chipText : styles.weekText, { color: compact ? sw.ink : c.ink, textDecorationLine: t.done ? 'line-through' : 'none' }]} numberOfLines={compact ? 1 : 3}>
+      style={[compact ? styles.chip : styles.weekItem, compact ? { backgroundColor: sw.fill } : { borderLeftColor: sw.fill, backgroundColor: c.cardAlt }, slim && styles.slim, t.done && { opacity: 0.5 }]}>
+      <Text style={[compact ? styles.chipText : styles.weekText, slim && styles.slimText, { color: compact ? sw.ink : c.ink, textDecorationLine: t.done ? 'line-through' : 'none' }]} numberOfLines={compact ? 1 : 3}>
         {t.title}
       </Text>
-      {compact ? null : <Text style={[styles.weekTime, { color: c.muted }]}>{time(t.due!)}</Text>}
+      {compact ? null : <Text style={[styles.weekTime, slim && { fontSize: 11 }, { color: c.muted }]}>{time(t.due!)}</Text>}
     </Pressable>
   );
 }
 
 /** The whole slot, behind its tasks: tasks are buttons too, and a button can't hold another button. */
-function DayButton({ day, count, picked, onPress }: { day: number; count: number; picked: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${count} due`} aria-selected={picked} onPress={onPress} style={StyleSheet.absoluteFill} />;
+function DayButton({ day, count, events, picked, onPress }: { day: number; count: number; events: number; picked: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${count} due${countEvents(events)}`} aria-selected={picked} onPress={onPress} style={StyleSheet.absoluteFill} />;
 }
 
 export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
@@ -134,6 +137,8 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
   const picked = useUI((s) => s.calendarDay);
   const { openCalendar, closeCalendar } = useUI.getState();
   const { days, color } = useDueTasks(true);
+  const events = useEventDays();
+  useCalendarFeeds();
   const today = dayKey(now);
 
   const step = (n: number) => openCalendar(view, view === 'month' ? addMonths(at, n) : addDays(at, 7 * n));
@@ -174,19 +179,26 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
               <View key={w} style={styles.week}>
                 {wk.map(({ day, inMonth }) => {
                   const due = days.get(dayKey(day)) ?? [];
+                  const evs = events.get(dayKey(day)) ?? [];
+                  const room = Math.max(1, 3 - due.length); // tasks first, and always one event
+                  const hidden = Math.max(0, due.length - 3) + Math.max(0, evs.length - room);
                   const isToday = dayKey(day) === today;
                   const isPicked = picked != null && dayKey(picked) === dayKey(day);
                   return (
                     <View key={day}
                       style={[styles.cell, { borderColor: isPicked ? c.violet : isToday ? c.lime : c.rule, backgroundColor: isPicked ? c.cardAlt : 'transparent', borderWidth: isPicked || isToday ? 2 : 1, minHeight: narrow ? 48 : 84 }]}>
-                      <DayButton day={day} count={due.length} picked={isPicked} onPress={() => pick(day)} />
-                      <Text pointerEvents="none" style={[styles.cellNum, { color: c.ink, opacity: inMonth ? 1 : 0.35 }]}>{new Date(day).getDate()}</Text>
+                      <DayButton day={day} count={due.length} events={evs.length} picked={isPicked} onPress={() => pick(day)} />
+                      <View pointerEvents="none" style={styles.cellHead}>
+                        <Text style={[styles.cellNum, { color: c.ink, opacity: inMonth ? 1 : 0.35 }]}>{new Date(day).getDate()}</Text>
+                        {narrow ? null : <DayForecast day={day} short />}
+                      </View>
                       {narrow ? (
-                        <View pointerEvents="none" style={styles.dots}>{due.slice(0, 4).map((t) => <View key={t.id} style={[styles.dot, { backgroundColor: listSwatch(color(t), c.mode).fill }]} />)}</View>
+                        <View pointerEvents="none" style={styles.dots}>{due.slice(0, 3).map((t) => <View key={t.id} style={[styles.dot, { backgroundColor: listSwatch(color(t), c.mode).fill }]} />)}{evs.length ? <EventDot /> : null}</View>
                       ) : (
                         <>
                           {due.slice(0, 3).map((t) => <Chip key={t.id} t={t} color={color(t)} onOpen={onOpen} compact />)}
-                          {due.length > 3 ? <Text pointerEvents="none" style={[styles.more, { color: c.muted }]}>+{due.length - 3} more</Text> : null}
+                          {evs.slice(0, room).map((e) => <EventChip key={e.id} e={e} day={day} compact />)}
+                          {hidden ? <Text pointerEvents="none" style={[styles.more, { color: c.muted }]}>+{hidden} more</Text> : null}
                         </>
                       )}
                     </View>
@@ -199,15 +211,20 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
           <View style={narrow ? null : styles.week}>
             {week.map((day) => {
               const due = days.get(dayKey(day)) ?? [];
+              const evs = events.get(dayKey(day)) ?? [];
               const isToday = dayKey(day) === today;
               const isPicked = picked != null && dayKey(picked) === dayKey(day);
               return (
                 <View key={day}
-                  style={[narrow ? styles.weekRow : styles.weekCol, slot(c, { today: isToday, picked: isPicked, empty: !due.length })]}>
-                  <DayButton day={day} count={due.length} picked={isPicked} onPress={() => pick(day)} />
-                  <Text pointerEvents="none" style={[type.label, styles.slotDay, { color: isToday ? c.violet : c.muted }]}>{isToday ? 'Today' : narrow ? dayName(day) : slotName(day)}</Text>
-                  {due.map((t) => <Chip key={t.id} t={t} color={color(t)} onOpen={onOpen} />)}
-                  {due.length ? null : narrow
+                  style={[narrow ? styles.weekRow : styles.weekCol, slot(c, { today: isToday, picked: isPicked, empty: !due.length && !evs.length })]}>
+                  <DayButton day={day} count={due.length} events={evs.length} picked={isPicked} onPress={() => pick(day)} />
+                  <View pointerEvents="none" style={[styles.slotDay, narrow && styles.slotHead]}>
+                    <Text style={[type.label, { color: isToday ? c.violet : c.muted }]}>{isToday ? 'Today' : narrow ? dayName(day) : slotName(day)}</Text>
+                    <DayForecast day={day} />
+                  </View>
+                  {evs.map((e) => <EventChip key={e.id} e={e} day={day} slim={!narrow} />)}
+                  {due.map((t) => <Chip key={t.id} t={t} color={color(t)} onOpen={onOpen} slim={!narrow} />)}
+                  {due.length || evs.length ? null : narrow
                     ? <View pointerEvents="none" style={styles.row}><Text style={[styles.nothing, { color: c.muted }]}>Nothing due</Text><Text style={[styles.slotPlus, { color: c.muted }]}>+</Text></View>
                     : <Text pointerEvents="none" style={[styles.slotPlus, { color: c.muted }]}>+</Text>}
                 </View>
@@ -216,15 +233,16 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
           </View>
         )}
       </ScrollView>
-      {picked != null ? <DayBar day={picked} tasks={days.get(dayKey(picked)) ?? []} color={color} onOpen={onOpen} /> : (
+      {picked != null ? <DayBar day={picked} tasks={days.get(dayKey(picked)) ?? []} events={events.get(dayKey(picked)) ?? []} color={color} onOpen={onOpen} /> : (<>
         <Text style={[styles.hint, { color: c.muted }]}>Pick a day to see it and add tasks due then.</Text>
-      )}
+        <CalendarExtrasLine />
+      </>)}
     </View>
   );
 }
 
 /** The picked day: its tasks, and a field to add tasks due that day to the open list. */
-function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; color: (t: Task) => string; onOpen: OpenTask }) {
+function DayBar({ day, tasks, events, color, onOpen }: { day: number; tasks: Task[]; events: GoogleEvent[]; color: (t: Task) => string; onOpen: OpenTask }) {
   const c = useTheme();
   const current = useLists(selectCurrent);
   const [text, setText] = useState('');
@@ -259,17 +277,19 @@ function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; col
       <GestureDetector gesture={pan} touchAction="none">
         {/* the swipe sits on a plain view: on the web a button loses the finger once it slides outside */}
         <View collapsable={false}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${tasks.length} due. ${open ? 'Collapse' : 'Expand'}`} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.dayHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${tasks.length} due${countEvents(events.length)}. ${open ? 'Collapse' : 'Expand'}`} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.dayHead}>
           <View style={[styles.grab, { backgroundColor: c.muted }]} />
           <View style={styles.row}>
             <Text style={[type.title, { color: c.ink, flex: 1, fontSize: 19, lineHeight: 24 }]}>{dayName(day)}</Text>
-            <Text style={[type.label, { color: c.muted, marginRight: 8 }]}>{tasks.length} due</Text>
+            <DayForecast day={day} />
+            <Text style={[type.label, { color: c.muted, marginHorizontal: 8 }]}>{tasks.length} due</Text>
             <View style={{ transform: [{ rotate: open ? '90deg' : '-90deg' }] }}><Chevron size={16} color={c.ink} /></View>
           </View>
         </Pressable>
         </View>
       </GestureDetector>
       {open ? (<>
+      {events.map((e) => <EventRow key={e.id} e={e} day={day} />)}
       {tasks.map((t) => (
         <Pressable key={t.id} accessibilityRole="button" onPress={() => onOpen(t)} style={[styles.row, { gap: 8, paddingVertical: 4 }]}>
           <ListDot color={color(t)} size={9} />
@@ -304,6 +324,9 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
   const c = useTheme();
   const now = useNow();
   const { days, color } = useDueTasks(false);
+  const events = useEventDays();
+  const sky = useSayWeather();
+  useCalendarFeeds();
   const today = startOfDay(now);
   const overdue = [...days.entries()].filter(([k]) => k < dayKey(today)).flatMap(([, ts]) => ts);
   const ahead = Array.from({ length: 7 }, (_, i) => addDays(today, i));
@@ -324,16 +347,19 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
       ) : null}
       {ahead.map((d, i) => {
         const ts = days.get(dayKey(d)) ?? [];
+        const evs = events.get(dayKey(d)) ?? [];
+        const busy = ts.length || evs.length;
         const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayName(d);
-        const look = [styles.agendaSlot, isLedger() ? [styles.agendaRule, { borderColor: c.edge }] : slot(c, { today: i === 0, empty: !ts.length })];
-        const head = <Text style={[styles.agendaDay, { color: i === 0 ? c.violet : c.muted }]}>{name}</Text>;
+        const look = [styles.agendaSlot, isLedger() ? [styles.agendaRule, { borderColor: c.edge }] : slot(c, { today: i === 0, empty: !busy })];
+        const head = <View style={[styles.slotHead, { flex: busy ? undefined : 1 }]}><Text style={[styles.agendaDay, { color: i === 0 ? c.violet : c.muted }]}>{name}</Text><DayForecast day={d} /></View>;
         // an empty day is a button that opens the week on that day, ready to add something
-        return ts.length ? <View key={d} style={look}>{head}{rows(ts)}</View> : (
-          <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${name}, nothing due. Add something`} onPress={() => useUI.getState().openCalendar('week', d, d)} style={[look, styles.row]}>
-            <View style={{ flex: 1 }}>{head}</View><Text style={[styles.slotPlus, { color: c.muted }]}>+</Text>
+        return busy ? <View key={d} style={look}>{head}{evs.map((e) => <EventRow key={e.id} e={e} day={d} />)}{rows(ts)}</View> : (
+          <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${name}, nothing due${sky(d)}. Add something`} onPress={() => useUI.getState().openCalendar('week', d, d)} style={[look, styles.row]}>
+            {head}<Text style={[styles.slotPlus, { color: c.muted, marginLeft: 8 }]}>+</Text>
           </Pressable>
         );
       })}
+      <CalendarExtrasLine />
     </ScrollView>
   );
 }
@@ -379,11 +405,15 @@ const styles = themed({
   week: { flexDirection: 'row', gap: 6, marginBottom: 4 },
   head: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, borderRadius: 10, padding: 4, gap: 3, minWidth: 0 },
+  cellHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  slotHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cellNum: { fontFamily: font.bold, fontSize: 14 },
   chip: { borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   chipText: { fontFamily: font.bold, fontSize: 11.5 },
   more: { fontFamily: font.medium, fontSize: 12 },
   nothing: { flex: 1, fontFamily: font.medium, fontSize: 16 },
+  slim: { paddingHorizontal: 4 },
+  slimText: { fontSize: 12.5, lineHeight: 16 },
   slotDay: { marginBottom: 4 },
   slotPlus: { fontFamily: font.bold, fontSize: 20, lineHeight: 22 },
   weekCol: { flex: 1, minHeight: 380, borderRadius: 12, padding: 8, gap: 4, minWidth: 0 },

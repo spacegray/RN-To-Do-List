@@ -313,3 +313,13 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 - [x] (Done Dec 23, 2026) Apply `20261223200000_note_folders.sql` to the live database before deploying folders, for the same reason. The email reminders one was left out again.
 - [ ] Twice a year (January and July): refresh the state averages in `src/lib/salesTax.ts` from the Tax Foundation. California rates are looked up live.
 - [x] (Applied later on Dec 23, 2026) `20261223120000_email_reminders.sql` was left out on purpose at first. It is now older than the newest applied migration, so when email reminders are switched on, push it with `--include-all` (dry run first).
+
+## Turning on Google Calendar
+
+The code is built and stays hidden until `EXPO_PUBLIC_GOOGLE_CALENDAR` is `on`. The weather needs no setup.
+
+- [ ] Google Cloud → APIs & Services → Library: enable the **Google Calendar API** in the same project as sign-in.
+- [ ] Google Auth Platform → Data Access → Add or remove scopes: add `https://www.googleapis.com/auth/calendar.events.readonly`, then save.
+- [ ] Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `on`, then deploy.
+- [ ] Connect a real calendar on the live site. Preview links can't: Google only answers the addresses listed on the client.
+- [ ] Submit the scope for Google's review: a reason for it, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.

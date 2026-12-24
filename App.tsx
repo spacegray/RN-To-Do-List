@@ -30,6 +30,7 @@ import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
 import { PlanSheetHost, closePlan } from './src/components/PlanSheet';
+import { CalendarExtrasHost, closeCalendarExtras } from './src/components/CalendarExtras';
 import { ExportSheetHost } from './src/components/ExportSheet';
 import { LockSheetHost } from './src/components/NoteLock';
 import { NewNoteHost } from './src/components/NewNote';
@@ -54,12 +55,14 @@ import { useNotes } from './src/store/notes';
 import { useCalc } from './src/store/calc';
 import { useDrafts } from './src/store/drafts';
 import { useRates } from './src/store/rates';
+import { useWeather } from './src/store/weather';
+import { useGoogleCalendar } from './src/store/googleCalendar';
 import { syncAcrossTabs } from './src/store/persist';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const order: Tab[] = ['tasks', 'calc', 'notes'];
-const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates];
+const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates, useWeather, useGoogleCalendar];
 
 function useHydrated() {
   const [ok, setOk] = useState(() => stores.every((s) => s.persist.hasHydrated()));
@@ -124,7 +127,7 @@ function Shell() {
   const barHidden = useUI((s) => s.barHidden);
   const fullPad = useUI((s) => s.fullPad) && tab === 'tasks' && !home;
   // whoever comes in next doesn't find a sheet about the last person's list open
-  useEffect(() => { if (landing) { useListSheets.getState().close(); closePlan(); } }, [landing]);
+  useEffect(() => { if (landing) { useListSheets.getState().close(); closePlan(); closeCalendarExtras(); } }, [landing]);
   // web: while the landing or the screen saver covers the app, Tab and screen readers skip what's behind it
   const behind = useRef<ViewInstance>(null);
   const footer = useRef<ViewInstance>(null);
@@ -155,6 +158,7 @@ function Shell() {
       <ListSheetsHost />
       <ExportSheetHost />
       <PlanSheetHost />
+      <CalendarExtrasHost />
       <LockSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
