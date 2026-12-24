@@ -9,6 +9,7 @@ const box = () => {
 
 test('on is everyone, and anything unset is nobody, link or not', () => {
   assert.equal(isOffered('on', '', box()), true);
+  assert.equal(isOffered('pending', '', box()), true);
   assert.equal(isOffered(undefined, '?calendar=review', box()), false);
   assert.equal(isOffered('', '?calendar=review', box()), false);
 });

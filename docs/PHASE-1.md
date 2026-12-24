@@ -316,13 +316,14 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 
 ## Turning on Google Calendar
 
-The code is built. Who sees it is set by `EXPO_PUBLIC_GOOGLE_CALENDAR`: empty hides it, `on` shows it to everyone, and `review` shows it only in a browser that has opened `https://planandfigure.com/?calendar=review` (`?calendar=off` hides it again). `review` is for Google's reviewers and the video: until Google approves the app, 100 people in total can connect. The weather needs no setup.
+The code is built. Who sees it is set by `EXPO_PUBLIC_GOOGLE_CALENDAR`: empty hides it, `on` shows it to everyone, `pending` shows it to everyone with a note about Google's "unverified app" warning, and `review` shows it only in a browser that has opened `https://planandfigure.com/?calendar=review` (`?calendar=off` hides it again). Until Google approves the app, 100 people in total can connect; if that gets close, go back to `review`. The weather needs no setup.
 
 - [x] (Done Dec 24, 2026) Google Cloud → APIs & Services → Library: enable the **Google Calendar API** in the same project as sign-in.
 - [ ] Google Auth Platform → Data Access → Add or remove scopes: add `https://www.googleapis.com/auth/calendar.events.readonly` and `https://www.googleapis.com/auth/calendar.app.created` (sending tasks), then **Update** and **Save**. The page was still empty when checked on Dec 24, 2026.
 - [x] (Dec 24, 2026) Connect a real calendar from the app on this computer. Its address, `http://localhost:8092`, and `http://localhost` are both listed on the web client. **Events showed up.**
 - [x] (Done Dec 24, 2026) Send tasks to a real Google account from the app on this computer. **The Plan & Figure calendar and its tasks showed up.**
 - [x] (Done Dec 24, 2026) Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `review`, then deploy.
+- [x] (Done Dec 24, 2026) Change it to `pending` and deploy: the owner chose to show it to everyone while Google reviews it.
 - [ ] After Google approves both scopes: change it to `on`, then deploy.
 - [ ] Connect a real calendar on the live site. Preview links can't: Google only answers the addresses listed on the client.
 - [ ] Submit both scopes for Google's review: a reason for each, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.

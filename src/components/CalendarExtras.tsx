@@ -10,7 +10,7 @@ import { font, radius, stroke, type, type ThemeColors } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { isLedger } from '../theme/look';
 import { eventDue, eventsByDay, inAccount, isLong, longEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
-import { calendarOffered } from '../lib/googleToken';
+import { calendarOffered, calendarPending } from '../lib/googleToken';
 import { loadGoogle } from '../lib/googleSignIn';
 import { canLocate } from '../lib/salesTax';
 import { degrees, forecastFor, sayWeather, type Place } from '../lib/weather';
@@ -318,6 +318,13 @@ function WeatherSetup() {
   );
 }
 
+/** Prepares people for Google's warning, until Google approves the app. */
+function PendingNote() {
+  const c = useTheme();
+  if (!calendarPending) return null;
+  return <Text style={[styles.fine, { color: c.muted }]}>Google is still reviewing this feature, so you may see a warning that the app isn’t verified. To carry on, choose Advanced, then continue.</Text>;
+}
+
 /** Tasks to Google: off until they turn it on, and a second question from Google. */
 function SendSetup() {
   const c = useTheme();
@@ -342,6 +349,7 @@ function SendSetup() {
             <Text style={[styles.buttonText, { color: c.onLime }]}>{sendBusy ? 'One moment…' : 'Send my tasks'}</Text>
           </Bouncy>
         </View>
+        <PendingNote />
         {calendarId && !sendBusy ? (<>
           {sure ? <Text style={[styles.note, { color: c.ink, marginTop: 12 }]}>This deletes the Plan & Figure calendar and everything on it from Google. Your tasks here stay.</Text> : null}
           <View style={styles.links}>
@@ -382,6 +390,7 @@ function GoogleSetup() {
       </>) : (<>
         <Text style={[styles.note, { color: c.muted }]}>See your events beside your tasks. Plan & Figure can read your main calendar, not change it. Events stay on this device and are never saved to your account.</Text>
         <View style={styles.actions}>{key('Connect Google Calendar', go)}</View>
+        <PendingNote />
         {signedIn ? null : <View style={styles.links}><TextLink onPress={showSample}>Try it with sample events</TextLink></View>}
       </>)}
       {source && gone ? <View style={styles.links}><TextLink onPress={() => unhide()}>{`Show ${gone} hidden ${gone === 1 ? 'event' : 'events'}`}</TextLink></View> : null}

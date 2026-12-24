@@ -20,6 +20,8 @@ function storage() { try { return window.localStorage; } catch { return null; } 
 /** Off until the Google project is set up for it (docs/PHASE-1.md), so nobody meets a button that can't work. */
 export const calendarOffered = process.env.EXPO_OS === 'web' && typeof window !== 'undefined' && !!googleClientId
   && isOffered(process.env.EXPO_PUBLIC_GOOGLE_CALENDAR, window.location?.search ?? '', storage());
+/** Google hasn't approved the app yet, so its window opens with a warning. */
+export const calendarPending = process.env.EXPO_PUBLIC_GOOGLE_CALENDAR !== 'on';
 
 export type Permission = { token: string; until: number; /** may also send tasks */ send: boolean };
 export type Refusal = 'closed' | 'blocked' | 'declined' | 'failed';
