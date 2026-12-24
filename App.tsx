@@ -29,6 +29,7 @@ import { ScreenSaver } from './src/components/ScreenSaver';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
+import { PlanSheetHost, closePlan } from './src/components/PlanSheet';
 import { ExportSheetHost } from './src/components/ExportSheet';
 import { LockSheetHost } from './src/components/NoteLock';
 import { NewNoteHost } from './src/components/NewNote';
@@ -123,7 +124,7 @@ function Shell() {
   const barHidden = useUI((s) => s.barHidden);
   const fullPad = useUI((s) => s.fullPad) && tab === 'tasks' && !home;
   // whoever comes in next doesn't find a sheet about the last person's list open
-  useEffect(() => { if (landing) useListSheets.getState().close(); }, [landing]);
+  useEffect(() => { if (landing) { useListSheets.getState().close(); closePlan(); } }, [landing]);
   // web: while the landing or the screen saver covers the app, Tab and screen readers skip what's behind it
   const behind = useRef<ViewInstance>(null);
   const footer = useRef<ViewInstance>(null);
@@ -153,6 +154,7 @@ function Shell() {
       <WeekSheetHost />
       <ListSheetsHost />
       <ExportSheetHost />
+      <PlanSheetHost />
       <LockSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />

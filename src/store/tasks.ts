@@ -43,6 +43,8 @@ type TasksState = {
   cyclePriority: (id: string) => void;
   remove: (id: string) => void;
   undoRemove: () => void;
+  /** gives tasks new due times; the function it returns puts back the ones nobody has changed since */
+  setDue: (dues: Map<string, number>) => () => void;
   /** clears finished tasks from one list */
   clearDone: (listId: string) => number;
   moveTo: (ids: string[], listId: string) => void;
@@ -148,6 +150,25 @@ export const useTasks = create<TasksState>()(
           else tasks.splice(Math.min(last.index, tasks.length), 0, back);
           return { tasks, lastDeleted: null };
         });
+      },
+
+      setDue: (dues) => {
+        const before = new Map(get().tasks.filter((t) => dues.has(t.id) && !t.done).map((t) => [t.id, t.due]));
+        const apply = (next: Map<string, number | null>, only: (t: Task) => boolean) => {
+          const hit = get().tasks.filter((t) => next.has(t.id) && only(t));
+          const ids = new Set(hit.map((t) => t.id));
+          for (const t of hit) if (t.notifId) cancelReminder(t.notifId);
+          set((s) => ({ tasks: s.tasks.map((t) => (ids.has(t.id) ? { ...t, due: next.get(t.id)!, notifId: null, fired: false, changedAt: Date.now() } : t)) }));
+          for (const t of hit) {
+            const at = next.get(t.id);
+            if (!at) continue;
+            scheduleReminder({ title: 'Task due', body: t.title, at }).then((notifId) => {
+              if (notifId) set((s) => ({ tasks: s.tasks.map((x) => (x.id === t.id ? { ...x, notifId } : x)) }));
+            });
+          }
+        };
+        apply(dues, (t) => !t.done);
+        return () => apply(before, (t) => t.due === dues.get(t.id));
       },
 
       clearDone: (listId) => {

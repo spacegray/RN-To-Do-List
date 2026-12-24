@@ -8,6 +8,7 @@ import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, Tray
 import { MicButton } from '../components/MicButton';
 import { appendSpoken } from '../lib/speechText';
 import { ExportButton, SaveButton } from '../components/ExportSheet';
+import { openPlan, undated } from '../components/PlanSheet';
 import { openExport } from '../store/exporting';
 import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
@@ -186,6 +187,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   }, [mine, filter, now, mode, written]);
   const done = mine.filter((t) => t.done).length;
   const total = mine.length;
+  const dateless = mine.filter(undated).length;
   const todayCount = mine.filter((t) => !t.done && (isToday(t.due) || (t.due !== null && t.due < now))).length;
   const itemList = isItemList(current?.name ?? '');
   const split = useMemo(() => splitTasks(text), [text]);
@@ -369,6 +371,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const menuItems: { label: string; danger?: boolean; run: () => void }[] = current ? [
     { label: 'Edit list', run: () => useListSheets.getState().openEditor(current.id) },
     { label: 'Duplicate', run: () => { const r = lists.duplicate(current.id); showToast({ message: r.ok ? `Copied "${current.name}"` : r.reason }); } },
+    ...(dateless ? [{ label: 'Plan for me', run: () => openPlan(current.id) }] : []),
     { label: 'Export', run: () => openExport('list', current.id) },
     { label: wide ? 'Save to shelf' : 'To shelf', run: () => {
       const r = useLists.getState().archive(current.id);
@@ -469,6 +472,15 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     </View>
   );
 
+  // shopping and packing lists have it in the menu only: their items don't need a day each
+  const canPlan = !!current && dateless > 1 && filter === 'all' && !itemList && !full && !selecting;
+  const planButton = (
+    <Bouncy accessibilityRole="button" accessibilityLabel={`Plan for me: suggest a day for ${dateless} tasks with no date`} onPress={() => { setMenuOpen(false); if (current) openPlan(current.id); }}
+      style={[styles.pill, !wide && styles.planBtn, { borderColor: c.edge, backgroundColor: c.violet }]}>
+      <Text style={[styles.chipText, { color: c.onViolet }]}>Plan for me</Text>
+    </Bouncy>
+  );
+
   const headline = total === 0 ? 'A clean slate.' : done === total ? 'All done.' : `${done} of ${total} done.`;
   const pad = wide ? styles.padWide : styles.pad;
 
@@ -536,7 +548,12 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             </Animated.View>
           ) : null}
         </View>
-        {wide ? <Text style={[type.title, { color: c.violet, marginTop: 2 }]}>{greeting()} {headline}</Text> : (
+        {wide ? (
+          <View style={styles.headRow}>
+            <Text style={[type.title, { color: c.violet, marginTop: 2, flexShrink: 1 }]}>{greeting()} {headline}</Text>
+            {canPlan ? planButton : null}
+          </View>
+        ) : (
           <ToolTray more={menuItems.map((m) => <TrayAction key={m.label} label={m.label} danger={m.danger} onPress={tool(m.run)} />)}>
             <IconButton label="Calendar" onPress={tool(() => useUI.getState().openCalendar('week', now, null))}><CalendarIcon size={20} color={c.ink} /></IconButton>
             <IconButton label="Select tasks" onPress={tool(() => setSelecting(true))}><Text style={[styles.toolText, { color: c.ink }]}>✓</Text></IconButton>
@@ -652,6 +669,12 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
                 </View>
               ) : null}
               {writing ? <NewLine key={listId} onAdd={(typed) => tell(place(splitTasks(typed), { stay: true }), typed, { stay: true })} onClose={endLine} /> : null}
+              {canPlan && !wide && !writing ? (
+                <View style={styles.planRow}>
+                  {planButton}
+                  <Text style={[type.small, { color: c.muted, flexShrink: 1 }]}>{dateless} tasks have no date</Text>
+                </View>
+              ) : null}
               {list.length === 0 && !full && !writing ? (
                 <Animated.View entering={FadeIn} style={[styles.empty, { borderColor: c.muted, pointerEvents: 'none' }]}>
                   <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>
@@ -905,6 +928,9 @@ const styles = themed({
   lineInput: { flex: 1, minWidth: 0, height: RULE * 2, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent', fontFamily: font.semibold, fontSize: 18 },
   lineAdd: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   previewInline: { position: 'relative', bottom: 0, left: 0, alignSelf: 'flex-start', marginLeft: 34, marginRight: 6, marginBottom: 8, right: 0, maxWidth: '88%', flexShrink: 1 },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: RULE * 2, paddingLeft: 12 },
+  planBtn: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   under: { flexGrow: 1, minHeight: RULE },
   around: { ...StyleSheet.absoluteFill },
   newLine: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: stroke, borderStyle: 'dashed', borderRadius: radius.md + 2, paddingHorizontal: 12, minHeight: 60, marginLeft: 22, marginBottom: 10 },

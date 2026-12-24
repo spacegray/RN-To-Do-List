@@ -51,15 +51,15 @@ features that lean on them. Anything that changes the look gets a mockup first.
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Password protection for chosen notes | 🔴 | **Built** (Dec 2026), database ready, waiting to be deployed. One password for all locked notes, plus a one-time recovery code. Titles stay readable. Original plan: encrypt the note on the device so neither the server nor a synced device can read it without the password. A forgotten password means the note is gone, so that has to be plain when setting it. Locked notes leave search, previews, exports and reminder text. Same work as "Private journal mode" (phase 8): build it once |
-| Folders for notes: Finance, Travel, Personal | 🟢 | **Built** (Dec 2026), database ready, waiting to be deployed. Templates start in a matching folder. Later: people's own folder names |
-| Note templates: trip budget, basic expenses, home expenses, split a bill, trip itinerary | 🟡 | **Built** (Dec 2026), database ready, waiting to be deployed. Dollars only for now. |
+| Password protection for chosen notes | 🔴 | **Built** (Dec 2026), live. One password for all locked notes, plus a one-time recovery code. Titles stay readable. Original plan: encrypt the note on the device so neither the server nor a synced device can read it without the password. A forgotten password means the note is gone, so that has to be plain when setting it. Locked notes leave search, previews, exports and reminder text. Same work as "Private journal mode" (phase 8): build it once |
+| Folders for notes: Finance, Travel, Personal | 🟢 | **Built** (Dec 2026), live. Templates start in a matching folder. Later: people's own folder names |
+| Note templates: trip budget, basic expenses, home expenses, split a bill, trip itinerary | 🟡 | **Built** (Dec 2026), live. Dollars only for now. |
 
 **Batch 4: Plan for me** 🟡
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Give a list one due date and get a suggested day for each task | 🟡 | The first version needs no AI: time guesses from simple rules that people can correct, spread over free days around tasks already due. Shown as a draft to approve, move or undo; nothing changes until then. Gets better with Google Calendar events (phase 4) and AI time estimates (phase 6) |
+| Give a list one due date and get a suggested day for each task | 🟡 | **Built** (Dec 2026), waiting to be deployed. Needs no AI: time guesses from simple rules that people can correct, spread over days around tasks already due. Shown as a draft to approve, move or undo; nothing changes until then. It picks days, not hours. Gets better with Google Calendar events (phase 4) and AI time estimates (phase 6) |
 
 **Batch 5: bigger projects**
 

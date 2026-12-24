@@ -302,7 +302,19 @@ export const useListSheets = create<ListSheets>()((set) => ({
   close: () => set({ editor: null, move: null }),
 }));
 
-export function SheetFrame({ onClose, title, children }: { onClose: () => void; title: string; children: ReactNode }) {
+type Frame = {
+  onClose: () => void; title: string; children: ReactNode;
+  /** room for two columns */
+  wide?: boolean;
+  /** as tall as the screen allows */
+  tall?: boolean;
+  /** stays in view under what scrolls */
+  footer?: ReactNode;
+  /** changes with each step inside, so a new step starts at its top */
+  page?: string;
+};
+
+export function SheetFrame({ onClose, title, children, wide, tall, footer, page }: Frame) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   useEscape(onClose);
@@ -314,7 +326,7 @@ export function SheetFrame({ onClose, title, children }: { onClose: () => void; 
       </Animated.View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, area && { flex: 0, position: 'absolute', left: 0, right: 0, top: area.top, height: area.height }]} pointerEvents="box-none">
         <Animated.View entering={SlideInDown.springify().damping(20)} exiting={SlideOutDown.duration(220)}
-          style={[styles.sheet, { backgroundColor: c.bg, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 20) }]}>
+          style={[styles.sheet, wide && { maxWidth: 1180 }, { backgroundColor: c.bg, borderColor: c.edge, paddingBottom: Math.max(insets.bottom, 20) }]}>
           <View style={[styles.grabber, { backgroundColor: c.muted }]} />
           <View style={styles.sheetHead}>
             <Text style={[type.title, { color: c.ink, flex: 1 }]} accessibilityRole="header">{title}</Text>
@@ -322,7 +334,8 @@ export function SheetFrame({ onClose, title, children }: { onClose: () => void; 
               <Close size={16} color={c.ink} />
             </Bouncy>
           </View>
-          <ScrollView style={{ maxHeight: 560, flexShrink: 1 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <ScrollView key={page} style={{ maxHeight: tall ? undefined : 560, flexShrink: 1 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          {footer}
         </Animated.View>
       </KeyboardAvoidingView>
     </View>
