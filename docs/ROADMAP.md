@@ -71,6 +71,23 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Documents tab in the bottom bar, to keep and edit documents | 🔴 | New (Dec 2026). A fourth tab beside Tasks, Calc and Notes. For now, Docs on the home page opens saved template sheets. Start with a mockup: what counts as a document (longer writing, saved templates, uploaded files), and how it shares the Finance, Travel and Personal folders with Notes. Writing can reuse the notes editor. Uploads such as PDF or Word need private storage, size limits and a way to delete them with the account. The bar needs a check on small phones with four tabs **Mocked up Dec 23, 2026:** writing, saved sheets and uploads together, four tabs on phones |
 | My desk: a themed office with your own photos and keepsakes | 🔴 | Themes: mid-century modern, futuristic, posh, home, studio, 80s high-rise. Theme art lives in Cloudinary. People's own photos need private storage, size limits and a way to delete them with the account. Start with a mockup of one theme |
 
+### Themes, photos, trips and receipts (asked for Dec 24, 2026)
+
+In suggested order. One mockup covers the first four batches.
+
+| Batch | Feature | Ease | Notes |
+|---|---|---|---|
+| A | "Customize your experience" step after the landing page, and a labelled Theme button in the header | 🟢 | Playful or Ledger, light or dark, and colors. Shown once, with Skip |
+| A | Custom presets fold away in the color panel | 🟢 | Closed, the row still shows the saved mixes as small dots and how many there are |
+| B | Photos in notes and docs, in Cloudinary | 🔴 | Masked to fit the page (taped print, rounded, full width); a tap enlarges. Private photos need Cloudinary's **authenticated** type with signed links, signed on our server after checking whose photo it is. Shrunk and stripped of location before upload; size limits; deleted with the note and the account. Locked notes: no photos until they can be encrypted too. Keep it in its own Cloudinary account, away from client work: a free account has one product environment, and everything in it shares the same keys and 25 monthly credits |
+| C | Paste trip links and get cards in the itinerary | 🟡 | Paste one or many. Reads a page's public preview (title, picture, description) on our server where the site allows it, blocking internal addresses. Sorted into activities, food and stays, then onto days, for the person to correct |
+| C | Tripadvisor links | 🟡 | Their terms ban automated reading of their pages, and the API (Terra: 1,000 free lookups once, then about 1.5 cents each) doesn't allow storing what it returns. So: take the name from the link, keep the link, and let the person add their own notes and photos |
+| D | Receipts: photo → store, date, total, tax and items | 🟡 | Reads on the device first (free, less accurate), AI later. People confirm before anything is saved. Attaches to an expense sheet or a bill split as proof, even when nothing could be read. Needs batch B |
+| D | Business write-offs on the go | 🟡 | Quick buttons: mileage, parking and tolls, client meals, supplies, phone and internet share, subscriptions, home office, licences and fees. Each with date, amount, purpose and receipt. Mileage uses the IRS rate for the date (2026: 72.5 cents to June 30, 76 cents from July 1); check it every January and July. Records only, not tax advice |
+| D | Export write-offs | 🟢 | CSV by category for tax software and spreadsheets, a PDF with receipts, and the AI-friendly text version |
+| E | Install Plan & Figure from the website | 🟢 | A web app manifest, so Chrome and Edge offer "Install" and phones get a proper home-screen app. Store versions are in [phase 12](#phase-12-phone-apps) |
+| Later | An assistant connected to your mail and calendar | 🔴 | Finds a plane ticket and offers to start the trip, suggests calendar items, drafts replies. Suggests only: nothing is sent or added without a yes. Reading Gmail needs Google's restricted-scope review, with a paid security assessment. **Start with:** forward an email to a private Plan & Figure address, which needs neither |
+
 ### Now: small fixes
 
 | Feature | Ease | Notes |
