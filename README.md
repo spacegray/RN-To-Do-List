@@ -64,6 +64,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
 - **Templates.** Start a note as a trip budget, basic expenses, home expenses, a split bill or a trip itinerary. Labeled boxes, totals as you type (sums in whole cents, so a split bill always adds up), and the same note as readable text for search, exports and older versions of the app.
+- **Folders.** Keep notes under Finance, Travel or Personal. Templates start in the one that fits, and a new note goes in the folder that's open.
 - **Split a bill.** Type the total, then tap 50/50, 60/40, 70/30 or Just tip, and swap who pays which part. Sales tax starts at the US average; "Use my location" fills in the exact city rate in California and the state average elsewhere in the US, through a small Vercel function (`api/tax-rate.mjs`). Pick how to pay (Venmo, PayPal, Apple Pay, Zelle, Apple Cash, cash or an IOU); Venmo and PayPal usernames become links.
 - **Locked notes.** Lock a note with a password and it's encrypted on your device (AES-256-GCM, the key wrapped with PBKDF2) before it's saved or synced, so the database never holds readable text. One password covers every locked note, with a one-time recovery code in case it's forgotten. Notes lock again on Lock now, the screen saver, signing out, or 5 minutes away. Titles stay readable. Web only for now.
 - **Pin, search, delete with Undo.** Pinned notes stay on top. Search is case and accent insensitive and also searches inside saved calculations. An empty new note, or a template nobody typed in, is discarded when you close it.
@@ -161,7 +162,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-178 unit tests cover note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+181 unit tests cover note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

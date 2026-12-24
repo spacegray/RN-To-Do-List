@@ -52,6 +52,7 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Feature | Ease | Notes |
 |---|---|---|
 | Password protection for chosen notes | 🔴 | **Built** (Dec 2026), database ready, waiting to be deployed. One password for all locked notes, plus a one-time recovery code. Titles stay readable. Original plan: encrypt the note on the device so neither the server nor a synced device can read it without the password. A forgotten password means the note is gone, so that has to be plain when setting it. Locked notes leave search, previews, exports and reminder text. Same work as "Private journal mode" (phase 8): build it once |
+| Folders for notes: Finance, Travel, Personal | 🟢 | **Built** (Dec 2026), needs a live database column before deploying. Templates start in a matching folder. Later: people's own folder names |
 | Note templates: trip budget, basic expenses, home expenses, split a bill, trip itinerary | 🟡 | **Built** (Dec 2026), database ready, waiting to be deployed. Dollars only for now. |
 
 **Batch 4: Plan for me** 🟡
@@ -67,6 +68,7 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Connect Claude, GPT or Gemini | 🟡 | Already planned in [phase 6](#phase-6-ai), with an API key or OpenRouter. Needs encrypted key storage first |
 | Outlook and Teams calendar | 🟡 | Already planned in [phase 4](#phase-4-calendar), after Google Calendar |
 | Slack | 🟡 | New. Start with "save a Slack message as a task". Needs its own Slack app and sign-in |
+| Documents tab in the bottom bar, to keep and edit documents | 🔴 | New (Dec 2026). A fourth tab beside Tasks, Calc and Notes. Start with a mockup: what counts as a document (longer writing, saved templates, uploaded files), and how it shares the Finance, Travel and Personal folders with Notes. Writing can reuse the notes editor. Uploads such as PDF or Word need private storage, size limits and a way to delete them with the account. The bar needs a check on small phones with four tabs |
 | My desk: a themed office with your own photos and keepsakes | 🔴 | Themes: mid-century modern, futuristic, posh, home, studio, 80s high-rise. Theme art lives in Cloudinary. People's own photos need private storage, size limits and a way to delete them with the account. Start with a mockup of one theme |
 
 ### Now: small fixes
