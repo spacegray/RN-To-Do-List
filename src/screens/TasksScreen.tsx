@@ -32,6 +32,7 @@ import { brandKey, hardShadow, themed } from '../theme/styles';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { commaPieces, formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
+import { finishTime } from '../lib/times';
 import { useNow } from "../lib/useNow";
 
 function greeting(d = new Date()) {
@@ -217,6 +218,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   if (asTyped && !text.trim()) setAsTyped(false);
   const guessed = !!preview?.due && preview.title !== pieces[0];
   const keepTyped = asTyped && guessed;
+  // "Dinner at 7": offer the times it could be
+  const times = useMemo(() => (whole || asTyped || split.length > 1 || bits.length ? [] : finishTime(text)), [text, whole, asTyped, split, bits]);
   const hasExtras = !keepTyped && (pieces.length > 1 || bits.length > 0 || (preview && (preview.due || preview.tag || preview.priority === 'high')));
   // the add field stands out: a light fill in both themes, with a lime ring while typing
   const field = { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
@@ -414,7 +417,15 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     </Bouncy>
   );
   // what the typed text will turn into
-  const typedAs = hasExtras ? (
+  const typedAs = times.length ? (
+          <View accessibilityRole="menu" accessibilityLabel="Suggested times" style={[styles.preview, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge, columnGap: 6 }]}>
+            {times.map((t) => (
+              <Bouncy key={t.label} accessibilityRole="menuitem" accessibilityLabel={`Set the time to ${t.label}`} onPress={() => { setText(t.text); composer.current?.focus(); }} hitSlop={4} style={[styles.keepBtn, styles.timeBtn, { backgroundColor: c.onLime }]}>
+                <Text style={[styles.previewText, { color: c.lime }]}>{t.label}</Text>
+              </Bouncy>
+            ))}
+          </View>
+        ) : hasExtras ? (
           <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, styles.previewGrow, { color: c.onLime }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
@@ -966,6 +977,7 @@ const styles = themed({
   orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
   orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },
   orderText: { fontFamily: font.bold, fontSize: 11 },
+  timeBtn: { marginLeft: 0, minHeight: 34, justifyContent: 'center', paddingHorizontal: 11 },
   breakBtn: { paddingHorizontal: 12, paddingVertical: 6 },
   keepBtn: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 },
   grip: { width: 22, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', marginBottom: 10 },

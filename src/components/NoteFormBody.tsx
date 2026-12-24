@@ -9,6 +9,7 @@ import { themed } from '../theme/styles';
 import {
   addDay, addLine, flipSplit, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
+import { readTime, suggestTimes } from '../lib/times';
 import { useUI } from '../store/ui';
 
 /* The page of a note made from a template: labeled boxes, with the totals worked out as you type (see lib/noteForm). */
@@ -85,6 +86,20 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     if (rows.some((r) => r.some((v) => v.trim()))) showToast({ message: `Day ${g + 1} removed`, action: { label: 'Undo', run: () => onChange(insertDay(latest.current, g, rows)) } });
   };
 
+  // the time box being typed in, and which of its suggestions the arrow keys are on
+  const [timeAt, setTimeAt] = useState<string | null>(null);
+  const [pick, setPick] = useState(-1);
+  const inLine = (g: number, r: number) => timeAt === `${g}.${r}.0`;
+  const timesFor = (g: number, r: number) => {
+    const before = form.g[g].slice(0, r).map((row) => readTime(row[0])).filter((t): t is number => t !== null);
+    return suggestTimes(form.g[g][r][0], before.length ? before[before.length - 1] : null);
+  };
+  const setTime = (g: number, r: number, time: string) => {
+    onChange(setCell(form, g, r, 0, time));
+    setPick(-1);
+    boxes.current.get(`${g}.${r}.1`)?.focus();
+  };
+
   const size = (col: Column) => {
     if (col.check) return { width: phone ? 32 : 40 };
     if (col.money) return { width: phone ? (form.k === 'split' ? 104 : 76) : 120 };
@@ -102,13 +117,23 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     );
     const wrong = !!col.money && isBad(v);
     const key = `${g}.${r}.${i}`;
-    return (
+    const isTime = trip && i === 0;
+    const times = isTime && timeAt === key ? timesFor(g, r) : [];
+    const box = (
       <TextInput
         key={i}
         ref={(n) => { if (n) boxes.current.set(key, n); else boxes.current.delete(key); }}
         value={v}
-        onChangeText={(x) => onChange(setCell(form, g, r, i, x))}
-        onSubmitEditing={() => next(g, r, i)}
+        onChangeText={(x) => { setPick(-1); onChange(setCell(form, g, r, i, x)); }}
+        onSubmitEditing={() => (times[pick] ? setTime(g, r, times[pick]) : next(g, r, i))}
+        onFocus={isTime ? () => { setPick(-1); setTimeAt(key); } : undefined}
+        onBlur={isTime ? () => setTimeAt((k) => (k === key ? null : k)) : undefined}
+        onKeyPress={isTime ? (e) => {
+          const k = e.nativeEvent.key;
+          if (!times.length || (k !== 'ArrowDown' && k !== 'ArrowUp')) return;
+          e.preventDefault();
+          setPick((p) => (k === 'ArrowDown' ? (p + 1) % times.length : p <= 0 ? times.length - 1 : p - 1));
+        } : undefined}
         submitBehavior="submit"
         returnKeyType="next"
         inputMode={col.money ? 'decimal' : 'text'}
@@ -117,8 +142,25 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
         placeholderTextColor={c.muted}
         accessibilityLabel={`${col.label}, ${where(g, r)}`}
         aria-invalid={wrong}
-        style={[styles.input, size(col), { color: c.ink, borderColor: wrong ? c.danger : c.edge, backgroundColor: c.card }, col.money && styles.amount, web]}
+        style={[styles.input, isTime ? { width: '100%' } : size(col), { color: c.ink, borderColor: wrong ? c.danger : c.edge, backgroundColor: c.card }, col.money && styles.amount, web]}
       />
+    );
+    if (!isTime) return box;
+    return (
+      <View key={i} style={[size(col), { zIndex: 5 }]}>
+        {box}
+        {times.length ? (
+          // pressing a suggestion must not take the cursor out of the box first, or the list would be gone before the tap lands
+          <View accessibilityRole="menu" accessibilityLabel="Suggested times" style={[styles.times, { borderColor: c.edge, backgroundColor: c.card }]} {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault(): void }) => e.preventDefault() } : null)}>
+            {times.map((time, n) => (
+              <Pressable key={time} onPress={() => setTime(g, r, time)} accessibilityRole="menuitem" accessibilityLabel={time} tabIndex={-1} style={[styles.time, n === pick && { backgroundColor: c.lime }]}>
+                <Text numberOfLines={1} style={[styles.timeText, { color: n === pick ? c.onLime : c.ink }]}>{time}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {isTime && timeAt === key ? <Text accessibilityLiveRegion="polite" style={styles.unseen}>{times[pick] ?? (times.length ? `${times.length} suggested times. Use the arrow keys.` : '')}</Text> : null}
+      </View>
     );
   };
   const remove = (g: number, r: number) => (
@@ -148,8 +190,8 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     {split ? <TaxPlace form={form} onChange={change} /> : null}
   </>);
   const lines = (g: number): ReactNode => form.g[g].map((_, r) => (trip ? (
-    <View key={r} style={{ marginBottom: 10 }}>
-      <View style={styles.line}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
+    <View key={r} style={{ marginBottom: 10, zIndex: inLine(g, r) ? 5 : 0 }}>
+      <View style={[styles.line, { zIndex: 5 }]}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
       <View style={[styles.line, { marginBottom: 0 }]}><View style={size(t.cols[0])} />{cell(t.cols[2], g, r, 2)}<View style={styles.x} /></View>
     </View>
   ) : tight ? (
@@ -162,7 +204,7 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
   )));
   const table = trip ? (<>
     {form.g.map((rows, g) => (
-      <View key={g} style={[styles.day, { borderColor: c.edge, backgroundColor: c.bg }]}>
+      <View key={g} style={[styles.day, { borderColor: c.edge, backgroundColor: c.bg, zIndex: timeAt?.startsWith(`${g}.`) ? 5 : 0 }]}>
         <View style={styles.dayHead}>
           <Text accessibilityRole="header" style={[styles.dayTitle, { color: c.ink }]}>Day {g + 1}</Text>
           {form.g.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${g + 1}`} onPress={() => dropDay(g)} style={styles.dayX}><Text style={[styles.label, { color: c.muted }]}>Remove</Text></Pressable> : null}
@@ -217,6 +259,10 @@ const styles = themed({
   label: { fontFamily: font.bold, fontSize: 13, lineHeight: 18 },
   // 16px or more, or iPhones zoom the page when a box is tapped
   input: { height: 46, borderWidth: stroke, borderRadius: 13, paddingHorizontal: 9, paddingVertical: 0, fontFamily: font.medium, fontSize: 16 },
+  times: { position: 'absolute', top: 49, left: 0, minWidth: '100%', borderWidth: stroke, borderRadius: 13, overflow: 'hidden', boxShadow: '0 6px 18px rgba(0,0,0,0.18)' },
+  time: { minHeight: minTap, justifyContent: 'center', paddingHorizontal: 9 },
+  timeText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
+  unseen: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   amount: { textAlign: 'right', fontFamily: font.mono },
   notes: { height: 104, paddingTop: 11, paddingBottom: 11, lineHeight: 22, marginTop: 4, textAlignVertical: 'top' },
   totals: { borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14 },
