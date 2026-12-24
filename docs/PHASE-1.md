@@ -301,10 +301,10 @@ name `daypad.vercel.app` are kept as they were done.
 
 Built and tested locally on the `mobile-toolbars` branch. Until these steps are done, "Email me" stays hidden for signed-in people.
 
-- [ ] Apply the migration `20261223120000_email_reminders.sql` to the live database. Do this last, after the Resend key and the Vault secrets: "Email me" appears for signed-in people as soon as the table exists.
+- [x] (Done Dec 23, 2026) Apply the migration `20261223120000_email_reminders.sql` to the live database. Do this last, after the Resend key and the Vault secrets: "Email me" appears for signed-in people as soon as the table exists.
 - [x] (Done Dec 23, 2026) Deploy the `send-reminders` function (no JWT check: it has its own secret). `REMINDERS_SECRET` is set. It answers 503 until `RESEND_API_KEY` is added.
-- [ ] Function secrets: `REMINDERS_SECRET` (random) and `RESEND_API_KEY` (a sending-only Resend key for `planandfigure.com`, typed into the Supabase dashboard by its owner).
-- [ ] Vault secrets: `reminders_url` (`https://vyuacpvdltolbeqzemiu.supabase.co/functions/v1/send-reminders`) and `reminders_secret` (the same random value).
+- [x] (Done Dec 23, 2026) Function secrets: `REMINDERS_SECRET` (random) and `RESEND_API_KEY` (a sending-only Resend key for `planandfigure.com`, typed into the Supabase dashboard by its owner).
+- [x] (Done Dec 23, 2026) Vault secrets: `reminders_url` (`https://vyuacpvdltolbeqzemiu.supabase.co/functions/v1/send-reminders`) and `reminders_secret` (the same random value).
 - [ ] Send one to yourself: a task due in a few minutes, "Email me" set to when it's due.
 
 ### Locked notes and templates: before they go live
@@ -312,4 +312,4 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 - [x] (Done Dec 23, 2026) Apply the migrations `20261223170000_locked_notes.sql` and `20261223180000_note_templates.sql` to the live database first. Without them, syncing notes fails for everyone who is signed in.
 - [x] (Done Dec 23, 2026) Apply `20261223200000_note_folders.sql` to the live database before deploying folders, for the same reason. The email reminders one was left out again.
 - [ ] Twice a year (January and July): refresh the state averages in `src/lib/salesTax.ts` from the Tax Foundation. California rates are looked up live.
-- [ ] `20261223120000_email_reminders.sql` was left out on purpose and is still waiting. It is now older than the newest applied migration, so when email reminders are switched on, push it with `--include-all` (dry run first).
+- [x] (Applied later on Dec 23, 2026) `20261223120000_email_reminders.sql` was left out on purpose at first. It is now older than the newest applied migration, so when email reminders are switched on, push it with `--include-all` (dry run first).

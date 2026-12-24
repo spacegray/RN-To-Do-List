@@ -59,7 +59,7 @@ features that lean on them. Anything that changes the look gets a mockup first.
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Give a list one due date and get a suggested day for each task | 🟡 | **Built** (Dec 2026), waiting to be deployed. Needs no AI: time guesses from simple rules that people can correct, spread over days around tasks already due. Shown as a draft to approve, move or undo; nothing changes until then. It picks days, not hours. Gets better with Google Calendar events (phase 4) and AI time estimates (phase 6) |
+| Give a list one due date and get a suggested day for each task | 🟡 | **Built** (Dec 2026), live. Needs no AI: time guesses from simple rules that people can correct, spread over days around tasks already due. Shown as a draft to approve, move or undo; nothing changes until then. It picks days, not hours. Gets better with Google Calendar events (phase 4) and AI time estimates (phase 6) |
 
 **Batch 5: bigger projects**
 
@@ -208,7 +208,7 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 |---|---|---|
 | Web push notifications | 🟡 | **Asked for Dec 2026.** Needs a service worker, permission asked at the right moment (never on first load), and a stored subscription per device; reuses the email reminders' scheduler. iPhone only after "Add to Home Screen" |
 | Own sender for sign-in emails | 🟢 | **In progress.** Supabase's built-in sender is for testing (a few emails an hour, and only to the project's team). Trying Gmail SMTP from a dedicated account first; if Google keeps refusing it, a domain plus Resend. See `docs/PHASE-1.md` |
-| Email reminders | 🟢 | **Built** (Dec 2026), waiting to be switched on: "Email me" on a task, when it's due, an hour or a day before. Branded email with the task and a button that opens it. Resend's free plan is 100 a day, shared with sign-in codes, so reminders stop at 10 a day per person and 60 in total |
+| Email reminders | 🟢 | **Built** (Dec 2026), switched on: "Email me" on a task, when it's due, an hour or a day before. Branded email with the task and a button that opens it. Resend's free plan is 100 a day, shared with sign-in codes, so reminders stop at 10 a day per person and 60 in total |
 | Reminder levels and quiet hours, time zones | 🟡 | Scheduled server jobs |
 
 ### Phase 6: AI
