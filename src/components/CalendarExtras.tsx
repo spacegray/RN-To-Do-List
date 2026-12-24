@@ -18,6 +18,7 @@ import { useNow } from '../lib/useNow';
 import { useAuth } from '../store/auth';
 import { canRefresh, useGoogleCalendar } from '../store/googleCalendar';
 import { selectCurrent, useLists } from '../store/lists';
+import { pushTasks, removeCalendar, startSending, stopSending, useWaiting, waitingCount } from '../store/calendarSend';
 import { useTasks } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { findPlaces, placeHere, useWeather } from '../store/weather';
@@ -145,8 +146,10 @@ export function CalendarExtrasLine() {
 /** On the calendar's toolbar: connects Google Calendar the first time, then gets the newest events. Hidden until it's offered. */
 export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const c = useTheme();
-  const { source, busy } = useGoogleCalendar();
+  const { source, busy: loading, sendBusy, sending } = useGoogleCalendar();
   const on = source === 'google';
+  const busy = loading || sendBusy;
+  const waiting = useWaiting();
   // Google's window has to open right on the tap, so its script is fetched before, and only for people who've connected
   useEffect(() => { if (calendarOffered && on) void loadGoogle(); }, [on]);
   if (!calendarOffered) return null;
@@ -154,14 +157,17 @@ export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean })
     if (!on) { openSetup(); return; }
     const before = useGoogleCalendar.getState().fetchedAt;
     await useGoogleCalendar.getState().connect();
-    const { problem, fetchedAt, events } = useGoogleCalendar.getState();
+    await pushTasks();
+    const { problem: trouble, sendProblem, fetchedAt, events } = useGoogleCalendar.getState();
+    const problem = trouble ?? sendProblem;
     if (problem) useUI.getState().showToast({ message: problem });
-    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}` });
+    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}${sending ? ', and your tasks are sent' : ''}` });
   };
   return (
-    <Bouncy accessibilityRole="button" accessibilityLabel={busy ? 'Syncing Google Calendar' : on ? 'Sync Google Calendar' : 'Sync with Google Calendar: set it up'} disabled={busy} onPress={() => { void sync(); }}
+    <Bouncy accessibilityRole="button" accessibilityLabel={busy ? 'Syncing Google Calendar' : on ? `Sync Google Calendar${waiting ? '. Some tasks are waiting to be sent' : ''}` : 'Sync with Google Calendar: set it up'} disabled={busy} onPress={() => { void sync(); }}
       style={[styles.sync, iconOnly && styles.syncRound, { borderColor: c.edge, backgroundColor: c.card }]}>
       {busy ? <ActivityIndicator size="small" color={c.ink} style={{ width: 16, height: 16 }} /> : <SyncIcon size={16} color={c.ink} />}
+      {waiting ? <View style={[styles.waiting, { backgroundColor: c.violet, borderColor: c.card }]} /> : null}
       {iconOnly ? null : <Text style={[styles.syncText, { color: c.ink }]}>Sync</Text>}
     </Bouncy>
   );
@@ -296,13 +302,50 @@ function WeatherSetup() {
   );
 }
 
+/** Tasks to Google: off until they turn it on, and a second question from Google. */
+function SendSetup() {
+  const c = useTheme();
+  const { sending, calendarId: here, sendBusy, sendProblem } = useGoogleCalendar();
+  const calendarId = useUI((s) => s.googleCalendarId) || here;
+  const waiting = useWaiting();
+  const [sure, setSure] = useState(false);
+  const count = sending ? waitingCount() : 0;
+  return (
+    <View style={[styles.card, { borderColor: c.edge, backgroundColor: c.card, marginTop: 10 }]}>
+      <Text style={[styles.cardTitle, { color: c.ink }]}>{sending ? 'Sending your tasks to Google' : 'Send your tasks to Google'}</Text>
+      {sending ? (<>
+        <Text role="status" style={[styles.note, { color: c.muted }]}>
+          {sendBusy ? 'Sending…' : waiting ? 'Some changes haven’t been sent yet. Tap Sync on the calendar.' : `Up to date: ${count} ${count === 1 ? 'task' : 'tasks'} with a due date`}
+        </Text>
+        <Text style={[styles.fine, { color: c.muted }]}>Changes here go out by themselves for about an hour after you tap Sync. Changes made in Google aren’t brought back.</Text>
+        <View style={styles.links}><TextLink onPress={stopSending}>Stop sending</TextLink></View>
+      </>) : (<>
+        <Text style={[styles.note, { color: c.muted }]}>Plan & Figure adds a calendar of its own to your Google account and keeps your dated tasks on it. It can’t change your other calendars.</Text>
+        <View style={styles.actions}>
+          <Bouncy accessibilityRole="button" disabled={sendBusy} onPress={() => { setSure(false); void startSending(); }} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }, sendBusy && { opacity: 0.6 }]}>
+            <Text style={[styles.buttonText, { color: c.onLime }]}>{sendBusy ? 'One moment…' : 'Send my tasks'}</Text>
+          </Bouncy>
+        </View>
+        {calendarId && !sendBusy ? (<>
+          {sure ? <Text style={[styles.note, { color: c.ink, marginTop: 12 }]}>This deletes the Plan & Figure calendar and everything on it from Google. Your tasks here stay.</Text> : null}
+          <View style={styles.links}>
+            <TextLink onPress={() => { if (sure) void removeCalendar(); setSure(!sure); }}>{sure ? 'Yes, delete it from Google' : 'Delete the calendar from Google'}</TextLink>
+            {sure ? <TextLink onPress={() => setSure(false)}>Keep it</TextLink> : null}
+          </View>
+        </>) : null}
+      </>)}
+      {sendProblem ? <Text role="alert" style={[styles.note, { color: c.danger, marginTop: 8 }]}>{sendProblem}</Text> : null}
+    </View>
+  );
+}
+
 function GoogleSetup() {
   const c = useTheme();
   const now = useNow();
   const { source, owner, events, hidden, unhide, fetchedAt, busy, problem, connect, disconnect, showSample } = useGoogleCalendar();
   const signedIn = useAuth((s) => !!s.session);
   const gone = events.filter((e) => hidden.includes(e.id)).length;
-  const go = () => { void connect(); };
+  const go = () => { void connect().then(pushTasks); };
   const key = (label: string, onPress: () => void) => (
     <Bouncy accessibilityRole="button" onPress={onPress} disabled={busy} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }, busy && { opacity: 0.6 }]}>
       <Text style={[styles.buttonText, { color: c.onLime }]}>{busy ? 'Getting your events…' : label}</Text>
@@ -334,6 +377,7 @@ function GoogleSetup() {
 export function CalendarExtrasHost() {
   const c = useTheme();
   const { setup, event } = useExtras();
+  const connected = useGoogleCalendar((s) => s.source === 'google');
   return (<>
     {setup ? (
       <SheetFrame title="Calendar settings" onClose={() => useExtras.setState({ setup: false })}>
@@ -342,6 +386,7 @@ export function CalendarExtrasHost() {
         {calendarOffered ? (<>
           <Text accessibilityRole="header" style={[type.label, styles.section, { color: c.muted }]}>Google Calendar</Text>
           <GoogleSetup />
+          {connected ? <SendSetup /> : null}
         </>) : null}
       </SheetFrame>
     ) : null}
@@ -366,6 +411,7 @@ const styles = themed({
   small: { borderWidth: 1.5, borderRadius: radius.pill, minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
   smallText: { fontFamily: font.bold, fontSize: 13 },
   sync: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke },
+  waiting: { position: 'absolute', top: -3, right: -1, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   syncRound: { width: 38, paddingHorizontal: 0, justifyContent: 'center' },
   syncText: { fontFamily: font.bold, fontSize: 14 },
   credit: { fontFamily: font.medium, fontSize: 12, flexShrink: 1 },

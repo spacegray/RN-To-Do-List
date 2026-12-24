@@ -319,11 +319,12 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 The code is built and stays hidden until `EXPO_PUBLIC_GOOGLE_CALENDAR` is `on`. The weather needs no setup.
 
 - [x] (Done Dec 24, 2026) Google Cloud → APIs & Services → Library: enable the **Google Calendar API** in the same project as sign-in.
-- [x] (Done Dec 24, 2026) Google Auth Platform → Data Access → Add or remove scopes: add `https://www.googleapis.com/auth/calendar.events.readonly`, then save.
+- [ ] Google Auth Platform → Data Access → Add or remove scopes: add `https://www.googleapis.com/auth/calendar.events.readonly` and `https://www.googleapis.com/auth/calendar.app.created` (sending tasks), then **Update** and **Save**. The page was still empty when checked on Dec 24, 2026.
 - [x] (Dec 24, 2026) Connect a real calendar from the app on this computer. Its address, `http://localhost:8092`, and `http://localhost` are both listed on the web client. **Events showed up.**
+- [ ] Send tasks to a real Google account from the app on this computer (Calendar settings → Send my tasks). Tested so far with a stand-in for Google only.
 - [ ] After Google approves the scope: Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `on`, then deploy.
 - [ ] Connect a real calendar on the live site. Preview links can't: Google only answers the addresses listed on the client.
-- [ ] Submit the scope for Google's review: a reason for it, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.
+- [ ] Submit both scopes for Google's review: a reason for each, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.
 
 ## Turning on photos
 

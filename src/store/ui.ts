@@ -78,6 +78,8 @@ type UIState = {
   footerPinned: boolean;
   /** how the shelf draws your lists (saved, and follows you between devices) */
   shelfLook: ShelfLook;
+  /** the calendar the app made in their Google account ('' for none): saved with the settings, so every device sends to the same one */
+  googleCalendarId: string;
   /** the shelf sheet on phones (not saved; wide screens show the shelf all the time) */
   shelfOpen: boolean;
   /** a list just saved to the shelf: the shelf opens Saved and lights it up for a moment (not saved) */
@@ -156,6 +158,7 @@ export const useUI = create<UIState>()(
       seenColorTip: false,
       footerPinned: false,
       shelfLook: 'list',
+      googleCalendarId: '',
       shelfOpen: false,
       shelfFlash: null,
       flashShelf: (shelfFlash) => set({ shelfFlash }),
@@ -209,8 +212,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
-        ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
+      partialize: ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
+        ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
     }),
   ),
 );
@@ -226,5 +229,5 @@ export const selectFill = (s: UIState) => (inLedger(s) ? s.ledgerFill : s.heroFi
 /** What the interface goes back to when the device is emptied. */
 export const resetPersonal = () => ({
   tab: 'tasks' as Tab, home: true, weekOpen: false, docs: false, look: 'playful' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
-  shelfLook: 'list' as ShelfLook, shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
+  shelfLook: 'list' as ShelfLook, googleCalendarId: '', shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
 });

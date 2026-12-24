@@ -21,6 +21,14 @@ type GoogleCalendarState = {
   busy: boolean;
   /** why the last try didn't work, in words for the person */
   problem: string | null;
+  /** tasks go to the app's own calendar in their Google account (see calendarSend) */
+  sending: boolean;
+  /** that calendar; kept after sending is turned off, so it can be deleted or used again */
+  calendarId: string | null;
+  /** fingerprint of the tasks Google was last given */
+  sentAs: string;
+  sendBusy: boolean;
+  sendProblem: string | null;
   /** asks Google for permission if there isn't any, then gets the events. Only from a tap: it may open a popup */
   connect: () => Promise<void>;
   showSample: () => void;
@@ -33,7 +41,7 @@ type GoogleCalendarState = {
 let permission: Permission | null = null;
 let turn = 0; // goes up when the calendar is disconnected or cleared, so late answers are dropped
 
-const SAY = {
+export const SAY = {
   closed: null, // they closed it: nothing to explain
   blocked: 'Your browser blocked Google’s window. Allow pop-ups for this site, then try again.',
   declined: 'Google didn’t give permission, so nothing was read. To see your events, allow calendar access when Google asks.',
@@ -41,6 +49,21 @@ const SAY = {
 } as const;
 
 export const canRefresh = () => !!permission && permission.until > Date.now();
+/** What sending needs: the permission, and a way to tell that it was cleared while Google was answering. */
+export const canSend = () => canRefresh() && permission!.send;
+export const sendToken = () => (canSend() ? { token: permission!.token, turn } : null);
+export const sameTurn = (t: number) => t === turn;
+export const dropToken = () => { permission = null; };
+/** Asks for the permission to send. Only from a tap: it opens a popup. Returns what went wrong, if anything did. */
+export async function askToSend(): Promise<keyof typeof SAY | 'stale' | null> {
+  if (canSend()) return null;
+  const mine = turn;
+  const answer = await askGoogle(useGoogleCalendar.getState().owner, true);
+  if (mine !== turn) return 'stale';
+  if (typeof answer === 'string') return answer;
+  permission = answer;
+  return answer.send ? null : 'declined';
+}
 
 export const useGoogleCalendar = create<GoogleCalendarState>()(
   persist(
@@ -73,14 +96,16 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
       };
       return {
         source: null, owner: null, events: [], hidden: [], fetchedAt: 0, busy: false, problem: null,
+        sending: false, calendarId: null, sentAs: '', sendBusy: false, sendProblem: null,
         hide: (id) => set((s) => ({ hidden: [...s.hidden.filter((x) => x !== id), id] })),
         unhide: (id) => set((s) => ({ hidden: id ? s.hidden.filter((x) => x !== id) : [] })),
         connect: async () => {
           if (get().busy) return;
-          if (!canRefresh()) {
+          const { sending } = get();
+          if (sending ? !canSend() : !canRefresh()) {
             const mine = turn;
             set({ problem: null });
-            const answer = await askGoogle(get().owner);
+            const answer = await askGoogle(get().owner, sending);
             if (mine !== turn) return;
             if (typeof answer === 'string') { set({ problem: SAY[answer] }); return; }
             permission = answer;
@@ -97,7 +122,7 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
         },
       };
     },
-    persisted('googleCalendar', { version: 1, partialize: ({ source, owner, events, hidden, fetchedAt }) => ({ source, owner, events, hidden, fetchedAt }) }),
+    persisted('googleCalendar', { version: 1, partialize: ({ source, owner, events, hidden, fetchedAt, sending, calendarId, sentAs }) => ({ source, owner, events, hidden, fetchedAt, sending, calendarId, sentAs }) }),
   ),
 );
 
@@ -105,5 +130,5 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
 export function clearGoogleCalendar() {
   turn += 1;
   permission = null;
-  useGoogleCalendar.setState({ source: null, owner: null, events: [], hidden: [], fetchedAt: 0, busy: false, problem: null });
+  useGoogleCalendar.setState({ source: null, owner: null, events: [], hidden: [], fetchedAt: 0, busy: false, problem: null, sending: false, calendarId: null, sentAs: '', sendBusy: false, sendProblem: null });
 }

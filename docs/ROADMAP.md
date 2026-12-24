@@ -219,7 +219,7 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Import a calendar file | 🟢 | **Asked for Dec 2026.** Upload an `.ics` file from any calendar; pick which events become tasks |
 | Subscribe to a calendar link | 🟡 | **Asked for Dec 2026.** Paste a private `.ics` link (Google, Outlook and iCloud all offer one) and it refreshes on a schedule. Works without Google's review, so it could ship before the Google connection. The link is a secret: store it encrypted, fetch it on the server, and block internal addresses |
 | Make tasks from an event | 🟡 | **Asked for Dec 2026.** "Plan this" on an event suggests the tasks it takes. Built-in checklists first (trip, party, move, interview, doctor); AI for everything else (phase 6). Nothing is added until the person picks what to keep |
-| Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus). Builds on the read-only connection above |
+| Two-way Google Calendar sync | 🟡 | Up to 100 test users before Google's verification review (Plus). Builds on the read-only connection above. **Sending tasks is built** (Dec 24, 2026), not live: they go to a calendar the app makes for itself. Bringing changes back from Google, and sending while the app is closed, are not built |
 | Outlook and Teams calendar | 🟡 | Microsoft Graph (Plus) |
 | iCloud calendar | 🔴 | No web API; use a subscription link, or the device calendar in the phone app |
 

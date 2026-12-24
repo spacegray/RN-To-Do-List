@@ -37,7 +37,7 @@ const DEBOUNCE_MS = 3_000;
 const EVERY_MS = 30_000;
 
 /** Settings that follow you between devices. */
-const PREF_KEYS = ['theme', 'look', 'ledgerFill', 'heroFill', 'heroDir', 'heroCustom', 'seenTour', 'seenColorTip', 'shelfLook'] as const;
+const PREF_KEYS = ['theme', 'look', 'ledgerFill', 'heroFill', 'heroDir', 'heroCustom', 'seenTour', 'seenColorTip', 'shelfLook', 'googleCalendarId'] as const;
 type Prefs = Pick<ReturnType<typeof useUI.getState>, (typeof PREF_KEYS)[number]>;
 const pickPrefs = (): Prefs => {
   const s = useUI.getState();
