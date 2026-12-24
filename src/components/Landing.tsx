@@ -283,7 +283,7 @@ export function Landing() {
                 <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => enter('app')} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
                   <Text style={[styles.enterText, { fontSize: 15 * t }]}>Start planning →</Text>
                 </Bouncy>
-                <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
+                <Bouncy still accessibilityRole="button" accessibilityLabel="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} style={[styles.demo, { borderColor: fg, height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 20 * t }]}>
                   <Text style={[styles.demoText, { color: fg, fontSize: 15 * t }]}>Take the tour</Text>
                 </Bouncy>
               </Animated.View>
@@ -294,7 +294,7 @@ export function Landing() {
                   <Mail size={18} color={INK} />
                   <Text style={styles.enterText}>Sign in with your email</Text>
                 </Bouncy>
-                <Bouncy accessibilityRole="button" accessibilityLabel={demo ? 'Keep going as a demo user' : 'Try it as a demo user'} onPress={tryDemo} style={[styles.demo, styles.door, { borderColor: fg, borderStyle: 'dashed' }]}>
+                <Bouncy still accessibilityRole="button" accessibilityLabel={demo ? 'Keep going as a demo user' : 'Try it as a demo user'} onPress={tryDemo} style={[styles.demo, styles.door, { borderColor: fg, borderStyle: 'dashed' }]}>
                   <Text style={[styles.demoText, { color: fg }]}>{demo ? 'Keep going as a demo user' : 'Try it as a demo user'}</Text>
                 </Bouncy>
                 <Text style={[styles.fine, { color: fg, textAlign: wide ? 'left' : 'center' }]}>

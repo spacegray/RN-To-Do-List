@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
+import { RowPress } from './RowPress';
 import { CalendarIcon, SkyIcon, Sliders, SyncIcon } from './Icons';
 import { linkProps } from './Links';
 import { SheetFrame, TextLink } from './Shelf';
@@ -69,11 +70,11 @@ export function LongEvents({ from, to }: { from: number; to: number }) {
     <View style={[styles.long, { borderColor: c.rule }]}>
       <Text style={[type.label, { color: c.muted }]}>Ongoing</Text>
       {long.map((e) => (
-        <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${sayLong(e, from)}`} onPress={() => openEvent(e)} style={styles.row}>
+        <RowPress key={e.id} accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${sayLong(e, from)}`} line onPress={() => openEvent(e)} style={styles.row}>
           <View style={[styles.ring, { borderColor: eventInk(c) }]} />
           <Text style={[styles.rowText, { color: c.ink }]} numberOfLines={1}>{e.title}</Text>
           <Text style={[styles.time, { color: c.muted }]}>{sayLong(e, from)}</Text>
-        </Pressable>
+        </RowPress>
       ))}
     </View>
   );
@@ -107,11 +108,11 @@ export function EventChip({ e, day, compact, slim }: { e: GoogleEvent; day: numb
   const c = useTheme();
   const ink = eventInk(c);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} onPress={() => openEvent(e)}
+    <RowPress accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} onPress={() => openEvent(e)}
       style={[compact ? styles.chip : styles.block, slim && { paddingHorizontal: 4 }, { borderColor: ink, backgroundColor: c.card }]}>
       <Text style={[compact ? styles.chipText : styles.blockText, slim && { fontSize: 12.5, lineHeight: 16 }, { color: c.ink }]} numberOfLines={compact ? 1 : 3}>{e.title}</Text>
       {compact ? null : <Text style={[styles.time, slim && { fontSize: 11 }, { color: c.muted, marginTop: 1 }]}>{timeOn(e, day)}</Text>}
-    </Pressable>
+    </RowPress>
   );
 }
 
@@ -119,11 +120,11 @@ export function EventChip({ e, day, compact, slim }: { e: GoogleEvent; day: numb
 export function EventRow({ e, day }: { e: GoogleEvent; day: number }) {
   const c = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} onPress={() => openEvent(e)} style={styles.row}>
+    <RowPress accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${timeOn(e, day)}`} line onPress={() => openEvent(e)} style={styles.row}>
       <View style={[styles.ring, { borderColor: eventInk(c) }]} />
       <Text style={[styles.rowText, { color: c.ink }]} numberOfLines={1}>{e.title}</Text>
       <Text style={[styles.time, { color: c.muted }]}>{timeOn(e, day)}</Text>
-    </Pressable>
+    </RowPress>
   );
 }
 /** The small mark for an event where only dots fit. */
@@ -359,9 +360,9 @@ function WeatherSetup() {
         </Bouncy>
       </View>
       {found?.map((p) => (
-        <Pressable key={p.name} accessibilityRole="button" onPress={() => pick(p)} style={[styles.found, { borderColor: c.rule }]}>
+        <RowPress key={p.name} accessibilityRole="button" onPress={() => pick(p)} style={[styles.found, { borderColor: c.rule }]}>
           <Text style={[styles.foundText, { color: c.ink }]}>{p.name}</Text>
-        </Pressable>
+        </RowPress>
       ))}
       <View style={styles.links}>
         {canLocate() ? <TextLink onPress={() => { void here(); }}>Use my location</TextLink> : null}

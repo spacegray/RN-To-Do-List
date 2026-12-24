@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, byDay, dayKey, dueOnDay, monthGrid, startOfWeek, weekDays } from '../src/lib/calendar.ts';
+import { addMonths, byDay, dayKey, dueOnDay, monthGrid, readDay, startOfWeek, weekDays } from '../src/lib/calendar.ts';
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m, d, h, min).getTime();
 
@@ -30,4 +30,14 @@ test('adding on a calendar day keeps a typed time, otherwise 9 am', () => {
   const day = at(2026, 11, 3);
   assert.equal(dueOnDay(day, at(2026, 10, 30, 17, 30), true), at(2026, 11, 3, 17, 30));
   assert.equal(dueOnDay(day, null, false), at(2026, 11, 3, 9));
+});
+
+test('a task dropped on another day keeps its time', () => {
+  assert.equal(dueOnDay(at(2027, 0, 2), at(2026, 11, 24, 19, 30), true), at(2027, 0, 2, 19, 30));
+  assert.equal(dueOnDay(at(2026, 2, 8), at(2026, 2, 7, 9), true), at(2026, 2, 8, 9), 'also when the clocks change');
+});
+
+test('a date field is read once it is a whole date', () => {
+  assert.equal(readDay('2026-12-24'), at(2026, 11, 24));
+  for (const half of ['', '0002-12-24', '2026-02-31', '12/24/2026']) assert.equal(readDay(half), null, half);
 });

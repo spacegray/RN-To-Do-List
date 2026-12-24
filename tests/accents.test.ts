@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accentsFrom, contrast, readable, textOn } from '../src/theme/accents.ts';
+import { accentsFrom, complement, contrast, hoverFill, hoverSolid, readable, textOn } from '../src/theme/accents.ts';
 
 const light = ['#FAF8F3', '#FFFFFF', '#F1EEE6', '#FFFDF6'];
 const dark = ['#0E0D14', '#1A1824', '#24212F', '#15131D'];
@@ -27,4 +27,18 @@ test('the picked colors are used as they are for buttons', () => {
   assert.equal(readable('#111111', light), '#111111'); // already reads: left alone
   assert.equal(textOn('#FFF1A6'), '#111111');
   assert.equal(textOn('#1B1440'), '#FFFFFF');
+});
+
+test('the hover fill is a different color, and words stay readable on it', () => {
+  assert.equal(complement('#808080'), null);
+  assert.ok(contrast(complement('#0000FF')!, '#111111') > 7, 'blue answers with yellow');
+  for (const [accent, card, ink, muted] of [['#4B2BFF', '#FFFFFF', '#111111', '#5F5E66'], ['#8A75FF', '#1A1824', '#F4F1EA', '#A9A6B6'], ['#1B1C1F', '#FFFFFF', '#1B1C1F', '#5C5E66']]) {
+    const fill = hoverFill(accent, card, [ink, muted]);
+    assert.notEqual(fill, card);
+    for (const w of [ink, muted]) assert.ok(contrast(fill, w) >= 4.5, `${accent} ${fill} ${w}`);
+  }
+});
+
+test('filled buttons shift without losing their words', () => {
+  for (const f of ['#4B2BFF', '#FF5E57', '#D8F55B', '#111111', '#C2B49A']) assert.ok(contrast(hoverSolid(f), textOn(f)) >= contrast(f, textOn(f)), f);
 });

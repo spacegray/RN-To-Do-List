@@ -2,11 +2,13 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
 import { AddToGoogle } from './AddToGoogle';
 import { EmailMe } from './EmailMe';
+import { openDue } from './DueEditor';
+import { eased, plainHover } from './hover';
 import { LinkedWords, OpenLinks } from './Links';
 import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
@@ -45,15 +47,27 @@ type Props = {
 function Check({ done }: { done: boolean }) {
   const c = useTheme();
   const s = useSharedValue(done ? 1 : 0);
-  useEffect(() => { s.value = withSpring(done ? 1 : 0, motion.spring); }, [done, s]);
+  const calm = useReducedMotion();
+  const burst = useSharedValue(1);
+  const was = useRef(done);
+  useEffect(() => {
+    s.value = withSpring(done ? 1 : 0, motion.spring);
+    // finishing one sends a ring out from the box
+    if (done && !was.current && !calm) { burst.value = 0; burst.value = withTiming(1, { duration: 480 }); }
+    was.current = done;
+  }, [done, s, burst, calm]);
+  const ring = useAnimatedStyle(() => ({ opacity: 1 - burst.value, transform: [{ scale: 1 + burst.value * 1.1 }] }));
   const fill = useAnimatedStyle(() => ({ opacity: s.value, transform: [{ scale: interpolate(s.value, [0, 1], [0.4, 1]) }] }));
   return (
+    <View>
+    <Animated.View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, styles.burst, { borderColor: c.coral }, ring]} />
     <View style={[styles.check, { borderColor: c.edge }]}>
       <Animated.View style={[StyleSheet.absoluteFill, fill]} aria-hidden>
         <LinearGradient colors={c.eq} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.checkFill}>
           <Text style={[styles.tick, { color: c.onEq }]}>✓</Text>
         </LinearGradient>
       </Animated.View>
+    </View>
     </View>
   );
 }
@@ -73,6 +87,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   const open = compact && expanded && !selecting;
   const editing = renaming || open;
   const [draft, setDraft] = useState(task.title);
+  const [over, setOver] = useState(false); // the mouse is on the row
   const x = useSharedValue(0);
 
   const pan = Gesture.Pan()
@@ -115,6 +130,19 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   };
   const cancel = () => { cancelled.current = true; setDraft(task.title); setEditing(false); setTimeout(() => { cancelled.current = false; }, 50); };
 
+  // the day and time are a button of their own, except on phones, where a tap anywhere opens the task with one inside
+  const dueKey = (label: string) => (
+    <Bouncy accessibilityRole="button" accessibilityLabel={task.due ? `Due ${formatDue(task.due)}. Change the day and time` : 'Add a day and time'} onPress={() => openDue(task.id)} hitSlop={6} style={styles.due}>
+      <Text style={[type.label, styles.dueText, { color: overdue ? c.danger : c.muted }]}>{label}</Text>
+    </Bouncy>
+  );
+  const dueLine = (
+    <View style={styles.meta}>
+      {task.due ? dueKey(`${overdue ? 'Overdue · ' : ''}⏰ ${formatDue(task.due)}`) : editing ? dueKey('⏰ Add a day and time') : null}
+      {task.tag ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none' }]}>{task.due ? '·  ' : ''}#{task.tag}</Text> : null}
+    </View>
+  );
+  const ownDue = !compact && !selecting && !task.done;
   const metaLine = meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null;
 
   return (
@@ -123,7 +151,10 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
         <Text style={styles.underText}>Delete</Text>
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.row, { backgroundColor: active || selected ? c.cardAlt : c.card, borderColor: active ? c.violet : c.edge, opacity: task.done && !selecting ? 0.6 : 1 }, row]}>
+        <Animated.View
+          onPointerEnter={(e) => { if (e.nativeEvent.pointerType === 'mouse') setOver(true); }}
+          onPointerLeave={() => setOver(false)}
+          style={[eased, styles.row, { backgroundColor: over && !editing ? plainHover(c) : active || selected ? c.cardAlt : c.card, borderColor: active || (over && !editing) ? c.violet : c.edge, opacity: task.done && !selecting ? 0.6 : 1 }, row]}>
           {selecting ? (
             <Bouncy accessibilityRole="checkbox" aria-checked={selected} accessibilityLabel={`Select ${task.title}`} onPress={() => onSelect?.(task.id)} hitSlop={10} scaleTo={0.85}>
               <Pick on={selected} />
@@ -161,9 +192,15 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                 style={[type.entry, styles.input, { color: c.ink, borderColor: c.violet }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
               />
               <OpenLinks text={draft} />
-              {metaLine}
+              {/* pressing it must not take the cursor out of the words first, or the row would close */}
+              {ownDue ? <View {...(Platform.OS === 'web' ? ({ onMouseDown: (e: { preventDefault(): void }) => e.preventDefault() } as object) : {})}>{dueLine}</View> : metaLine}
               {open ? (
                 <View style={styles.options}>
+                  {task.done ? null : (
+                    <Bouncy accessibilityRole="button" onPress={() => openDue(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.lime }]}>
+                      <Text style={[styles.optionText, { color: c.onLime }]}>Day & time</Text>
+                    </Bouncy>
+                  )}
                   <Bouncy accessibilityRole="button" accessibilityLabel={`Priority ${task.priority}. Change priority`} onPress={() => onPriority(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
                     <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />
                     <Text style={[styles.optionText, { color: c.ink }]}>{task.priority[0].toUpperCase() + task.priority.slice(1)}</Text>
@@ -180,8 +217,9 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
               ) : null}
             </View>
           ) : (
+            <View style={[styles.body, compact && styles.bodyTall]}>
             <Pressable
-              style={[styles.body, compact && styles.bodyTall]}
+              style={[styles.words, compact && styles.wordsTall]}
               onPress={selecting ? () => onSelect?.(task.id) : press}
               onLongPress={selecting ? undefined : () => setEditing(true)}
               // a button hides what's inside it from screen readers, so words with a link in them aren't one
@@ -198,8 +236,10 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
               <Text style={[type.entry, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
                 {selecting ? task.title : <LinkedWords>{task.title}</LinkedWords>}
               </Text>
-              {metaLine}
+              {ownDue ? null : metaLine}
             </Pressable>
+            {ownDue ? dueLine : null}
+            </View>
           )}
 
           {selecting ? null : open ? (
@@ -253,6 +293,7 @@ const styles = themed({
   underText: { color: '#fff', fontFamily: font.bold, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: stroke, borderRadius: radius.md + 2, paddingVertical: 12, paddingLeft: 12, paddingRight: 10, minHeight: 60 },
   check: { width: 26, height: 26, borderRadius: 8, borderWidth: stroke, overflow: 'hidden' },
+  burst: { borderWidth: 3, borderRadius: 8 },
   checkFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tick: { color: '#fff', fontSize: 15, fontFamily: font.black, lineHeight: 18 },
   body: { flex: 1, minHeight: 36, justifyContent: 'center' },
@@ -261,8 +302,13 @@ const styles = themed({
   closeHit: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   // the buttons also use the space under the close arrow
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, marginRight: -36 },
+  words: { flexGrow: 1, justifyContent: 'center' },
   // the whole height of the card opens it, not just the words
-  bodyTall: { alignSelf: 'stretch', marginVertical: -12, paddingVertical: 12 },
+  bodyTall: { alignSelf: 'stretch', marginVertical: -12 },
+  wordsTall: { paddingVertical: 12 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  due: { marginLeft: -6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, backgroundColor: 'transparent' },
+  dueText: { textTransform: 'none', textDecorationLine: 'underline' },
   option: { minHeight: 40, paddingHorizontal: 12, borderWidth: stroke, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionText: { fontFamily: font.bold, fontSize: 13 },
   priHit: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center' },

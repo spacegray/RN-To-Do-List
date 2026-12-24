@@ -29,6 +29,8 @@ import { ScreenSaver } from './src/components/ScreenSaver';
 import { HeroPanel } from './src/components/HeroPanel';
 import { AccountSheetHost } from './src/components/AccountSheet';
 import { ListSheetsHost, useListSheets } from './src/components/Shelf';
+import { DueSheetHost } from './src/components/DueEditor';
+import { DayDragGhost } from './src/components/dayDrag';
 import { PlanSheetHost, closePlan } from './src/components/PlanSheet';
 import { CalendarExtrasHost, closeCalendarExtras } from './src/components/CalendarExtras';
 import { ExportSheetHost } from './src/components/ExportSheet';
@@ -165,6 +167,7 @@ function Shell() {
       <LockSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
+      <DueSheetHost />
       {/* the Site Themes panel, opened from the toolbar's Theme button (the landing brings its own) */}
       {landing ? null : (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -174,6 +177,7 @@ function Shell() {
       {landing ? <Landing /> : null}
       {/* above the landing too: signing in starts there */}
       <AccountSheetHost />
+      <DayDragGhost />
       <Toast bottom={landing || fullPad || home ? insets.bottom + 16 : (barHidden ? BAR_H_CLOSED : BAR_H) + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       <HelpTour />
       <ThemeReveal />

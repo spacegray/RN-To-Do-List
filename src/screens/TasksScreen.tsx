@@ -22,6 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { listAt, measureTargets, useDrag } from '../components/drag';
+import { DueEditor } from '../components/DueEditor';
+import { RowPress } from '../components/RowPress';
 import { moveTo as orderMove, seed, topPosition, unordered } from '../lib/order';
 import { useLists, selectCurrent } from '../store/lists';
 import { useFooterScroll } from '../components/Footer';
@@ -575,9 +577,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           {menuOpen ? (
             <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.menu, { backgroundColor: c.card, borderColor: c.edge, boxShadow: hardShadow(4, c.edge) }]} role="menu">
               {menuItems.map((m) => (
-                <Pressable key={m.label} role="menuitem" onPress={menu(m.run)} style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: c.cardAlt }]}>
+                <RowPress key={m.label} role="menuitem" onPress={menu(m.run)} style={styles.menuItem}>
                   <Text style={[styles.menuText, { color: m.danger ? c.danger : c.ink }]}>{m.label}</Text>
-                </Pressable>
+                </RowPress>
               ))}
             </Animated.View>
           ) : null}
@@ -795,7 +797,7 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
         </View>
       ))}
       {field('Status', task.done ? `Done ${when(task.completedAt)}` : 'Open')}
-      {field('Due', task.due ? formatDue(task.due) : 'No due date')}
+      {field('Due', task.done ? (task.due ? formatDue(task.due) : 'No due date') : <View style={{ marginTop: 6 }}><DueEditor key={task.id} task={task} /></View>)}
       {task.due && !task.done ? <View style={{ marginBottom: 14, gap: 8 }}><EmailMe taskId={task.id} /><AddToGoogle id={task.id} title={task.title} due={task.due} /></View> : null}
       {field('Priority', (
         <Bouncy accessibilityRole="button" accessibilityLabel={`Priority ${task.priority}. Change priority`} onPress={() => useTasks.getState().cyclePriority(task.id)}

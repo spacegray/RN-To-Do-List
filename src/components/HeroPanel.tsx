@@ -116,13 +116,13 @@ function Tray({ fill, slot, melt, onPick, onAdd }: { fill: string[]; slot: numbe
       </Animated.View>
       {fill.map((c, i) => (
         <TrayDot key={i} i={i} n={n + (n < 4 ? 1 : 0)} merge={merge} melt={melt}>
-          <Bouncy accessibilityRole="button" aria-selected={i === slot} accessibilityLabel={`Color stop ${i + 1}, ${c}`} hitSlop={4} onPress={() => onPick(i)}
+          <Bouncy still accessibilityRole="button" aria-selected={i === slot} accessibilityLabel={`Color stop ${i + 1}, ${c}`} hitSlop={4} onPress={() => onPick(i)}
             style={[styles.holder, dot, { backgroundColor: c }, i === slot && { boxShadow: ring }]} />
         </TrayDot>
       ))}
       {n < 4 ? (
         <TrayDot i={n} n={n + 1} merge={merge} melt={melt}>
-          <Bouncy accessibilityRole="button" accessibilityLabel="Add a color stop" hitSlop={4} onPress={onAdd} style={[styles.holder, dot, styles.addHolder]}>
+          <Bouncy still accessibilityRole="button" accessibilityLabel="Add a color stop" hitSlop={4} onPress={onAdd} style={[styles.holder, dot, styles.addHolder]}>
             <Text style={styles.addText}>+</Text>
           </Bouncy>
         </TrayDot>
@@ -284,7 +284,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
                 {presets.map((p) => {
                   const on = sameFill(p.fill, fill);
                   return (
-                    <Bouncy key={p.name} accessibilityRole="button" aria-selected={on} accessibilityLabel={`${p.name} preset`} onPress={() => setHero({ fill: p.fill })} style={[styles.preset, on && styles.presetOn]}>
+                    <Bouncy still key={p.name} accessibilityRole="button" aria-selected={on} accessibilityLabel={`${p.name} preset`} onPress={() => setHero({ fill: p.fill })} style={[styles.preset, on && styles.presetOn]}>
                       <Swatch fill={p.fill} dir={dir} w={PILL_W - 8} h={22} />
                     </Bouncy>
                   );
@@ -304,7 +304,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
                     const on = c.dir === dir && sameFill(c.fill, fill);
                     return (
                       <Animated.View key={c.id} exiting={FadeOut.duration(200)} layout={LinearTransition.duration(300).easing(ease)} style={styles.mine}>
-                        <Bouncy accessibilityRole="button" aria-selected={on} accessibilityLabel={`Custom preset ${i + 1}`} onPress={() => setHero({ fill: c.fill, dir: c.dir })} style={[styles.preset, { width: (INNER - GAP) / 2 - 32 }, on && styles.presetOn]}>
+                        <Bouncy still accessibilityRole="button" aria-selected={on} accessibilityLabel={`Custom preset ${i + 1}`} onPress={() => setHero({ fill: c.fill, dir: c.dir })} style={[styles.preset, { width: (INNER - GAP) / 2 - 32 }, on && styles.presetOn]}>
                           <Swatch fill={c.fill} dir={c.dir} w={(INNER - GAP) / 2 - 40} h={22} />
                         </Bouncy>
                         <Bouncy accessibilityRole="button" accessibilityLabel={`Delete custom preset ${i + 1}`} hitSlop={4} onPress={() => { removeCustom(c.id); setMsg(null); }} style={styles.del}>
@@ -330,7 +330,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
               {msg ? <Animated.Text entering={FadeIn.duration(300)} accessibilityRole="alert" style={styles.msg}>{msg}</Animated.Text> : null}
               <View style={styles.swatches}>
                 {SWATCHES.map((c) => (
-                  <Bouncy key={c} accessibilityRole="button" accessibilityLabel={`Use ${c}`} onPress={() => setStop(c)}
+                  <Bouncy still key={c} accessibilityRole="button" accessibilityLabel={`Use ${c}`} onPress={() => setStop(c)}
                     style={[styles.swatch, { backgroundColor: c }, fill[slot]?.toLowerCase() === c.toLowerCase() && styles.swatchOn]} />
                 ))}
               </View>

@@ -62,3 +62,32 @@ export function accentsFrom(fill: string[], pages: string[]): Accents {
     gradient: fill as [string, string, ...string[]],
   };
 }
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The color across the wheel from `color`, at a clear, bright strength. Null for grays, which have no opposite. */
+export function complement(color: string): string | null {
+  const [r, g, b] = rgb(color);
+  if (chroma(color) < 24) return null;
+  const top = Math.max(r, g, b), low = Math.min(r, g, b), d = top - low;
+  const hue = top === r ? ((g - b) / d + 6) % 6 : top === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = (hue + 3) % 6;
+  const [s, l] = [0.9, 0.6];
+  const a = s * Math.min(l, 1 - l);
+  const ch = (n: number) => { const k = (n + h * 2) % 12; return (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255; };
+  return hex([ch(0), ch(8), ch(4)]);
+}
+
+/** What a plain button or row fills with under the mouse: the accent's opposite, as strong as `words` on it allow. */
+export function hoverFill(accent: string, card: string, words: string[]): string {
+  const to = complement(accent);
+  if (!to) return mix(card, words[0], 0.09);
+  for (let t = 0.5; t > 0.08; t -= 0.03) {
+    const c = mix(card, to, t);
+    if (words.every((w) => contrast(c, w) >= 4.5) && contrast(c, accent) >= 3) return c;
+  }
+  return mix(card, words[0], 0.09);
+}
+
+/** A filled button under the mouse: moved away from its text color, so the words only get clearer. */
+export const hoverSolid = (fill: string) => (HEX.test(fill) ? mix(fill, textOn(fill) === WHITE ? INK : WHITE, 0.24) : fill);

@@ -66,3 +66,11 @@ export function dueOnDay(day: number, parsedDue: number | null, parsedHasTime: b
   const d = new Date(day); d.setHours(9, 0, 0, 0);
   return d.getTime();
 }
+
+/** "2026-12-24" from a date field, as that day's start; null until it's a whole, sensible date. */
+export function readDay(typed: string): number | null {
+  const m = typed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m || Number(m[1]) < 2000 || Number(m[1]) > 2100) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getMonth() === Number(m[2]) - 1 ? d.getTime() : null;
+}

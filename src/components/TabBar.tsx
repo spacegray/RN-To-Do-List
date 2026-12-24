@@ -75,7 +75,7 @@ function TabButton({ label, on, offset, open, onPress }: { label: string; on: bo
   }));
   return (
     <Animated.View style={[styles.item, slide]}>
-      <Bouncy accessibilityRole="tab" aria-selected={on} accessibilityLabel={label} onPress={onPress} style={styles.hit}>
+      <Bouncy accessibilityRole="tab" aria-selected={on} accessibilityLabel={label} onPress={onPress} still={on} style={[styles.hit, { backgroundColor: 'transparent' }]}>
         <Text style={[styles.text, { color: on ? c.onTab : c.ink }]}>{label}</Text>
       </Bouncy>
     </Animated.View>
