@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKey } from '../src/lib/calendar.ts';
-import { eventDue, eventsByDay, eventsUrl, readEvents, sampleEvents, sayWhen, timeOn, type GoogleEvent } from '../src/lib/googleCalendar.ts';
+import { eventDue, eventsByDay, eventsUrl, isLong, longEvents, readEvents, sampleEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../src/lib/googleCalendar.ts';
 
 const at = (d: number, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const ev = (o: Partial<GoogleEvent>): GoogleEvent => ({ id: 'a', title: 'A', start: at(24, 9), end: at(24, 10), allDay: false, place: null, link: null, ...o });
@@ -65,4 +65,20 @@ test('a task from an event is due as it starts, or at 9 am', () => {
 test('the demo events are all ahead', () => {
   const s = sampleEvents(at(24, 23));
   assert.ok(s.length >= 4 && s.every((e) => e.start >= at(25) && e.end > e.start));
+});
+
+test('an event longer than a week is long, a week off is not', () => {
+  assert.equal(isLong(ev({ start: at(21), end: at(28), allDay: true })), false);
+  assert.equal(isLong(ev({ start: at(21), end: at(29), allDay: true })), true);
+  assert.equal(isLong(ev({})), false);
+});
+
+test('long events are listed once for the days on screen, first to finish first', () => {
+  const stay = ev({ id: 'stay', start: new Date(2026, 7, 28).getTime(), end: new Date(2027, 1, 1).getTime(), allDay: true });
+  const done = ev({ id: 'done', start: new Date(2026, 7, 28).getTime(), end: at(1), allDay: true });
+  const soon = ev({ id: 'soon', start: at(26), end: new Date(2027, 0, 8).getTime(), allDay: true });
+  assert.deepEqual(longEvents([stay, done, soon, ev({})], at(24), at(31)).map((e) => e.id), ['soon', 'stay']); // done ended at the midnight before Dec 1
+  assert.deepEqual(longEvents([stay, done, soon], at(1), at(8)).map((e) => e.id), ['stay']);
+  assert.equal(sayLong(stay, at(24)), 'Until Jan 31');
+  assert.equal(sayLong(soon, at(24)), 'Dec 26 to Jan 7');
 });

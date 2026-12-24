@@ -4,7 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
-import { CalendarExtrasLine, CalendarSyncButton, DayForecast, EventChip, EventDot, EventRow, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
+import { CalendarExtrasLine, CalendarSyncButton, DayForecast, EventChip, EventDot, EventRow, LongEvents, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
 import { MicButton } from './MicButton';
 import { useDictation } from '../lib/useDictation';
 import { CalendarIcon, Chevron, Close, Dots, Expand } from './Icons';
@@ -147,6 +147,7 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
   const [room, setRoom] = useState(0); // this pane's width: the shelf and side panel can leave it much narrower than the screen
   const folded = narrow || (room > 0 && room < 560); // Today, Month, Week and Sync go behind ···
   const tight = folded || (room > 0 && room < 720);
+  const shown = view === 'month' ? monthGrid(at).flat().map((d) => d.day) : week;
   const title = view === 'month' ? (tight ? shortMonth(at) : monthName(at)) : weekName(week[0], week[6]);
 
   const [tools, setTools] = useState(false); // open when the header is folded
@@ -175,6 +176,7 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
       {folded && tools ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<CalendarSyncButton /></View> : null}
 
       <ScrollView style={{ flex: 1, marginTop: 12 }} contentContainerStyle={{ paddingBottom: 12 }}>
+        <LongEvents from={shown[0]} to={addDays(shown[shown.length - 1], 1)} />
         {view === 'month' ? (
           <View>
             <View style={styles.week}>{WEEKDAYS.map((d) => <Text key={d} style={[type.label, styles.head, { color: c.muted }]}>{narrow ? d[0] : d}</Text>)}</View>
@@ -350,6 +352,7 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
           {rows(overdue)}
         </View>
       ) : null}
+      <LongEvents from={today} to={addDays(today, 7)} />
       {ahead.map((d, i) => {
         const ts = days.get(dayKey(d)) ?? [];
         const evs = events.get(dayKey(d)) ?? [];

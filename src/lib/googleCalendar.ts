@@ -96,6 +96,20 @@ export function timeOn(e: GoogleEvent, day: number): string {
   return e.end >= addDays(startOfDay(day), 1) ? 'All day' : `Until ${clock(e.end)}`;
 }
 
+/** Longer than a week, such as a long stay: shown once for the whole view, because repeating it on every day buries the rest. */
+export const isLong = (e: GoogleEvent) => e.end > addDays(e.start, 7);
+
+/** The long events that touch the days from `from` up to `to`, first to finish first. */
+export const longEvents = (events: GoogleEvent[], from: number, to: number) =>
+  events.filter((e) => isLong(e) && e.start < to && e.end > from).sort((a, b) => a.end - b.end);
+
+const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+/** A long event's dates beside its name: "Until Jan 31", or "Jan 4 to Jan 31" when it hasn't started by `from`. */
+export function sayLong(e: GoogleEvent, from: number): string {
+  const last = shortDate(e.allDay ? addDays(e.end, -1) : e.end);
+  return e.start < from ? `Until ${last}` : `${shortDate(e.start)} to ${last}`;
+}
+
 /** The whole time: "Thu, Dec 24, 9:00 am to 10:00 am", "Thu, Dec 24 to Sun, Dec 27". */
 export function sayWhen(e: GoogleEvent): string {
   if (e.allDay) {

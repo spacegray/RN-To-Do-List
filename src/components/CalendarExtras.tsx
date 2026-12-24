@@ -9,7 +9,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type, type ThemeColors } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { isLedger } from '../theme/look';
-import { eventDue, eventsByDay, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
+import { eventDue, eventsByDay, isLong, longEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
 import { calendarOffered } from '../lib/googleToken';
 import { loadGoogle } from '../lib/googleSignIn';
 import { canLocate } from '../lib/salesTax';
@@ -41,10 +41,34 @@ export function useCalendarFeeds() {
   useEffect(() => { void useWeather.getState().refresh(); void useGoogleCalendar.getState().refresh(); }, [now, place]);
 }
 
-/** Events by day, with a sentence for screen readers. */
-export function useEventDays() {
+/** The events to show: everything but the ones they hid. */
+function useShownEvents() {
   const events = useGoogleCalendar((s) => s.events);
-  return useMemo(() => eventsByDay(events), [events]);
+  const hidden = useGoogleCalendar((s) => s.hidden);
+  return useMemo(() => (hidden.length ? events.filter((e) => !hidden.includes(e.id)) : events), [events, hidden]);
+}
+/** Events by day. Long ones aren't in it: LongEvents shows them once. */
+export function useEventDays() {
+  const events = useShownEvents();
+  return useMemo(() => eventsByDay(events.filter((e) => !isLong(e))), [events]);
+}
+/** Events longer than a week, once each, above the days from `from` up to `to`. */
+export function LongEvents({ from, to }: { from: number; to: number }) {
+  const c = useTheme();
+  const long = longEvents(useShownEvents(), from, to);
+  if (!long.length) return null;
+  return (
+    <View style={[styles.long, { borderColor: c.rule }]}>
+      <Text style={[type.label, { color: c.muted }]}>Ongoing</Text>
+      {long.map((e) => (
+        <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Event: ${e.title}, ${sayLong(e, from)}`} onPress={() => openEvent(e)} style={styles.row}>
+          <View style={[styles.ring, { borderColor: eventInk(c) }]} />
+          <Text style={[styles.rowText, { color: c.ink }]} numberOfLines={1}>{e.title}</Text>
+          <Text style={[styles.time, { color: c.muted }]}>{sayLong(e, from)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 export const countEvents = (n: number) => (n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : '');
 
@@ -167,6 +191,11 @@ function EventSheet({ e }: { e: GoogleEvent }) {
     if (t) useUI.getState().showToast({ message: `Added "${t.title}" to ${list.name}`, action: { label: 'Undo', run: () => useTasks.getState().removeMany([t.id]) } });
     close();
   };
+  const hide = () => {
+    useGoogleCalendar.getState().hide(e.id);
+    useUI.getState().showToast({ message: `Hid "${e.title}"`, action: { label: 'Undo', run: () => useGoogleCalendar.getState().unhide(e.id) } });
+    close();
+  };
   return (
     <SheetFrame title={e.title} onClose={close}>
       <Text style={[type.label, { color: c.muted }]}>{e.id.startsWith('sample-') ? 'Sample event' : 'From Google Calendar'}</Text>
@@ -182,7 +211,11 @@ function EventSheet({ e }: { e: GoogleEvent }) {
             <Text style={[styles.buttonText, { color: c.ink }]}>Open in Google Calendar</Text>
           </Bouncy>
         ) : null}
+        <Bouncy accessibilityRole="button" onPress={hide} style={[styles.button, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <Text style={[styles.buttonText, { color: c.ink }]}>Hide this event</Text>
+        </Bouncy>
       </View>
+      <Text style={[styles.fine, { color: c.muted }]}>Hiding it here doesn’t change your Google Calendar. You can bring it back in Calendar settings.</Text>
     </SheetFrame>
   );
 }
@@ -266,8 +299,9 @@ function WeatherSetup() {
 function GoogleSetup() {
   const c = useTheme();
   const now = useNow();
-  const { source, owner, events, fetchedAt, busy, problem, connect, disconnect, showSample } = useGoogleCalendar();
+  const { source, owner, events, hidden, unhide, fetchedAt, busy, problem, connect, disconnect, showSample } = useGoogleCalendar();
   const signedIn = useAuth((s) => !!s.session);
+  const gone = events.filter((e) => hidden.includes(e.id)).length;
   const go = () => { void connect(); };
   const key = (label: string, onPress: () => void) => (
     <Bouncy accessibilityRole="button" onPress={onPress} disabled={busy} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }, busy && { opacity: 0.6 }]}>
@@ -291,6 +325,7 @@ function GoogleSetup() {
         <View style={styles.actions}>{key('Connect Google Calendar', go)}</View>
         {signedIn ? null : <View style={styles.links}><TextLink onPress={showSample}>Try it with sample events</TextLink></View>}
       </>)}
+      {source && gone ? <View style={styles.links}><TextLink onPress={() => unhide()}>{`Show ${gone} hidden ${gone === 1 ? 'event' : 'events'}`}</TextLink></View> : null}
       {problem ? <Text role="alert" style={[styles.note, { color: c.danger, marginTop: 8 }]}>{problem}</Text> : null}
     </View>
   );
@@ -324,6 +359,7 @@ const styles = themed({
   row: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 3 },
   rowText: { flex: 1, fontFamily: font.bold, fontSize: 15 },
   time: { fontFamily: font.mono, fontSize: 12 },
+  long: { borderBottomWidth: 1, paddingBottom: 6, marginBottom: 9 },
   ring: { width: 10, height: 10, borderRadius: 3, borderWidth: 2 },
   dot: { width: 5, height: 5, borderRadius: 1, borderWidth: 1.5 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6, marginTop: 4, marginBottom: 8 },

@@ -12,6 +12,11 @@ type GoogleCalendarState = {
   /** whose calendar it is, so Google doesn't ask which account every time */
   owner: string | null;
   events: GoogleEvent[];
+  /** ids of events they chose not to see here; Google Calendar still has them */
+  hidden: string[];
+  hide: (id: string) => void;
+  /** shows one hidden event again, or all of them */
+  unhide: (id?: string) => void;
   fetchedAt: number;
   busy: boolean;
   /** why the last try didn't work, in words for the person */
@@ -67,7 +72,9 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
         }
       };
       return {
-        source: null, owner: null, events: [], fetchedAt: 0, busy: false, problem: null,
+        source: null, owner: null, events: [], hidden: [], fetchedAt: 0, busy: false, problem: null,
+        hide: (id) => set((s) => ({ hidden: [...s.hidden.filter((x) => x !== id), id] })),
+        unhide: (id) => set((s) => ({ hidden: id ? s.hidden.filter((x) => x !== id) : [] })),
         connect: async () => {
           if (get().busy) return;
           if (!canRefresh()) {
@@ -90,7 +97,7 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
         },
       };
     },
-    persisted('googleCalendar', { version: 1, partialize: ({ source, owner, events, fetchedAt }) => ({ source, owner, events, fetchedAt }) }),
+    persisted('googleCalendar', { version: 1, partialize: ({ source, owner, events, hidden, fetchedAt }) => ({ source, owner, events, hidden, fetchedAt }) }),
   ),
 );
 
@@ -98,5 +105,5 @@ export const useGoogleCalendar = create<GoogleCalendarState>()(
 export function clearGoogleCalendar() {
   turn += 1;
   permission = null;
-  useGoogleCalendar.setState({ source: null, owner: null, events: [], fetchedAt: 0, busy: false, problem: null });
+  useGoogleCalendar.setState({ source: null, owner: null, events: [], hidden: [], fetchedAt: 0, busy: false, problem: null });
 }
