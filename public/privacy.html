@@ -28,7 +28,7 @@
     <ul>
       <li>In the demo, without an account, what you create stays on your device.</li>
       <li>With an account, your lists, tasks, notes and settings sync through our database provider, on servers in the United States.</li>
-      <li>No ads, no tracking, no selling or sharing of your data. Nobody reads your notes.</li>
+      <li>No ads, no tracking across other sites, and no selling your data. We count visits anonymously. Nobody reads your notes.</li>
       <li>Download everything, or delete your account, from your account in the app.</li>
       <li>Questions: <a href="mailto:support@planandfigure.com">support@planandfigure.com</a>.</li>
     </ul>
@@ -47,8 +47,11 @@
     <tr><td>Email reminders: which tasks, how long before, and your time zone</td><td>Only when you turn on "Email me" for a task</td><td>To send you that reminder. The email contains the task's name, its list and when it's due</td></tr>
     <tr><td>Sign-in records: time, IP address and browser type</td><td>When you sign in</td><td>Kept by our database provider for security and to stop abuse</td></tr>
     <tr><td>Basic request logs: IP address and pages loaded</td><td>When you visit the site</td><td>Kept briefly by our hosting provider to run and protect the site</td></tr>
+    <tr><td>Visit counts: the page opened, the site that linked to it, approximate location (such as the city), and the type of device, system and browser</td><td>When you open the app on the web</td><td>To see how many people use Plan &amp; Figure and where they come from</td></tr>
   </table>
-  <p>In the demo, without an account, Plan &amp; Figure saves everything in your browser's or phone's own storage, and none of what you create leaves your device, unless you use voice typing (see section 4). If you then sign in, we ask whether to add it to your account. Signing out clears your account's lists, tasks, notes, calculations and colors from the device; they stay in your account. We don't use advertising or tracking cookies, and we don't run analytics.</p>
+  <p>In the demo, without an account, Plan &amp; Figure saves everything in your browser's or phone's own storage, and none of what you create leaves your device, unless you use voice typing (see section 4). If you then sign in, we ask whether to add it to your account. Signing out clears your account's lists, tasks, notes, calculations and colors from the device; they stay in your account. We don't use advertising or tracking cookies.</p>
+
+  <p><strong>Visit counts.</strong> We use Vercel Web Analytics to count visits. It doesn't use cookies. To count a visitor once, it makes a code from the browser's request and discards it after 24 hours, and the counts aren't tied to your name, email or account. We remove everything after the page's address before it's sent, so links to a task or sign-in codes aren't included. It never sees your tasks, notes or calendar.</p>
 
   <p><strong>Locked notes.</strong> When you lock a note, its text is encrypted on your device with your notes password before it's saved or synced. We store only the encrypted copy, and we never receive the password or your recovery code, so we can't read the note or reset the password. The note's title, dates and reminder time are not encrypted. If the note was synced before you locked it, our provider's backups can still hold the earlier text until they expire.</p>
 
@@ -67,7 +70,7 @@
     <li><strong>Supabase</strong>: database, sign-in, and sign-in emails. Servers in the United States (Ohio).</li>
     <li><strong>Resend</strong>: delivers our emails (sign-in codes and the reminders you ask for), so it handles your email address and what the email says.</li>
     <li><strong>Cloudinary</strong>: stores and delivers the photos you add to notes. Photos go straight from your device to Cloudinary, so it sees your IP address as any website does.</li>
-    <li><strong>Vercel</strong>: hosts the website.</li>
+    <li><strong>Vercel</strong>: hosts the website and counts visits.</li>
     <li><strong>Frankfurter</strong> (frankfurter.dev): publishes the exchange rates. When you open the currency converter, your device asks it for the day's rates, so it sees your IP address as any website does. The amounts and currencies you convert are never sent.</li>
     <li><strong>Open-Meteo</strong> (open-meteo.com): only if you turn on the weather. Your device asks it for the forecast, so it sees your IP address as any website does, and the place you chose or your location, rounded to about 10 km. If you search for a place, it gets what you typed. The place stays on your device, and signing out removes it.</li>
     <li><strong>US Census Bureau</strong> and the <strong>California Department of Tax and Fee Administration</strong>: only when you tap "Use my location" for the sales tax on a split bill. Your browser asks you first. Your location, rounded to about 100 meters, goes to our server, which asks them for the state and the tax rate there. They don't get your IP address or anything about you, and we don't save the location. Only the rate and its place name (such as the city) are kept, in your note.</li>

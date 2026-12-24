@@ -41,6 +41,7 @@ import { Toast } from './src/components/Toast';
 import { HelpTour } from './src/components/HelpTour';
 import { ThemeReveal } from './src/components/ThemeReveal';
 import { TaskLink } from './src/components/TaskLink';
+import { Visits } from './src/components/Visits';
 import { ReminderWatcher } from './src/components/ReminderWatcher';
 import { NoteEditorHost } from './src/components/NoteEditor';
 import { Home, HOME_WIDE, WeekSheetHost } from './src/components/Home';
@@ -178,6 +179,7 @@ function Shell() {
       <ThemeReveal />
       <ReminderWatcher />
       <TaskLink />
+      <Visits />
       {/* last, so nothing on the screen shows over it */}
       {saver ? <ScreenSaver /> : null}
     </View>

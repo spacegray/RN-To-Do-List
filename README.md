@@ -111,6 +111,7 @@ Type is **Bricolage Grotesque** for headings and interface, and **JetBrains Mono
 | Platform | expo-notifications, expo-haptics, expo-clipboard, expo-linear-gradient, expo-font |
 | Quality | ESLint (eslint-config-expo), `tsc --noEmit`, Node's built-in test runner |
 | Hosting | Vercel (static web export) |
+| Visit counts | Vercel Web Analytics (web only, page address without its query) |
 
 ## Architecture
 
@@ -171,7 +172,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-238 unit tests cover sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+239 unit tests cover sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

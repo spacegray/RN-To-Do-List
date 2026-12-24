@@ -20,6 +20,7 @@
     "@tiptap/extension-text": "^3.35.3",
     "@tiptap/extensions": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
+    "@vercel/analytics": "^2.0.1",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.21",
     "expo-clipboard": "~58.0.4",
