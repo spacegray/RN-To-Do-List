@@ -1,8 +1,9 @@
 import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
-import { Platform, StyleSheet, TextInput, type TextInputInstance } from 'react-native';
+import { Platform, TextInput, type TextInputInstance } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { appendSpoken } from '../lib/speechText';
 import { font } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import type { NoteFormat } from '../lib/noteFormat';
 
 export type NoteBodyHandle = { /** cursor after the last character */ focusEnd: () => void; /** put words where the cursor is */ insert: (text: string) => void };
@@ -52,6 +53,6 @@ export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   body: { flex: 1, minHeight: LINE * 3, fontFamily: font.medium, fontSize: 18, lineHeight: LINE, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
 });

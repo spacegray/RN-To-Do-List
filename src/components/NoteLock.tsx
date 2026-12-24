@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { Lock } from './Icons';
 import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke, type, PHONE } from '../theme/tokens';
+import { hardShadow, themed } from '../theme/styles';
 import { cleanCode, MIN_PASSWORD } from '../lib/noteLock';
 import { saveFile } from '../lib/saveFile';
 import { finishReset, lockNote, lockNow, passwordFor, prepare, prepareReset, unlock, useVault } from '../store/vault';
@@ -191,7 +192,7 @@ export function LockedPanel({ id, title }: { id: string; title: string }) {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
       {forgot ? <Recover id={id} onBack={() => setForgot(false)} onDone={() => {}} action="Open my note" /> : (<>
-        <View style={[styles.key, { borderColor: c.edge, backgroundColor: c.pink, boxShadow: `4px 4px 0px ${c.edge}` }]}><Lock size={36} color={c.onPink} /></View>
+        <View style={[styles.key, { borderColor: c.edge, backgroundColor: c.pink, boxShadow: hardShadow(4, c.edge) }]}><Lock size={36} color={c.onPink} /></View>
         <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.ink, marginBottom: 4 }]}>{title.trim() || 'This note'} is locked</Text>
         <Say center>Enter your notes password to read it.</Say>
         {/* phones: the keyboard waits for a tap */}
@@ -266,7 +267,7 @@ export function LockSheetHost() {
   return id ? <LockSheet key={id} id={id} /> : null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   panel: { width: '100%', maxWidth: 420, alignSelf: 'center', paddingTop: 20, paddingBottom: 20 },
   key: { width: 76, height: 76, borderRadius: radius.lg, borderWidth: stroke, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 },
   center: { textAlign: 'center' },

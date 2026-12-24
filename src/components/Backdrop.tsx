@@ -4,6 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { OrbShape } from './Orbs';
 import { PHONE, palette } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { useLook } from '../theme/look';
 import { HERO_DEFAULT, useUI } from '../store/ui';
 
 const CELL = 28;
@@ -67,6 +68,7 @@ function CornerBalloon({ b, i, color, dim, t, W, reduce }: { b: Balloon; i: numb
 /** Graph paper grid plus a cluster of soft balloons in the top corner, where the landing's orbs drift to. */
 export const Backdrop = memo(function Backdrop() {
   const c = useTheme();
+  const ledger = useLook((s) => s.look === 'ledger'); // a plain page
   const { width, height } = useWindowDimensions();
   const reduce = useReducedMotion();
   // in light mode the balloons take the colors picked in the color panel (the almost-white first stop is skipped);
@@ -81,6 +83,7 @@ export const Backdrop = memo(function Backdrop() {
     t.value = withRepeat(withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [reduce, t]);
 
+  if (ledger) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />;
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
 

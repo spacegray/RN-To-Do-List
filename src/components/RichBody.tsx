@@ -183,7 +183,7 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
   } as CSSProperties;
   return (
     <div style={{ ...vars, display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 }}>
-      <style>{CSS}</style>
+      <style>{css()}</style>
       {phone ? null : bar}
       <div ref={host} className="note-page" style={ruled(c.rule) as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) editor?.commands.focus('end'); }} />
       {phone ? bar : null}
@@ -191,7 +191,8 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
   );
 }
 
-const CSS = `
+/** worked out while drawing, so the fonts are the look's */
+const css = () => `
 .note-page { flex: 1 1 0; min-height: ${LINE * 3}px; overflow-y: auto; cursor: text; }
 .note-text { outline: none; min-height: 100%; box-sizing: border-box; color: var(--ink); font: 18px/${LINE}px ${font.medium}; overflow-wrap: anywhere; }
 .note-text ::selection { background: color-mix(in srgb, var(--focus) 24%, transparent); }

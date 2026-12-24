@@ -1,10 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
 import { Bill, House, Page, Place, Receipt, Suitcase } from './Icons';
 import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { KINDS, newForm, TEMPLATES, type Kind } from '../lib/noteForm';
 import { useNotes } from '../store/notes';
 
@@ -16,6 +17,10 @@ export const pickNewNote = (folder: string | null = null) => usePicker.setState(
 const close = () => usePicker.setState({ open: false });
 
 const ICONS = { trip: Suitcase, basic: Receipt, home: House, split: Bill, itinerary: Place };
+
+/** A new note from a template, in the open folder or the one it belongs in. */
+export const makeNote = (k: Kind, folder: string | null = null) =>
+  useNotes.getState().create({ title: TEMPLATES[k].title(new Date()), folder: folder ?? TEMPLATES[k].folder, ...newForm(k) });
 
 function Choices() {
   const c = useTheme();
@@ -35,7 +40,7 @@ function Choices() {
     <SheetFrame title="New note" onClose={close}>
       {row('Blank note', 'Plain ruled paper', Page, [c.paper, c.ink], () => make({ folder }))}
       <Text accessibilityRole="header" style={[styles.or, { color: c.ink }]}>Or start from a template</Text>
-      {KINDS.map((k) => row(TEMPLATES[k].name, TEMPLATES[k].say, ICONS[k], colors[k], () => make({ title: TEMPLATES[k].title(new Date()), folder: folder ?? TEMPLATES[k].folder, ...newForm(k) })))}
+      {KINDS.map((k) => row(TEMPLATES[k].name, TEMPLATES[k].say, ICONS[k], colors[k], () => { makeNote(k, folder); }))}
     </SheetFrame>
   );
 }
@@ -45,7 +50,7 @@ export function NewNoteHost() {
   return usePicker((s) => s.open) ? <Choices /> : null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 8 },
   icon: { width: 42, height: 42, borderWidth: stroke, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: font.black, fontSize: 17, lineHeight: 22 },

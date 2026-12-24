@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Platform, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Bouncy } from './Bouncy';
 import { Swap } from './Icons';
@@ -7,6 +7,7 @@ import { SheetFrame } from './Shelf';
 import { useTourTarget } from './tour';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useRates } from '../store/rates';
 import { displayValue, exprString, formatNumber, liveTotal, normalize, type CalcState, type TapeLine } from '../lib/calc';
 import { CURRENCIES, formatMoney, formatRate, formatRateDate, pairDate, rateFor, roundMoney, searchCurrencies } from '../lib/currency';
@@ -145,7 +146,7 @@ export function CurrencyPickerHost() {
   return picking ? <Picker key={picking} side={picking} /> : null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   modes: { flexDirection: 'row', borderWidth: stroke, borderRadius: radius.pill, padding: 2 },
   mode: { minHeight: 36, minWidth: 36, paddingHorizontal: 9, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   modeText: { fontFamily: font.bold, fontSize: 12 },

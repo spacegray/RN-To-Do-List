@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { Bouncy } from './Bouncy';
 import { Folder, User } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { folderName, FOLDERS } from '../lib/folders';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../store/auth';
@@ -47,7 +48,7 @@ export function NoteMeta({ note }: { note: Note }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   bar: { flexGrow: 0, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chip: { minHeight: minTap, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 13 },

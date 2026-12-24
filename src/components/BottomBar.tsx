@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { TabBar } from './TabBar';
 import { FooterToggle } from './Footer';
 import { motion } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useUI } from '../store/ui';
 import { swiping } from '../lib/swipeGuard';
 
@@ -61,7 +62,7 @@ export function BottomBar({ wide }: { wide: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 20, overflow: 'hidden' },
   wide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   tabs: { flex: 1 },

@@ -13,7 +13,7 @@ import { AmpKey } from './AmpKey';
 import { FloatingOrb, ORBS } from './Orbs';
 import { GoogleButton } from './AccountSheet';
 import { Bell, Calc, ListCheck, Mail, Pencil } from './Icons';
-import { font, palette } from '../theme/tokens';
+import { faces as font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useAuth } from '../store/auth';
 import { useSync } from '../store/sync';

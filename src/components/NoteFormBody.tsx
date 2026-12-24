@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { Bouncy } from './Bouncy';
 import { Close, Swap } from './Icons';
 import { PayBox, SplitChips, TaxPlace } from './SplitBill';
 import { useTheme } from '../theme/useTheme';
-import { font, minTap, radius, stroke, type } from '../theme/tokens';
+import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import {
   addDay, addLine, flipSplit, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
@@ -25,7 +26,7 @@ function TotalsBox({ t }: { t: Totals }) {
         <View style={[styles.bar, { borderColor: on, backgroundColor: c.card }]}><View style={{ width: `${t.bar * 100}%`, height: '100%', backgroundColor: c.violet }} /></View>
       ) : null}
       {t.pairs.map(([name, amount], i) => (
-        <View key={i} style={[styles.pair, i === t.line && { borderTopWidth: stroke, borderColor: on, marginTop: 8, paddingTop: 8 }]}>
+        <View key={i} style={[styles.pair, i === t.line && { borderTopWidth: line(), borderColor: on, marginTop: 8, paddingTop: 8 }]}>
           <Text style={[styles.pairText, { color: on, flex: 1 }]} numberOfLines={2}>{name}</Text>
           <Text style={[styles.pairText, { color: on, fontFamily: font.black }]}>{amount}</Text>
         </View>
@@ -208,7 +209,7 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   about: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   beside: { flexDirection: 'row', gap: 28 },
   label: { fontFamily: font.bold, fontSize: 13, lineHeight: 18 },

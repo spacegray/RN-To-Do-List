@@ -6,6 +6,8 @@ import { AmpKey } from './AmpKey';
 import { LogoCluster } from './LogoCluster';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, motion, PHONE, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
+import { useLook } from '../theme/look';
 import { useUI } from '../store/ui';
 import { useReveal } from './ThemeReveal';
 import { useTourTarget } from './tour';
@@ -84,6 +86,18 @@ export function AppTools() {
   </>);
 }
 
+/** The logo, which goes back to the home page. */
+export function HomeKey() {
+  const c = useTheme();
+  const home = useUI((s) => s.home);
+  const { width } = useWindowDimensions();
+  const ledger = useLook((s) => s.look === 'ledger');
+  const mark = ledger ? <AmpKey size={30} shadow={false} ink={c.bg} fill={c.ink} />
+    : width < PHONE ? <AmpKey size={30} /> : <LogoCluster size={28} edge={c.mode === 'dark' ? c.edge : undefined} />;
+  if (home) return mark;
+  return <Bouncy accessibilityRole="button" accessibilityLabel="Home" hitSlop={8} onPress={() => useUI.getState().goHome()}>{mark}</Bouncy>;
+}
+
 /** Phones: opens and closes the row of tools. */
 export function MoreButton() {
   const c = useTheme();
@@ -101,6 +115,7 @@ export function MoreButton() {
 /** Phones: the tools themselves, on a row of their own that opens under the title. */
 export function ToolTray({ children, more }: { children: ReactNode; /** a second line of labelled actions */ more?: ReactNode }) {
   const open = useUI((s) => s.toolsOpen);
+  const home = useUI((s) => s.home);
   // Tasks has seven tools: closer together where that keeps them on one line
   const { width } = useWindowDimensions();
   const gap = Math.max(2, Math.min(6, Math.floor((width - 40 - 7 * 44) / 6)));
@@ -110,7 +125,8 @@ export function ToolTray({ children, more }: { children: ReactNode; /** a second
       <View style={[styles.trayRow, { columnGap: gap }]}>{children}</View>
       <View style={styles.trayRow}>
         {more}
-        <TrayAction label="Hide tabs" a11y="Hide the tab bar" onPress={() => useUI.setState({ toolsOpen: false, barHidden: true, footerOpen: false, footerPinned: false })} />
+        {home || width >= 350 ? null : <TrayAction label="Home" onPress={() => useUI.getState().goHome()} />}
+        {home ? null : <TrayAction label="Hide tabs" a11y="Hide the tab bar" onPress={() => useUI.setState({ toolsOpen: false, barHidden: true, footerOpen: false, footerPinned: false })} />}
       </View>
     </Animated.View>
   );
@@ -146,7 +162,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.brand}>
-          {phone ? (width >= 350 || !left ? <AmpKey size={30} /> : null) : <LogoCluster size={28} edge={c.mode === 'dark' ? c.edge : undefined} />}
+          {width >= 350 || !left ? <HomeKey /> : null}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>
@@ -165,7 +181,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   wrap: { paddingHorizontal: 20, paddingTop: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   icons: { flexDirection: 'row', gap: 8 },

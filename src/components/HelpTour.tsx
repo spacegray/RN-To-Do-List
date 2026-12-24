@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring
 import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useUI } from '../store/ui';
 import { useEscape } from '../lib/useEscape';
 import { measureTarget, stepsFor, type Rect } from './tour';
@@ -123,7 +124,7 @@ export function HelpTour() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   ring: { position: 'absolute', borderWidth: 3, borderRadius: radius.lg },
   card: { position: 'absolute', borderWidth: stroke, borderRadius: radius.lg, padding: 18, shadowOffset: { width: 6, height: 6 }, shadowOpacity: 1, shadowRadius: 0, elevation: 6 },
   body: { fontFamily: font.medium, fontSize: 15, lineHeight: 21, marginTop: 6 },

@@ -9,6 +9,7 @@ import { Bouncy } from '../components/Bouncy';
 import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useCalc } from '../store/calc';
 import { useNotes } from '../store/notes';
 import { useRates } from '../store/rates';
@@ -219,7 +220,7 @@ export function CalcScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   pad: { paddingHorizontal: 20, paddingTop: 14, flexGrow: 1, paddingBottom: 16 },
   padShort: { paddingTop: 8, paddingBottom: 6 },
   displayShort: { paddingTop: 8, paddingBottom: 8 },

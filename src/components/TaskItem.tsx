@@ -10,6 +10,7 @@ import { LinkedWords, OpenLinks } from './Links';
 import { Chevron, Pencil, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, palette, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { formatDue } from '../lib/parseTask';
 import { linksIn } from '../lib/links';
 import type { Task } from '../store/tasks';
@@ -244,7 +245,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed({
   outer: { marginBottom: 10, overflow: 'hidden', borderRadius: radius.md + 2 },
   under: { ...StyleSheet.absoluteFill, borderRadius: radius.md + 2, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 20 },
   underText: { color: '#fff', fontFamily: font.bold, fontSize: 14 },

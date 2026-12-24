@@ -342,6 +342,9 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
 }
 
 /** Puts a removed line back where it was (or as near as it can). */
+/** A note that is (still) a template sheet: these are what Docs shows. */
+export const isSheet = (n: { form?: unknown; body: string }) => !!n.form && readForm(n.form, n.body) != null;
+
 export const insertLine = (f: NoteForm, g: number, r: number, row: Row): NoteForm => {
   if (lineCount(f) >= MAX_LINES) return f;
   const at = Math.min(g, f.g.length - 1);

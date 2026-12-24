@@ -13,7 +13,8 @@ import { NoteMeta } from './NoteMeta';
 import { readForm, withText } from '../lib/noteForm';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
-import { font, palette, radius, stroke, type } from '../theme/tokens';
+import { font, radius, stroke, type } from '../theme/tokens';
+import { brandKey, themed } from '../theme/styles';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
 import { edit, lockNow, passwordFor, removeLock, useVault } from '../store/vault';
@@ -113,8 +114,8 @@ export function NoteEditor({ id }: { id: string }) {
   );
   const expand = (
             <Bouncy onPress={() => setFull(!full)} accessibilityRole="button" accessibilityLabel={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full}
-              style={phone ? [styles.icon, { borderColor: palette.ink, backgroundColor: palette.lime }] : [styles.small, styles.fullBtn, { borderColor: c.edge, backgroundColor: c.card }]}>
-              {full ? <Collapse size={18} color={phone ? palette.ink : c.ink} /> : <Expand size={18} color={phone ? palette.ink : c.ink} />}
+              style={phone ? [styles.icon, { borderColor: brandKey(c).edge, backgroundColor: brandKey(c).fill }] : [styles.small, styles.fullBtn, { borderColor: c.edge, backgroundColor: c.card }]}>
+              {full ? <Collapse size={18} color={phone ? brandKey(c).ink : c.ink} /> : <Expand size={18} color={phone ? brandKey(c).ink : c.ink} />}
               {phone ? null : <Text style={[styles.smallText, { color: c.ink }]}>{full ? 'Exit full screen' : 'Full screen'}</Text>}
             </Bouncy>
   );
@@ -236,7 +237,7 @@ export function NoteEditor({ id }: { id: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   kav: { position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end' },
   sheet: { width: '100%', alignSelf: 'center', paddingHorizontal: 18 },
   sheetWide: { maxWidth: 640, borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 18 },

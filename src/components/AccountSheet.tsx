@@ -12,6 +12,7 @@ import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useAuth } from '../store/auth';
 import { resolveConflict, syncNow, takeOver, useSync, type SyncStatus } from '../store/sync';
 import { selectLanding, useUI } from '../store/ui';
@@ -563,7 +564,7 @@ export function AccountSheetHost() {
   return sheet === 'closed' ? null : <Sheet />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   kav: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%', maxWidth: 520, alignSelf: 'center', borderWidth: stroke, borderBottomWidth: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10 },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 14 },

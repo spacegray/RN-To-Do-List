@@ -10,6 +10,8 @@ import { CalendarIcon, Chevron, Close, Dots, Expand } from './Icons';
 import { ListDot } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, motion, radius, stroke, type } from '../theme/tokens';
+import { round, themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
 import { useTasks, type Task } from '../store/tasks';
 import { useLists, selectCurrent } from '../store/lists';
 import { useUI } from '../store/ui';
@@ -39,9 +41,9 @@ const slotName = (ms: number) => new Date(ms).toLocaleDateString('en-US', { week
 
 /** A day's outline: dashed while it's empty, thicker for today and the picked day. No fill, so the grid shows through. */
 const slot = (c: ReturnType<typeof useTheme>, { today, picked, empty }: { today: boolean; picked?: boolean; empty: boolean }) => ({
-  borderWidth: picked || today ? 2 : 1.5,
+  borderWidth: isLedger() ? 1 : picked || today ? 2 : 1.5,
   borderStyle: empty && !today && !picked ? 'dashed' as const : 'solid' as const,
-  borderColor: today ? c.violet : picked ? c.edge : c.mode === 'dark' ? 'rgba(244,241,234,0.34)' : 'rgba(17,17,17,0.34)',
+  borderColor: today ? c.violet : picked || isLedger() ? c.edge : c.mode === 'dark' ? 'rgba(244,241,234,0.34)' : 'rgba(17,17,17,0.34)',
 });
 
 /** Due tasks on active lists, grouped by day, plus each list's colour. */
@@ -281,7 +283,7 @@ function DayBar({ day, tasks, color, onOpen }: { day: number; tasks: Task[]; col
           accessibilityLabel={`New task due ${dayName(day)}`}
           style={[styles.dayInput, { borderColor: c.edge }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         <MicButton label={`Speak a task for ${dayName(day)}`} size={42} onStart={() => { before.current = text; }} onText={({ settled, guess }) => setText(appendSpoken(before.current, appendSpoken(settled, guess)))} />
-        <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={() => add()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: 21 }]}>
+        <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={() => add()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: round(42) }]}>
           <Text style={[styles.plus, { color: c.onCoral }]}>+</Text>
         </Bouncy>
       </View>
@@ -323,7 +325,7 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
       {ahead.map((d, i) => {
         const ts = days.get(dayKey(d)) ?? [];
         const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayName(d);
-        const look = [styles.agendaSlot, slot(c, { today: i === 0, empty: !ts.length })];
+        const look = [styles.agendaSlot, isLedger() ? [styles.agendaRule, { borderColor: c.edge }] : slot(c, { today: i === 0, empty: !ts.length })];
         const head = <Text style={[styles.agendaDay, { color: i === 0 ? c.violet : c.muted }]}>{name}</Text>;
         // an empty day is a button that opens the week on that day, ready to add something
         return ts.length ? <View key={d} style={look}>{head}{rows(ts)}</View> : (
@@ -368,7 +370,7 @@ export function WeekStrip({ onPress, vertical = false }: { onPress: () => void; 
 }
 
 
-const styles = StyleSheet.create({
+const styles = themed({
   row: { flexDirection: 'row', alignItems: 'center' },
   title: { fontFamily: font.black, fontSize: 26, letterSpacing: -0.5, flexShrink: 1 },
   pill: { minHeight: 38, paddingHorizontal: 13, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
@@ -406,6 +408,7 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 2, height: 5, justifyContent: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3 },
   agendaSlot: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 7 },
+  agendaRule: { borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, paddingHorizontal: 2, marginBottom: 0 },
   agendaDay: { fontFamily: font.black, fontSize: 14 },
   agendaTime: { fontFamily: font.mono, fontSize: 12 },
   strip: { borderTopWidth: 1.5, paddingTop: 10, marginTop: 14 },

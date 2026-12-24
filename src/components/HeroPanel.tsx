@@ -6,9 +6,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
 import { useEscape } from '../lib/useEscape';
 import { Close, Collapse, Expand, Floppy, Palette, Trash } from './Icons';
-import { font, palette } from '../theme/tokens';
+import { faces, font, LEDGER_FILL, palette } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { lum } from '../theme/accents';
-import { HERO_CUSTOM_MAX, HERO_DEFAULT, useUI, type HeroDir } from '../store/ui';
+import { HERO_CUSTOM_MAX, HERO_DEFAULT, selectFill, useUI, type HeroDir } from '../store/ui';
 import { usePersistentState } from '../store/drafts';
 
 /* Hero color panel: a compact button on the landing that slides open a panel for the hero gradient.
@@ -17,6 +18,9 @@ import { usePersistentState } from '../store/drafts';
 const INK = palette.ink;
 const PAPER = '#FFFDF6';
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
+
+/** what Ledger starts with */
+const GRAPHITE = { name: 'Graphite', fill: LEDGER_FILL };
 
 export const PRESETS: { name: string; fill: string[] }[] = [
   { name: 'Oat', fill: HERO_DEFAULT },
@@ -175,7 +179,11 @@ const FULL_MSG = 'Your custom presets are full, please delete some (or one) to m
  */
 export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; top: number; fade?: ReturnType<typeof useAnimatedStyle>; launcher?: boolean }) {
   const { width: W } = useWindowDimensions();
-  const fill = useUI((s) => s.heroFill);
+  const fill = useUI(selectFill);
+  const look = useUI((s) => s.look);
+  const own = look === 'ledger' && !launcher; // Ledger's colors, not the landing's
+  const start = own ? GRAPHITE : PRESETS[0];
+  const presets = own ? [GRAPHITE, ...PRESETS] : PRESETS;
   const dir = useUI((s) => s.heroDir);
   const setHero = useUI((s) => s.setHero);
   const custom = useUI((s) => s.heroCustom);
@@ -287,16 +295,16 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
       {launcher ? (
         <Animated.View style={[styles.launchSpot, { top: top + 16 }, fade]}>
           <View>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: ink }, ringStyle]} />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pill.ring, { borderColor: ink }, ringStyle]} />
               <Bouncy
               accessibilityRole="button"
               accessibilityLabel={open ? 'Close colors' : 'Colors: pick your hero colors'}
               aria-expanded={open}
               onPress={() => toggle(!open)}
-              style={[styles.launch, { borderColor: ink }]}
+              style={[pill.launch, { borderColor: ink }]}
             >
               <Palette size={18} color={ink} />
-              <Text style={[styles.launchText, { color: ink }]}>Colors</Text>
+              <Text style={[pill.launchText, { color: ink }]}>Colors</Text>
             </Bouncy>
           </View>
         </Animated.View>
@@ -323,10 +331,21 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
             </View>
 
             <ScrollView contentContainerStyle={{ paddingBottom: 18 }} showsVerticalScrollIndicator={false}>
-              <Text style={label}>Presets · {PRESETS.length}</Text>
+              {launcher ? null : (<>
+                <Text style={label}>Theme</Text>
+                <View style={[styles.looks, slim && { flexDirection: 'column' }]} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+                  {([['playful', 'Playful'], ['ledger', 'Ledger']] as const).map(([k, name]) => (
+                    <Bouncy key={k} accessibilityRole="radio" aria-checked={look === k} accessibilityLabel={k === 'ledger' ? 'Ledger: quiet and minimal' : 'Playful: bold and colorful'} onPress={() => useUI.getState().setLook(k)}
+                      style={[styles.look, slim && { flex: 0, minHeight: 36 }, look === k && styles.dirOn]}>
+                      <Text style={[styles.lookText, look === k && { color: PAPER }]}>{name}</Text>
+                    </Bouncy>
+                  ))}
+                </View>
+              </>)}
+              <Text style={label}>Presets · {presets.length}</Text>
               <ScrollBox max={cap(3, z.tileH, z.gap)}>
                 <View style={[styles.presets, { gap: z.gap }]}>
-                  {PRESETS.map((p) => {
+                  {presets.map((p) => {
                     const on = sameFill(p.fill, fill);
                     return (
                       <Bouncy key={p.name} accessibilityRole="button" aria-selected={on} accessibilityLabel={`${p.name} preset`} onPress={() => setHero({ fill: p.fill })}
@@ -418,8 +437,8 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
                 })}
               </View>
 
-              <Bouncy accessibilityRole="button" accessibilityLabel="Reset to Oat" onPress={() => { setHero({ fill: HERO_DEFAULT, dir: 'diag' }); setSlot(0); }} style={[styles.reset, slim && { marginTop: 12 }]}>
-                <Text style={[styles.textBtnLabel, slim && { fontSize: 11 }]}>{slim ? 'Reset' : 'Reset to Oat'}</Text>
+              <Bouncy accessibilityRole="button" accessibilityLabel={`Reset to ${start.name}`} onPress={() => { setHero({ fill: start.fill, dir: 'diag' }); setSlot(0); }} style={[styles.reset, slim && { marginTop: 12 }]}>
+                <Text style={[styles.textBtnLabel, slim && { fontSize: 11 }]}>{slim ? 'Reset' : `Reset to ${start.name}`}</Text>
               </Bouncy>
             </ScrollView>
           </Animated.View>
@@ -429,11 +448,15 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   );
 }
 
-const styles = StyleSheet.create({
-  launchSpot: { position: 'absolute', right: 16, alignItems: 'flex-end' },
+/** the landing's Colors button: the same in both looks */
+const pill = StyleSheet.create({
   launch: { height: 40, flexDirection: 'row', gap: 6, paddingLeft: 10, paddingRight: 14, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
-  launchText: { fontFamily: font.bold, fontSize: 14 },
+  launchText: { fontFamily: faces.bold, fontSize: 14 },
   ring: { borderRadius: 20, borderWidth: 2 },
+});
+
+const styles = themed({
+  launchSpot: { position: 'absolute', right: 16, alignItems: 'flex-end' },
   panel: { position: 'absolute', right: 12, bottom: 12, backgroundColor: PAPER, borderWidth: 2, borderColor: INK, boxShadow: `5px 5px 0px ${INK}`, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   title: { flex: 1, fontFamily: font.black, fontSize: 20, color: INK, letterSpacing: -0.4 },
@@ -463,6 +486,9 @@ const styles = StyleSheet.create({
   hexRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, borderWidth: 2, borderColor: INK, borderRadius: 999, paddingHorizontal: 6, height: 42, backgroundColor: '#fff' },
   hexDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: INK },
   hex: { flex: 1, fontFamily: font.monoBold, fontSize: 16, color: INK },
+  looks: { flexDirection: 'row', gap: 6 },
+  look: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
+  lookText: { fontFamily: font.bold, fontSize: 14, color: INK },
   dirs: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   dir: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 2, borderColor: INK, justifyContent: 'center' },
   dirOn: { backgroundColor: INK },

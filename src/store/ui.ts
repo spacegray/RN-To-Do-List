@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { uid } from './storage';
 import { persisted } from './persist';
+import { LEDGER_FILL } from '../theme/tokens';
+import type { Look } from '../theme/look';
 
 export type Tab = 'tasks' | 'calc' | 'notes';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -23,6 +25,19 @@ export type Toast = {
 
 type UIState = {
   tab: Tab;
+  /** the home page ("What would you like to do?") covers the tabs; opening anything leaves it (not saved) */
+  home: boolean;
+  goHome: () => void;
+  /** phones and tablets: Your week, opened from the home page (not saved) */
+  weekOpen: boolean;
+  setWeekOpen: (open: boolean) => void;
+  /** Notes is showing only template sheets, opened as Docs from the home page (not saved) */
+  docs: boolean;
+  openDocs: () => void;
+  /** Playful or Ledger, and Ledger's own colors: it starts in black and gray whatever was picked before (saved) */
+  look: Look;
+  ledgerFill: string[];
+  setLook: (look: Look) => void;
   theme: ThemePref;
   tourOpen: boolean;
   tourStep: number;
@@ -106,6 +121,15 @@ export const useUI = create<UIState>()(
   persist(
     (set, get) => ({
       tab: 'tasks',
+      home: true,
+      goHome: () => set({ home: true, docs: false, fullPad: false, toolsOpen: false, calendar: null, calendarDay: null, footerOpen: false, footerPinned: false }),
+      weekOpen: false,
+      setWeekOpen: (weekOpen) => set({ weekOpen }),
+      docs: false,
+      openDocs: () => { get().setTab('notes'); set({ docs: true }); },
+      look: 'playful',
+      ledgerFill: LEDGER_FILL,
+      setLook: (look) => set({ look }),
       theme: 'system',
       tourOpen: false,
       tourStep: 0,
@@ -124,7 +148,7 @@ export const useUI = create<UIState>()(
       setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
       saver: false,
       setSaver: (saver) => set({ saver, toolsOpen: false }),
-      lock: () => set({ saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      lock: () => set({ home: true, weekOpen: false, docs: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -143,6 +167,8 @@ export const useUI = create<UIState>()(
       calendarAt: Date.now(),
       calendarDay: null,
       openCalendar: (view, at, day) => set((s) => ({
+        // the calendar lives in Tasks
+        tab: 'tasks', home: false, weekOpen: false,
         // picking another day opens its panel again
         dayBarOpen: day != null && day !== s.calendarDay ? true : s.dayBarOpen,
         calendar: view ?? s.calendar ?? 'month', calendarAt: at ?? s.calendarAt, calendarDay: day === undefined ? s.calendarDay : day,
@@ -151,16 +177,17 @@ export const useUI = create<UIState>()(
       dayBarOpen: true,
       focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
-      setTab: (tab) => set({ tab, tourStep: 0, fullPad: false, toolsOpen: false }),
+      setTab: (tab) => set({ tab, home: false, weekOpen: false, docs: false, tourStep: 0, fullPad: false, toolsOpen: false }),
       setTheme: (theme) => set({ theme }),
-      openTour: () => set({ tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
+      openTour: () => set({ home: false, tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),
       setTourStep: (tourStep) => set({ tourStep }),
       showToast: (t) => set({ toast: { ...t, id: uid() } }),
       hideToast: (id) => { if (!id || get().toast?.id === id) set({ toast: null }); },
-      setHero: ({ fill, dir }) => set((s) => ({ heroFill: fill ?? s.heroFill, heroDir: dir ?? s.heroDir })),
+      setHero: ({ fill, dir }) => set((s) => ({ ...(fill && (inLedger(s) ? { ledgerFill: fill } : { heroFill: fill })), heroDir: dir ?? s.heroDir })),
       saveHeroCustom: () => {
-        const { heroFill, heroDir, heroCustom } = get();
+        const { heroDir, heroCustom } = get();
+        const heroFill = selectFill(get());
         const key = (f: string[], d: HeroDir) => d + f.join('').toLowerCase();
         if (heroCustom.some((c) => key(c.fill, c.dir) === key(heroFill, heroDir))) return 'dupe';
         if (heroCustom.length >= HERO_CUSTOM_MAX) return 'full';
@@ -182,8 +209,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
-        ({ tab, theme, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
+      partialize: ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }) =>
+        ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, shelfFolded, sideFolded }),
     }),
   ),
 );
@@ -191,8 +218,13 @@ export const useUI = create<UIState>()(
 /** True while the landing view covers the app. */
 export const selectLanding = (s: UIState) => s.landingOpen && (process.env.EXPO_OS === 'web' || !s.seenLanding || s.locked);
 
+/** The landing always shows the hero colors; past it, Ledger has colors of its own. */
+const inLedger = (s: UIState) => s.look === 'ledger' && !selectLanding(s);
+/** The colors the color panel is editing. */
+export const selectFill = (s: UIState) => (inLedger(s) ? s.ledgerFill : s.heroFill);
+
 /** What the interface goes back to when the device is emptied. */
 export const resetPersonal = () => ({
-  tab: 'tasks' as Tab, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
+  tab: 'tasks' as Tab, home: true, weekOpen: false, docs: false, look: 'playful' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
   shelfLook: 'list' as ShelfLook, shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
 });

@@ -1,6 +1,7 @@
-import { Linking, Platform, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Linking, Platform, Text, View, type GestureResponderEvent } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { linkParts, linksIn, siteName } from '../lib/links';
 
 /** A real link on the web (so it can be copied or opened in a new tab); anywhere else, a tap opens the browser. */
@@ -39,7 +40,7 @@ export function OpenLinks({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   link: { fontFamily: font.bold, fontSize: 13, lineHeight: 18, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 9, maxWidth: '100%', overflow: 'hidden' },
 });

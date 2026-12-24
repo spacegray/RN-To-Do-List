@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { Download, Save } from './Icons';
 import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { activeLists } from '../lib/lists';
 import { canPdf, pdfSize, type PdfSize } from '../lib/makePdf';
 import { savesByShare } from '../lib/saveFile';
@@ -139,7 +140,7 @@ export function ExportSheetHost() {
   return target ? <ExportSheet key={`${target.what}.${target.id}`} target={target} /> : null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   tool: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: stroke, borderRadius: radius.pill },
   named: { paddingHorizontal: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },

@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, St
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
-import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction } from '../components/Header';
+import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction, HomeKey } from '../components/Header';
 import { MicButton } from '../components/MicButton';
 import { appendSpoken } from '../lib/speechText';
 import { ExportButton, SaveButton } from '../components/ExportSheet';
@@ -25,7 +25,9 @@ import { useLists, selectCurrent } from '../store/lists';
 import { useFooterScroll } from '../components/Footer';
 import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
+import { useLook } from '../theme/look';
 import { font, listSwatch, motion, palette, radius, stroke, type } from '../theme/tokens';
+import { brandKey, hardShadow, themed } from '../theme/styles';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { commaPieces, formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
@@ -39,7 +41,8 @@ function greeting(d = new Date()) {
 function Progress({ value, slim = false }: { value: number; slim?: boolean }) {
   const c = useTheme();
   const heroFill = useUI((s) => s.heroFill); // in light mode the bar takes the colors picked in the color panel
-  const barColors = c.mode === 'dark' ? c.gradient : (heroFill as unknown as readonly [string, string, ...string[]]);
+  const ledger = useLook((s) => s.look === 'ledger');
+  const barColors = c.mode === 'dark' || ledger ? c.gradient : (heroFill as unknown as readonly [string, string, ...string[]]);
   const v = useSharedValue(0);
   const [w, setW] = useState(0);
   useEffect(() => { v.value = withSpring(value, motion.spring); }, [value, v]);
@@ -100,7 +103,7 @@ function DragRow({ dragging, ty, children }: { dragging: boolean; ty: SharedValu
   const c = useTheme();
   const moved = useAnimatedStyle(() => (dragging ? { transform: [{ translateY: ty.value }, { rotate: '-1deg' }] } : { transform: [] }));
   return (
-    <Animated.View style={[styles.dragRow, dragging && { zIndex: 20, opacity: 0.95, boxShadow: `4px 4px 0px ${c.lime}`, borderRadius: radius.md + 2 }, moved]}>
+    <Animated.View style={[styles.dragRow, dragging && { zIndex: 20, opacity: 0.95, boxShadow: hardShadow(4, c.lime), borderRadius: radius.md + 2 }, moved]}>
       {children}
     </Animated.View>
   );
@@ -479,15 +482,16 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           <Text style={[type.small, { color: c.muted }]} numberOfLines={1}>{done} of {total}</Text>
           {wide ? fullTools : null}
           <Bouncy accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={() => useUI.getState().setFullPad(false)}
-            style={[styles.pill, styles.fullExit, { borderColor: palette.ink, backgroundColor: palette.lime }]}>
-            <Collapse size={16} color={palette.ink} />
-            {wide ? <Text style={[styles.chipText, { color: palette.ink }]}>Exit full screen</Text> : null}
+            style={[styles.pill, styles.fullExit, { borderColor: brandKey(c).edge, backgroundColor: brandKey(c).fill }]}>
+            <Collapse size={16} color={brandKey(c).ink} />
+            {wide ? <Text style={[styles.chipText, { color: brandKey(c).ink }]}>Exit full screen</Text> : null}
           </Bouncy>
         </View>
         {wide ? null : <View style={[styles.fullBar, { borderColor: c.rule, backgroundColor: c.paper }]}>{fullTools}</View>}
       </>) : (<>
       <View style={[pad, styles.titleWrap]}>
         <View style={styles.titleRow}>
+          {wide || tiny ? null : <HomeKey />}
           <Pressable
             disabled={wide}
             onPress={() => openShelf(true)}
@@ -523,7 +527,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           </Bouncy>
           </>) : (<><MoreButton /><AccountButton /></>)}
           {menuOpen ? (
-            <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.menu, { backgroundColor: c.card, borderColor: c.edge, boxShadow: `4px 4px 0px ${c.edge}` }]} role="menu">
+            <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.menu, { backgroundColor: c.card, borderColor: c.edge, boxShadow: hardShadow(4, c.edge) }]} role="menu">
               {menuItems.map((m) => (
                 <Pressable key={m.label} role="menuitem" onPress={menu(m.run)} style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: c.cardAlt }]}>
                   <Text style={[styles.menuText, { color: m.danger ? c.danger : c.ink }]}>{m.label}</Text>
@@ -596,7 +600,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
 
       {/* notepad page: ruled lines scroll with the list; the composer sits below it, pinned above the tab bar */}
       <View style={full ? styles.fullPad : [styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
-        <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : { boxShadow: `5px 5px 0px ${c.edge}` }]}>
+        <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : { boxShadow: hardShadow(5, c.edge) }]}>
           <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.pink }]} aria-hidden />
           {full || wide ? null : (
             <View style={[styles.strip, { borderColor: c.rule }]}>
@@ -605,8 +609,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               {current ? <ExportButton what="list" id={current.id} label="Export this list" size={38} /> : null}
               {/* always the logo's green, whatever colors are picked */}
               <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" hitSlop={6} onPress={() => useUI.getState().setFullPad(true)}
-                style={[styles.expander, { borderColor: palette.ink, backgroundColor: palette.lime }]}>
-                <Expand size={18} color={palette.ink} />
+                style={[styles.expander, { borderColor: brandKey(c).edge, backgroundColor: brandKey(c).fill }]}>
+                <Expand size={18} color={brandKey(c).ink} />
               </Bouncy>
             </View>
           )}
@@ -685,7 +689,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
       </View>
       {full ? null : <View style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow]}>
         {typedAs}
-        <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: `3px 3px 0px ${c.edge}` }]}>
+        <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: hardShadow(3, c.edge) }]}>
           {input}
           <MicButton label="Speak a task" size={46} onStart={() => { spokenAfter.current = text; }}
               onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
@@ -884,7 +888,7 @@ function Panes() {
 
 const RULE = 28;
 
-const styles = StyleSheet.create({
+const styles = themed({
   fullTop: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingLeft: 14, paddingRight: 8, borderBottomWidth: stroke },
   fullTitle: { flex: 1, fontSize: 22, lineHeight: 26 },
   fullExit: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38 },

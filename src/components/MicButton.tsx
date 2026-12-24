@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { Mic } from './Icons';
 import { canListen, listen, type SpeechProblem } from '../lib/speech';
 import { useTheme } from '../theme/useTheme';
 import { stroke } from '../theme/tokens';
+import { round, themed } from '../theme/styles';
 import { useUI } from '../store/ui';
 
 const SAY: Record<SpeechProblem, string> = {
@@ -59,12 +60,12 @@ export function MicButton({ label, onStart, onText, onStop, size = 46, style }: 
   };
   return (
     <Bouncy accessibilityRole="button" accessibilityLabel={on ? 'Stop listening' : label} aria-pressed={on} onPress={press}
-      style={[styles.btn, { width: size, height: size, borderRadius: size / 2, borderColor: c.edge, backgroundColor: on ? c.danger : c.card }, style]}>
+      style={[styles.btn, { width: size, height: size, borderRadius: round(size), borderColor: c.edge, backgroundColor: on ? c.danger : c.card }, style]}>
       <Animated.View style={pulse}><Mic size={20} color={on ? (c.mode === 'dark' ? '#111111' : '#FFFFFF') : c.ink} /></Animated.View>
     </Bouncy>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   btn: { borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
 });

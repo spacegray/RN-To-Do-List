@@ -6,7 +6,7 @@ import { Bouncy } from './Bouncy';
 import { FloatingOrb, ORBS } from './Orbs';
 import { LogoCluster } from './LogoCluster';
 import { heroPoints } from './HeroPanel';
-import { font, palette } from '../theme/tokens';
+import { faces as font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useEscape } from '../lib/useEscape';
 

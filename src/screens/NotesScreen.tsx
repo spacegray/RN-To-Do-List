@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { Platform, ScrollView, Text, TextInput, View, type HostInstance } from "react-native";
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
@@ -12,8 +12,10 @@ import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { sortedNotes, useNotes, type Note } from '../store/notes';
-import { readForm, TEMPLATES } from '../lib/noteForm';
+import { isSheet, readForm, TEMPLATES } from '../lib/noteForm';
+import { useUI } from '../store/ui';
 import { folderCounts, folderName, FOLDERS } from '../lib/folders';
 import { formatDue } from '../lib/parseTask';
 
@@ -59,9 +61,11 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
 export function NotesScreen() {
   const c = useTheme();
   const onFooterScroll = useFooterScroll();
-  const { notes, open } = useNotes(useShallow((s) => ({ notes: s.notes, open: s.open })));
+  const { all, open } = useNotes(useShallow((s) => ({ all: s.notes, open: s.open })));
   const [q, setQ] = usePersistentState('notes.search', '');
   const [folder, setFolder] = usePersistentState('notes.folder', '');
+  const docs = useUI((s) => s.docs);
+  const notes = useMemo(() => (docs ? all.filter(isSheet) : all), [all, docs]);
   const counts = useMemo(() => folderCounts(notes), [notes]);
   const firstRef = useTourTarget("notes.first");
 
@@ -75,19 +79,19 @@ export function NotesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" onScroll={onFooterScroll} scrollEventThrottle={32}>
-        <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />
+        {docs ? <Header label={`Docs · ${notes.length}`} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
         <View style={styles.pad}>
           <View style={styles.toolbar}>
             <TextInput
               ref={useTourTarget('notes.search')}
               value={q}
               onChangeText={setQ}
-              placeholder="Search notes"
+              placeholder={docs ? 'Search docs' : 'Search notes'}
               placeholderTextColor={c.muted}
-              accessibilityLabel="Search notes"
+              accessibilityLabel={docs ? 'Search docs' : 'Search notes'}
               style={[styles.search, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
             />
-            {notes.length ? (
+            {notes.length && !docs ? (
               <ExportButton what="note" id={null} label="Export all notes" size={48} />
             ) : null}
             <Bouncy ref={useTourTarget('notes.new')} onPress={() => pickNewNote(folder || null)} accessibilityRole="button" accessibilityLabel="New note"
@@ -116,9 +120,9 @@ export function NotesScreen() {
             ))}
             {list.length === 0 ? (
               <View style={[styles.empty, { borderColor: c.muted }]}>
-                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
+                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : docs ? 'No docs yet' : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
                 <Text style={[type.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>
-                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : 'Write one, or save a calculation from Calc.'}
+                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : docs ? 'Tap + New and pick a template, like a trip budget or a split bill.' : 'Write one, or save a calculation from Calc.'}
                 </Text>
               </View>
             ) : null}
@@ -129,7 +133,7 @@ export function NotesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   pad: { paddingHorizontal: 20, paddingTop: 16 },
   toolbar: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   search: { flex: 1, minWidth: 0, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },

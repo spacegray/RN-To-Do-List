@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeOutDown, SlideInDown } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { selectLanding, useUI } from "../store/ui";
 import { useNotes } from "../store/notes";
 
@@ -52,7 +53,7 @@ export function Toast({ bottom }: { bottom: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   wrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: stroke, borderRadius: radius.pill, paddingLeft: 18, paddingRight: 6, minHeight: 50, maxWidth: 480, width: '100%' },
   text: { flex: 1, fontFamily: font.semibold, fontSize: 14, paddingVertical: 10 },

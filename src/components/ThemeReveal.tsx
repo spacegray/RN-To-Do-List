@@ -4,7 +4,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useEffect } from 'react';
 import { useUI } from '../store/ui';
-import { dark, light } from '../theme/tokens';
+import { dark, ledgerDark, ledgerLight, light } from '../theme/tokens';
+import { useLook } from '../theme/look';
 
 type Reveal = { origin: { x: number; y: number } | null; to: 'light' | 'dark' | null; start: (o: { x: number; y: number }, to: 'light' | 'dark') => void; end: () => void };
 
@@ -21,6 +22,7 @@ export const useReveal = create<Reveal>((set) => ({
  */
 export function ThemeReveal() {
   const { origin, to, end } = useReveal();
+  const ledger = useLook((s) => s.look === 'ledger');
   const setTheme = useUI((s) => s.setTheme);
   const { width, height } = useWindowDimensions();
   const scale = useSharedValue(0);
@@ -45,7 +47,7 @@ export function ThemeReveal() {
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: "absolute", left: origin.x - r, top: origin.y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: to === 'dark' ? dark.bg : light.bg },
+        { position: "absolute", left: origin.x - r, top: origin.y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: (to === 'dark' ? (ledger ? ledgerDark : dark) : (ledger ? ledgerLight : light)).bg },
         style,
       ]}
     />

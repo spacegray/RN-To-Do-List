@@ -6,8 +6,8 @@ import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, SlideInLeft, SlideInRight } from 'react-native-reanimated';
-// import each weight from its own path so only the 7 fonts in use are bundled
-import { useFonts } from 'expo-font';
+// import each weight from its own path so only the fonts in use are bundled
+import { loadAsync, useFonts } from 'expo-font';
 import { BricolageGrotesque_400Regular } from '@expo-google-fonts/bricolage-grotesque/400Regular';
 import { BricolageGrotesque_500Medium } from '@expo-google-fonts/bricolage-grotesque/500Medium';
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
@@ -15,6 +15,11 @@ import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesq
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular';
 import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
+import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
+import { IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans/500Medium';
+import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
 
 import { Backdrop } from './src/components/Backdrop';
 import { BAR_H, BAR_H_CLOSED, BottomBar } from './src/components/BottomBar';
@@ -35,10 +40,12 @@ import { ThemeReveal } from './src/components/ThemeReveal';
 import { TaskLink } from './src/components/TaskLink';
 import { ReminderWatcher } from './src/components/ReminderWatcher';
 import { NoteEditorHost } from './src/components/NoteEditor';
+import { Home, HOME_WIDE, WeekSheetHost } from './src/components/Home';
 import { TasksScreen, WIDE } from './src/screens/TasksScreen';
 import { CalcScreen } from './src/screens/CalcScreen';
 import { NotesScreen } from './src/screens/NotesScreen';
 import { useTheme } from './src/theme/useTheme';
+import { useLook } from './src/theme/look';
 import { useUI, selectLanding, type Tab } from './src/store/ui';
 import { useTasks } from './src/store/tasks';
 import { useLists } from './src/store/lists';
@@ -66,6 +73,22 @@ function useHydrated() {
   return ok;
 }
 
+/** Ledger's fonts, fetched only when someone picks it. */
+const LEDGER = { IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold, IBMPlexMono_400Regular, IBMPlexMono_600SemiBold };
+
+/** Puts the picked look on screen once its fonts are in (or have failed: system fonts are better than waiting). */
+function useShownLook() {
+  const look = useUI((s) => s.look);
+  useEffect(() => {
+    let on = true;
+    const show = () => { if (on) useLook.setState({ look }); };
+    if (look === 'ledger') loadAsync(LEDGER).then(show, show); else show();
+    return () => { on = false; };
+  }, [look]);
+  const shown = useLook((s) => s.look);
+  return { shown, settled: shown === look };
+}
+
 function Shell() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -78,7 +101,8 @@ function Shell() {
   const saver = useUI((s) => s.saver);
   // tasks spread out on tablets and desktops (shelf, list, details); the other tabs keep the phone column
   const { width } = useWindowDimensions();
-  const wide = tab === 'tasks' && width >= WIDE;
+  const home = useUI((s) => s.home);
+  const wide = home ? width >= HOME_WIDE : tab === 'tasks' && width >= WIDE;
 
   useEffect(() => {
     // on web, while the landing is up, keep index.html's pre-load hero gradient behind it (setBackgroundColorAsync
@@ -94,10 +118,10 @@ function Shell() {
     }
   }, [c, landing]);
 
-  const Screen = tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
+  const Screen = home ? Home : tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
   const footerOpen = useUI((s) => s.footerOpen);
   const barHidden = useUI((s) => s.barHidden);
-  const fullPad = useUI((s) => s.fullPad) && tab === 'tasks';
+  const fullPad = useUI((s) => s.fullPad) && tab === 'tasks' && !home;
   // whoever comes in next doesn't find a sheet about the last person's list open
   useEffect(() => { if (landing) useListSheets.getState().close(); }, [landing]);
   // web: while the landing or the screen saver covers the app, Tab and screen readers skip what's behind it
@@ -115,17 +139,18 @@ function Shell() {
       <Backdrop />
       <View ref={behind} style={[styles.column, wide && styles.columnWide, fullPad && styles.columnFull, { paddingTop: insets.top + (fullPad ? 0 : 8) }]}>
         <Animated.View
-          key={tab}
-          entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(22).mass(0.7)}
+          key={home ? 'home' : tab}
+          entering={(dir > 0 && !home ? SlideInRight : SlideInLeft).springify().damping(22).mass(0.7)}
           exiting={FadeOut.duration(120)}
           style={[styles.screen, fullPad && { marginBottom: insets.bottom }]}
         >
           <Screen />
         </Animated.View>
-        <View style={fullPad && styles.gone}><BottomBar wide={wide} /></View>
+        <View style={(fullPad || home) && styles.gone}><BottomBar wide={wide} /></View>
       </View>
-      <View ref={footer} style={fullPad && styles.gone}><Footer inset={footerInset} /></View>
+      <View ref={footer} style={(fullPad || home) && styles.gone}><Footer inset={footerInset} /></View>
       <NoteEditorHost />
+      <WeekSheetHost />
       <ListSheetsHost />
       <ExportSheetHost />
       <LockSheetHost />
@@ -140,7 +165,7 @@ function Shell() {
       {landing ? <Landing /> : null}
       {/* above the landing too: signing in starts there */}
       <AccountSheetHost />
-      <Toast bottom={landing || fullPad ? insets.bottom + 16 : (barHidden ? BAR_H_CLOSED : BAR_H) + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
+      <Toast bottom={landing || fullPad || home ? insets.bottom + 16 : (barHidden ? BAR_H_CLOSED : BAR_H) + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       <HelpTour />
       <ThemeReveal />
       <ReminderWatcher />
@@ -157,7 +182,10 @@ export default function App() {
     BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, JetBrainsMono_400Regular, JetBrainsMono_600SemiBold,
   });
   const hydrated = useHydrated();
-  const ready = (fontsLoaded || !!fontError) && hydrated;
+  const { shown, settled } = useShownLook();
+  const [started, setStarted] = useState(false);
+  const ready = started || ((fontsLoaded || !!fontError) && hydrated && settled);
+  if (ready && !started) setStarted(true); // later look changes don't blank the app while fonts load
 
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
   if (!ready) return null;
@@ -166,7 +194,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <Animated.View entering={FadeIn.duration(300)} style={{ flex: 1 }}>
-          <Shell />
+          <Shell key={shown} />
         </Animated.View>
       </SafeAreaProvider>
     </GestureHandlerRootView>

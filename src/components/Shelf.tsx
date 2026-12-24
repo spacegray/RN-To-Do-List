@@ -8,7 +8,8 @@ import { Close, Trash } from './Icons';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
-import { font, listSwatch, radius, stroke, type } from '../theme/tokens';
+import { font, listSwatch, radius, line, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
 import { dropTarget, useDrag } from './drag';
 import { useTasks } from '../store/tasks';
@@ -47,6 +48,11 @@ function MiniBar({ done, total, color }: { done: number; total: number; color: s
 
 const label = (l: TaskList) => (l.emoji ? `${l.emoji} ${l.name}` : l.name);
 
+/** The new-list form, or why there's no room for another. */
+export const newList = () => { if (canAddActive(useLists.getState().lists)) useListSheets.getState().openEditor(); else toast(fullMessage()); };
+/** A list picked on the home page opens the task book. */
+const leaveHome = () => { if (useUI.getState().home) useUI.getState().setTab('tasks'); };
+
 /** Pick a list: open it and close the phone sheet. */
 function useShelfActions(onPicked?: () => void) {
   const { select, restore, duplicate, remove, undoRemove } = useLists.getState();
@@ -55,7 +61,7 @@ function useShelfActions(onPicked?: () => void) {
     takeOut: (id: string) => { const r = restore(id); if (!r.ok) toast(r.reason); else onPicked?.(); },
     useAgain: (id: string) => { const r = duplicate(id, true); if (!r.ok) toast(r.reason); else { toast('Fresh copy made, all unchecked.'); onPicked?.(); } },
     remove: (id: string) => { const r = remove(id); if (!r.ok) toast(r.reason); else toast('List deleted', { label: 'Undo', run: undoRemove }); },
-    add: () => { if (canAddActive(useLists.getState().lists)) useListSheets.getState().openEditor(); else toast(fullMessage()); },
+    add: newList,
   };
 }
 
@@ -164,7 +170,7 @@ function Spine({ l, counts, lifted, faded, onPress, over }: { l: TaskList; count
   const sw = listSwatch(faded ? 'taupe' : l.color, c.mode);
   return (
     <Bouncy ref={faded ? undefined : dropTarget(l.id)} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={lifted} onPress={onPress} scaleTo={0.96}
-      style={[styles.spine, { height: h, backgroundColor: sw.fill, borderColor: over ? c.lime : c.edge, borderWidth: over ? 3 : stroke, transform: [{ translateY: lifted || over ? -8 : 0 }] }]}>
+      style={[styles.spine, { height: h, backgroundColor: sw.fill, borderColor: over ? c.lime : c.edge, borderWidth: over ? 3 : line(), transform: [{ translateY: lifted || over ? -8 : 0 }] }]}>
       <View style={[styles.spineBand, { height: n.total ? Math.round((n.done / n.total) * 30) : 0 }]} />
       <View style={[styles.spineTextBox, { width: h - 14, transform: [{ rotate: '-90deg' }] }]}>
         <Text style={[styles.spineText, { color: sw.ink }]} numberOfLines={1}>{label(l)}</Text>
@@ -227,7 +233,7 @@ function CabinetLook({ active, saved, counts, currentId, act, picked, setPicked,
                   return (
                     <Bouncy key={l.id} ref={isSaved ? undefined : dropTarget(l.id)} accessibilityRole="button" accessibilityLabel={`${l.name}, ${n.done} of ${n.total} done`} aria-selected={on}
                       onPress={() => (isSaved ? setPicked(picked === l.id ? null : l.id) : act.open(l.id))}
-                      style={[styles.file, { backgroundColor: sw.fill, borderColor: l.id === over ? c.lime : l.id === flash ? c.violet : c.edge, borderWidth: on || l.id === over ? 3 : stroke }]}>
+                      style={[styles.file, { backgroundColor: sw.fill, borderColor: l.id === over ? c.lime : l.id === flash ? c.violet : c.edge, borderWidth: on || l.id === over ? 3 : line() }]}>
                       <Text style={[styles.fileText, { color: sw.ink }]} numberOfLines={1}>{label(l)} · {n.done}/{n.total}</Text>
                     </Bouncy>
                   );
@@ -325,7 +331,7 @@ export function SheetFrame({ onClose, title, children }: { onClose: () => void; 
 
 function ShelfSheet() {
   const close = () => useUI.getState().setShelfOpen(false);
-  return <SheetFrame title="Your shelf" onClose={close}><ShelfBody onPicked={close} /></SheetFrame>;
+  return <SheetFrame title="Your shelf" onClose={close}><ShelfBody onPicked={() => { close(); leaveHome(); }} /></SheetFrame>;
 }
 
 function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
@@ -350,7 +356,7 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
   const save = () => {
     if (existing) { useLists.getState().update(existing.id, { name, color, kind }); close(); return; }
     const r = useLists.getState().create({ name: name || 'New list', color, kind });
-    if (!r.ok) toast(r.reason);
+    if (!r.ok) toast(r.reason); else leaveHome();
     close();
     useUI.getState().setShelfOpen(false);
   };
@@ -371,7 +377,7 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
       <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel="Colour">
         {LIST_COLORS.map((k) => (
           <Bouncy key={k} accessibilityRole="radio" accessibilityLabel={k} aria-checked={k === color} onPress={() => setColor(k)}
-            style={[styles.swatch, { backgroundColor: listSwatch(k, c.mode).fill, borderColor: c.edge, borderWidth: k === color ? 4 : stroke }]} />
+            style={[styles.swatch, { backgroundColor: listSwatch(k, c.mode).fill, borderColor: c.edge, borderWidth: k === color ? 4 : line() }]} />
         ))}
       </View>
       <Text style={[type.label, styles.section, { color: c.muted }]}>Kind (the cabinet drawer it goes in)</Text>
@@ -384,7 +390,7 @@ function ListEditor({ id, kind: startKind }: { id?: string; kind?: ListKind }) {
         ))}
       </View>
       <Bouncy accessibilityRole="button" onPress={save} style={[styles.primary, { backgroundColor: c.coral, borderColor: c.edge }]}>
-        <Text style={[styles.primaryText, { color: c.onLime }]}>{existing ? 'Save' : 'Make list'}</Text>
+        <Text style={[styles.primaryText, { color: c.onCoral }]}>{existing ? 'Save' : 'Make list'}</Text>
       </Bouncy>
     </SheetFrame>
   );
@@ -432,7 +438,7 @@ export function ListSheetsHost() {
   return shelfOpen ? <ShelfSheet /> : null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   looks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   look: { minHeight: 32, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   lookText: { fontFamily: font.bold, fontSize: 12 },

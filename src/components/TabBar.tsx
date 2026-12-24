@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
-import { font, motion, radius, stroke } from '../theme/tokens';
+import { font, line, motion, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useUI, selectLanding, type Tab } from '../store/ui';
 import { useTourTarget } from './tour';
 
@@ -31,17 +32,18 @@ export function TabBar() {
   const x = useSharedValue(0);
   const open = useSharedValue(0);
   const index = tabs.findIndex((t) => t.key === tab);
-  const seg = (w - 2 * stroke - 2 * PAD) / tabs.length;
+  const edge = line();
+  const seg = (w - 2 * edge - 2 * PAD) / tabs.length;
 
   useEffect(() => { if (w) x.value = withSpring(index * seg, motion.spring); }, [index, seg, w, x]);
   // waits for the landing view to clear, so the glide is seen
   useEffect(() => { if (w && !landing) open.value = withDelay(350, withTiming(1, intro)); }, [w > 0, landing, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the bordered shell grows from one segment wide to full width, centred
-  const shell = useAnimatedStyle(() => ({ width: interpolate(open.value, [0, 1], [seg + 2 * stroke + 2 * PAD, w]) }));
+  const shell = useAnimatedStyle(() => ({ width: interpolate(open.value, [0, 1], [seg + 2 * edge + 2 * PAD, w]) }));
   // the full-width content stays centred inside the growing shell
   const inner = useAnimatedStyle(() => {
-    const shellW = interpolate(open.value, [0, 1], [seg + 2 * stroke + 2 * PAD, w]);
+    const shellW = interpolate(open.value, [0, 1], [seg + 2 * edge + 2 * PAD, w]);
     return { left: (shellW - w) / 2 };
   });
   // the indicator starts in the centre slot and springs out to the current tab
@@ -51,7 +53,7 @@ export function TabBar() {
     <View ref={useTourTarget('tabs')} accessibilityRole="tablist" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={styles.track}>
       {w > 0 && (
         <Animated.View style={[styles.bar, { borderColor: c.edge, backgroundColor: c.card }, shell]}>
-          <Animated.View style={[styles.inner, { width: w - 2 * stroke }, inner]}>
+          <Animated.View style={[styles.inner, { width: w - 2 * edge }, inner]}>
             <Animated.View style={[styles.pill, { width: seg, backgroundColor: c.tab }, pill]} />
             {tabs.map((t, i) => (
               <TabButton key={t.key} label={t.label} on={t.key === tab} offset={(1 - i) * seg} open={open} onPress={() => setTab(t.key)} />
@@ -80,7 +82,7 @@ function TabButton({ label, on, offset, open, onPress }: { label: string; on: bo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   track: { height: 60, alignItems: 'center' },
   bar: { height: 60, borderRadius: radius.pill, borderWidth: stroke, overflow: 'hidden' },
   inner: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', padding: PAD },

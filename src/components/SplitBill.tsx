@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
 import { linkProps } from './Links';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { setAbout, setPay, SPLIT, splitBy, splitHow, SPLITS, setTax, type NoteForm } from '../lib/noteForm';
 import { PAY_WAYS, payLink, payWay } from '../lib/payWays';
 import { canLocate, localTax } from '../lib/salesTax';
@@ -115,7 +116,7 @@ export function PayBox({ form, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   label: { fontFamily: font.bold, fontSize: 13, lineHeight: 18 },
   say: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, marginTop: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },

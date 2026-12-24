@@ -1,6 +1,8 @@
 /** Design tokens. Components read colors from useTheme() and never hardcode hex. */
 
 import type { Accents } from './accents';
+import { LEDGER_FONTS } from './ledger.ts';
+import { isLedger } from './look.ts';
 
 export const palette = {
   coral: '#FF5E57',
@@ -43,11 +45,40 @@ export const dark: ThemeColors = {
   gradient: [palette.violetBright, palette.pink, palette.coral],
 };
 
+/** Ledger starts in ink and gray; the first two stops are what its accents are made from. */
+export const LEDGER_FILL = ['#1B1C1F', '#5C5E66'];
+
+const plain = (ink: string, on: string, soft: string, second: string): Accents => ({
+  violet: ink, coral: ink, pink: soft, lime: ink, tab: ink, onTab: on,
+  onViolet: on, onCoral: on, onPink: ink, onLime: on, eq: [ink, ink], onEq: on, gradient: [second, ink],
+});
+
+export const ledgerLight: ThemeColors = {
+  mode: 'light',
+  bg: '#F7F7F5', grid: 'transparent', card: '#FFFFFF', cardAlt: '#F1F1EE',
+  ink: '#1B1C1F', muted: '#5C5E66', edge: '#CFCFCA', inverseInk: '#F7F7F5',
+  danger: '#B3261E', scrim: 'rgba(19,20,22,0.45)',
+  taupe: '#ECECE8', paper: '#FFFFFF', rule: '#E6E6E2',
+  ...plain('#1B1C1F', '#FFFFFF', '#E9E9E5', '#5C5E66'),
+};
+
+export const ledgerDark: ThemeColors = {
+  mode: 'dark',
+  bg: '#131416', grid: 'transparent', card: '#1A1B1E', cardAlt: '#202226',
+  ink: '#ECECEA', muted: '#A2A4AB', edge: '#3E4147', inverseInk: '#131416',
+  danger: '#FF8A83', scrim: 'rgba(0,0,0,0.6)',
+  taupe: '#26282C', paper: '#17181B', rule: '#2A2C30',
+  ...plain('#ECECEA', '#131416', '#2C2E33', '#A2A4AB'),
+};
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 export const radius = { sm: 10, md: 16, lg: 22, pill: 999 } as const;
 export const stroke = 2;
+/** The same line, for sizes worked out while drawing: Ledger's is thinner. */
+export const line = () => (isLedger() ? 1 : stroke);
 
-export const font = {
+/** Playful's fonts by name: the landing and screen saver use these in either look. */
+export const faces = {
   regular: 'BricolageGrotesque_400Regular',
   medium: 'BricolageGrotesque_500Medium',
   semibold: 'BricolageGrotesque_600SemiBold',
@@ -56,16 +87,28 @@ export const font = {
   mono: 'JetBrainsMono_400Regular',
   monoBold: 'JetBrainsMono_600SemiBold',
 } as const;
+/** The look's fonts. Inside `themed()` these are always the Playful names, which it swaps itself. */
+export const font = Object.defineProperties({}, Object.fromEntries(Object.entries(faces).map(([k, v]) =>
+  [k, { enumerable: true, get: () => (isLedger() ? LEDGER_FONTS[v] : v) }]))) as { readonly [K in keyof typeof faces]: string };
 
-export const type = {
-  hero: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1 },
-  title: { fontFamily: font.black, fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
+const scale = {
+  hero: { fontFamily: faces.black, fontSize: 36, lineHeight: 38, letterSpacing: -1 },
+  title: { fontFamily: faces.black, fontSize: 24, lineHeight: 29, letterSpacing: -0.4 },
   /** what people write: task names, note text */
-  entry: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: font.semibold, fontSize: 16, lineHeight: 22 },
-  small: { fontFamily: font.medium, fontSize: 14, lineHeight: 20 },
-  label: { fontFamily: font.mono, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase' as const },
+  entry: { fontFamily: faces.semibold, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: faces.semibold, fontSize: 16, lineHeight: 22 },
+  small: { fontFamily: faces.medium, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: faces.mono, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase' as const },
 } as const;
+const ledgerScale: Record<string, object> = {
+  hero: { fontSize: 30, lineHeight: 36, letterSpacing: -0.4 },
+  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
+};
+/** The text sizes, in the look's fonts. */
+export const type = Object.defineProperties({}, Object.fromEntries(Object.entries(scale).map(([k, v]) => {
+  const plain = { ...v, fontFamily: LEDGER_FONTS[v.fontFamily], ...ledgerScale[k] };
+  return [k, { enumerable: true, get: () => (isLedger() ? plain : v) }];
+}))) as { readonly [K in keyof typeof scale]: (typeof scale)[K] };
 
 /** Motion: one spring and two durations, so every animation feels related. */
 export const motion = {

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { Linking, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Linking, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { ChevronUp, GitHub, LinkedIn, Mail } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, stroke, type } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { useUI } from '../store/ui';
 import { openLegal } from '../lib/legal';
 
@@ -101,7 +102,7 @@ export function useFooterScroll() {
   };
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   wrap: { overflow: 'hidden' },
   panel: { borderTopWidth: stroke, paddingTop: 20 },
   inner: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 20, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },

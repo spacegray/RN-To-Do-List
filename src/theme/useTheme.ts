@@ -1,15 +1,15 @@
 import { useColorScheme } from 'react-native';
 import { HERO_DEFAULT, useUI } from '../store/ui';
 import { accentsFrom } from './accents';
-import { dark, light, type ThemeColors } from './tokens';
+import { useLook } from './look';
+import { dark, LEDGER_FILL, ledgerDark, ledgerLight, light, type ThemeColors } from './tokens';
 
 // one palette object per picked gradient and mode, so components only re-render when the colors really change
 const made = new Map<string, ThemeColors>();
-const DEFAULT = HERO_DEFAULT.join().toLowerCase();
 
-function withAccents(base: ThemeColors, fill: string[]): ThemeColors {
-  const key = `${base.mode}${fill.join().toLowerCase()}`;
-  if (key.endsWith(DEFAULT)) return base; // nothing picked: the app's own colors
+function withAccents(base: ThemeColors, fill: string[], start: string[]): ThemeColors {
+  if (fill.join().toLowerCase() === start.join().toLowerCase()) return base; // nothing picked: the look's own colors
+  const key = `${base.bg}${fill.join().toLowerCase()}`;
   let theme = made.get(key);
   if (!theme) {
     if (made.size > 40) made.clear(); // dragging through colors makes many
@@ -22,8 +22,10 @@ function withAccents(base: ThemeColors, fill: string[]): ThemeColors {
 /** The saved preference ("system", "light" or "dark") as a palette, with accents from the picked colors. */
 export function useTheme(): ThemeColors {
   const pref = useUI((s) => s.theme);
-  const fill = useUI((s) => s.heroFill);
+  const ledger = useLook((s) => s.look === 'ledger');
+  const fill = useUI((s) => (ledger ? s.ledgerFill : s.heroFill));
   const system = useColorScheme();
   const mode = pref === 'system' ? (system === 'dark' ? 'dark' : 'light') : pref;
-  return withAccents(mode === 'dark' ? dark : light, fill);
+  if (ledger) return withAccents(mode === 'dark' ? ledgerDark : ledgerLight, fill, LEDGER_FILL);
+  return withAccents(mode === 'dark' ? dark : light, fill, HERO_DEFAULT);
 }

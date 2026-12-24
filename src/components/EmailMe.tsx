@@ -1,7 +1,8 @@
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
+import { themed } from '../theme/styles';
 import { reminderLabel } from '../lib/emailReminders';
 import { useEmailReminders } from '../store/emailReminders';
 
@@ -21,7 +22,7 @@ export function EmailMe({ taskId }: { taskId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   pill: { minHeight: 40, paddingHorizontal: 12, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center', alignSelf: 'flex-start' },
   text: { fontFamily: font.bold, fontSize: 13 },
 });

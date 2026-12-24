@@ -328,3 +328,11 @@ export function Place({ size = 18, color }: P) {
     </Svg>
   );
 }
+
+export function Books({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5 4v16M9.5 4v16M14 5l4 15M3 20h18" />
+    </Svg>
+  );
+}
