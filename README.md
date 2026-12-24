@@ -34,6 +34,11 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 
 ## Feature walkthrough
 
+### Home
+
+- **"What would you like to do?"** The first page after the landing: Tasks, Calc, Notes and Docs, plus shortcuts to plan a trip, write a list or split a bill. On a computer your shelf and your week sit on either side; on a phone they open from two buttons. The logo brings you back from anywhere.
+- **Docs.** Your saved template sheets, such as trip plans and budgets, in one place.
+
 ### Tasks
 
 - **Smart quick add.** Dates (`today`, `tonight`, `tomorrow`), 12 and 24 hour times (`5pm`, `14:30`), `#tags` and `!` for high priority are parsed as you type, and a preview chip shows what was understood before you add the task. A time already past today rolls to tomorrow.
@@ -88,6 +93,8 @@ The look borrows from playful editorial interfaces: graph paper, thick black out
 | Coral | `#FF5E57` | `#FF5E57` | Primary actions |
 | Pink | `#FFB3D1` | `#FFB3D1` | Operator keys |
 | Lime | `#D8F55B` | `#D8F55B` | Saved and active states, reminders |
+
+There are two themes, picked in the Colors panel. **Playful** is the default: bold lines, a grid and drifting color. **Ledger** is quiet: hairlines, square corners, black and gray, set in **IBM Plex Sans** and **IBM Plex Mono**. Each style is written once and [`src/theme/ledger.ts`](src/theme/ledger.ts) works out its Ledger version, so both themes have every feature. Ledger's fonts load only when someone picks it.
 
 Type is **Bricolage Grotesque** for headings and interface, and **JetBrains Mono** for numbers, labels and the tape. Colours, spacing, radii, type and motion live in one token file ([`src/theme/tokens.ts`](src/theme/tokens.ts)) and components never hardcode a hex value.
 
@@ -162,7 +169,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-181 unit tests cover note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+186 unit tests cover the Ledger theme, note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 
