@@ -1,4 +1,5 @@
 import { SendError, deleteCalendar, findOrMakeCalendar, sendTasks, signature, wantedEvents, type Line, type SendFailure } from '../lib/calendarSend';
+import { supabase } from '../lib/supabase';
 import { isUntouchedSample } from '../lib/sync';
 import { SAY, askToSend, canSend, dropToken, sameTurn, sendToken, useGoogleCalendar } from './googleCalendar';
 import { useAuth } from './auth';
@@ -29,6 +30,7 @@ function wanted() {
 
 /** False while this device might not have all the account's tasks yet: sending then could remove events that belong there. */
 function settled(): boolean {
+  if (!supabase) return true; // a copy without accounts: everything is on this device
   const user = useAuth.getState().session?.user.id;
   const s = useSync.getState();
   if (!user) return useUI.getState().demo;
@@ -104,6 +106,9 @@ export async function removeCalendar(): Promise<void> {
     useUI.setState({ googleCalendarId: '' });
   }
 }
+
+/** Whether Google has everything that should be there. */
+export const allSent = () => signature(wanted()) === useGoogleCalendar.getState().sentAs;
 
 /** Whether something here hasn't reached Google yet. */
 export function useWaiting(): boolean {

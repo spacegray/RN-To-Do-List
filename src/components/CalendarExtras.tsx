@@ -18,7 +18,7 @@ import { useNow } from '../lib/useNow';
 import { useAuth } from '../store/auth';
 import { canRefresh, useGoogleCalendar } from '../store/googleCalendar';
 import { selectCurrent, useLists } from '../store/lists';
-import { pushTasks, removeCalendar, startSending, stopSending, useWaiting, waitingCount } from '../store/calendarSend';
+import { allSent, pushTasks, removeCalendar, startSending, stopSending, useWaiting, waitingCount } from '../store/calendarSend';
 import { useTasks } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { findPlaces, placeHere, useWeather } from '../store/weather';
@@ -161,7 +161,7 @@ export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean })
     const { problem: trouble, sendProblem, fetchedAt, events } = useGoogleCalendar.getState();
     const problem = trouble ?? sendProblem;
     if (problem) useUI.getState().showToast({ message: problem });
-    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}${sending ? ', and your tasks are sent' : ''}` });
+    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}${!sending ? '' : allSent() ? ', and your tasks are sent' : '. Your tasks will follow in a moment'}` });
   };
   return (
     <Bouncy accessibilityRole="button" accessibilityLabel={busy ? 'Syncing Google Calendar' : on ? `Sync Google Calendar${waiting ? '. Some tasks are waiting to be sent' : ''}` : 'Sync with Google Calendar: set it up'} disabled={busy} onPress={() => { void sync(); }}
