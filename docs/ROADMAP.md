@@ -52,7 +52,7 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Feature | Ease | Notes |
 |---|---|---|
 | Password protection for chosen notes | 🔴 | **Built** (Dec 2026), database ready, waiting to be deployed. One password for all locked notes, plus a one-time recovery code. Titles stay readable. Original plan: encrypt the note on the device so neither the server nor a synced device can read it without the password. A forgotten password means the note is gone, so that has to be plain when setting it. Locked notes leave search, previews, exports and reminder text. Same work as "Private journal mode" (phase 8): build it once |
-| Folders for notes: Finance, Travel, Personal | 🟢 | **Built** (Dec 2026), needs a live database column before deploying. Templates start in a matching folder. Later: people's own folder names |
+| Folders for notes: Finance, Travel, Personal | 🟢 | **Built** (Dec 2026), database ready, waiting to be deployed. Templates start in a matching folder. Later: people's own folder names |
 | Note templates: trip budget, basic expenses, home expenses, split a bill, trip itinerary | 🟡 | **Built** (Dec 2026), database ready, waiting to be deployed. Dollars only for now. |
 
 **Batch 4: Plan for me** 🟡
