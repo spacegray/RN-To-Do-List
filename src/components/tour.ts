@@ -37,7 +37,7 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
     {
       target: 'theme', title: 'Light and dark',
       body: 'Switch themes here (on a phone, they are behind the ··· button). The first time you open the app, it follows your device setting.',
-      tech: 'Colors come from design tokens. The palette button next to it recolors the buttons, keys and headings too, and text switches between dark and light to stay readable. The switch plays a circular reveal on the UI thread with Reanimated, then swaps the palette.',
+      tech: 'Colors come from design tokens. The Theme button recolors the buttons, keys and headings too, and text switches between dark and light to stay readable. The switch plays a circular reveal on the UI thread with Reanimated, then swaps the palette.',
     },
   ],
   tasks: [

@@ -54,11 +54,24 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
   );
 }
 
+/** Opens Site Themes. It has its name on it where there's room. */
+export function ThemeButton() {
+  const c = useTheme();
+  const { width } = useWindowDimensions();
+  const open = () => { useUI.getState().setTools(false); useUI.getState().setHeroPanel(true); };
+  if (width < 900) return <IconButton label="Site Themes: style and colors" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
+  return (
+    <Bouncy accessibilityRole="button" accessibilityLabel="Site Themes: style and colors" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
+      <Palette size={20} color={c.ink} />
+      <Text style={[styles.actionText, { color: c.ink }]}>Theme</Text>
+    </Bouncy>
+  );
+}
+
 /** The screen saver, colors, help and the theme switch: always showing on wide screens, behind ··· on phones. */
-export function AppTools() {
+export function AppTools({ skipTheme }: { /** the Theme button is already showing beside ··· */ skipTheme?: boolean }) {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
-  const openColors = useUI((s) => s.setHeroPanel);
   const startReveal = useReveal((s) => s.start);
   const setTheme = useUI((s) => s.setTheme);
   const reduce = useReducedMotion();
@@ -74,9 +87,7 @@ export function AppTools() {
     <IconButton label="Screen saver: hide the screen" onPress={() => useUI.getState().setSaver(true)}>
       <Saver size={20} color={c.ink} />
     </IconButton>
-    <IconButton label="Colors: pick your colors" onPress={() => { useUI.getState().setTools(false); openColors(true); }}>
-      <Palette size={20} color={c.ink} />
-    </IconButton>
+    {skipTheme ? null : <ThemeButton />}
     <IconButton label="How this works" onPress={openTour}>
       <Text style={[styles.q, { color: c.ink }]}>?</Text>
     </IconButton>
@@ -158,6 +169,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
   const c = useTheme();
   const { width } = useWindowDimensions();
   const phone = width < PHONE;
+  const roomy = width >= 350 && !left; // room for the Theme button beside ···
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
@@ -166,11 +178,11 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>
-          {phone ? <MoreButton /> : <AppTools />}
+          {phone ? <>{roomy ? <ThemeButton /> : null}<MoreButton /></> : <AppTools />}
           <AccountButton />
         </View>
       </View>
-      {phone ? <ToolTray><AppTools /></ToolTray> : null}
+      {phone ? <ToolTray><AppTools skipTheme={roomy} /></ToolTray> : null}
       {title ? (
         <Text style={[type.hero, { color: c.ink, marginTop: 14 }]} accessibilityRole="header">
           {title}
@@ -191,6 +203,7 @@ const styles = themed({
   action: { minHeight: 38, paddingHorizontal: 12, borderRadius: 19, borderWidth: stroke, justifyContent: 'center' },
   actionText: { fontFamily: font.bold, fontSize: 14 },
   btn: { width: minTap, height: minTap, borderRadius: minTap / 2, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  named: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 14 },
   q: { fontFamily: font.black, fontSize: 19, lineHeight: 22 },
   icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   ray: { position: 'absolute', left: 11, top: 10, width: 2, height: 4, borderRadius: 1 },

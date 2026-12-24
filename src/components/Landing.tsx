@@ -248,7 +248,7 @@ export function Landing() {
             layout={glide}
             style={{ alignItems: wide ? 'flex-start' : 'center' }}
           >
-            {/* the smallest phones have no room for it beside the Colors button */}
+            {/* the smallest phones have no room for it beside the Site Themes button */}
             {W < 350 ? null : <Animated.Text entering={FadeIn.delay(T.title[0]).duration(T.title[1])} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>}
             <Animated.View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
               <Animated.Text entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Plan</Animated.Text>

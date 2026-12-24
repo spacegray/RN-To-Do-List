@@ -162,7 +162,7 @@ function Shell() {
       <LockSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
-      {/* the color panel, opened from the toolbar's palette button (the landing brings its own) */}
+      {/* the Site Themes panel, opened from the toolbar's Theme button (the landing brings its own) */}
       {landing ? null : (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <HeroPanel ink={c.ink} top={insets.top} launcher={false} />

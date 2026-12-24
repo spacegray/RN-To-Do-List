@@ -71,9 +71,9 @@ type UIState = {
   heroDir: HeroDir;
   /** gradients saved from "Build your own", at most HERO_CUSTOM_MAX */
   heroCustom: HeroCustom[];
-  /** the color panel, opened from the landing's Colors pill or the app toolbar (not saved) */
+  /** the color panel, opened from the landing's Site Themes pill or the app toolbar (not saved) */
   heroPanelOpen: boolean;
-  /** the color panel has been opened once, so the landing's Colors pill no longer pulses */
+  /** the color panel has been opened once, so the landing's Site Themes pill no longer pulses */
   seenColorTip: boolean;
   footerPinned: boolean;
   /** how the shelf draws your lists (saved, and follows you between devices) */

@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-207_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-209_passing-1E7A5E)
 
 </div>
 
@@ -96,7 +96,7 @@ The look borrows from playful editorial interfaces: graph paper, thick black out
 | Pink | `#FFB3D1` | `#FFB3D1` | Operator keys |
 | Lime | `#D8F55B` | `#D8F55B` | Saved and active states, reminders |
 
-There are two themes, picked in the Colors panel. **Playful** is the default: bold lines, a grid and drifting color. **Ledger** is quiet: hairlines, square corners, black and gray, set in **IBM Plex Sans** and **IBM Plex Mono**. Each style is written once and [`src/theme/ledger.ts`](src/theme/ledger.ts) works out its Ledger version, so both themes have every feature. Ledger's fonts load only when someone picks it.
+There are two themes, picked in the Site Themes panel, on the landing page or in the app. **Playful** is the default: bold lines, a grid and drifting color. **Ledger** is quiet: hairlines, square corners, black and gray, set in **IBM Plex Sans** and **IBM Plex Mono**. Each style is written once and [`src/theme/ledger.ts`](src/theme/ledger.ts) works out its Ledger version, so both themes have every feature. Ledger's fonts load only when someone picks it.
 
 Type is **Bricolage Grotesque** for headings and interface, and **JetBrains Mono** for numbers, labels and the tape. Colours, spacing, radii, type and motion live in one token file ([`src/theme/tokens.ts`](src/theme/tokens.ts)) and components never hardcode a hex value.
 
@@ -171,7 +171,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-207 unit tests cover the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+209 unit tests cover the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

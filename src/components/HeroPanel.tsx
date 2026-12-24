@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
 import { useEscape } from '../lib/useEscape';
-import { Close, Collapse, Expand, Floppy, Palette, Trash } from './Icons';
+import { Chevron, Close, Floppy, Palette, Trash } from './Icons';
 import { faces, font, LEDGER_FILL, palette } from '../theme/tokens';
 import { themed } from '../theme/styles';
+import { useTheme } from '../theme/useTheme';
 import { lum } from '../theme/accents';
 import { HERO_CUSTOM_MAX, HERO_DEFAULT, selectFill, useUI, type HeroDir } from '../store/ui';
 import { usePersistentState } from '../store/drafts';
 
-/* Hero color panel: a compact button on the landing that slides open a panel for the hero gradient.
-   Presets cover the looks already made plus a few new ones; "Build your own" edits up to four stops. */
+/* Site Themes: the same small panel on the landing and in the app. Style and light or dark on top, then colors in three
+   folding sections, one open at a time, so it never takes more than about half the screen's height. */
 
 const INK = palette.ink;
 const PAPER = '#FFFDF6';
@@ -68,64 +69,24 @@ export function isLightFill(fill: string[]) {
 const sameFill = (a: string[], b: string[]) => a.length === b.length && a.every((c, i) => c.toLowerCase() === b[i].toLowerCase());
 const asStops = (f: string[]) => f as unknown as readonly [string, string, ...string[]];
 
-/** Sizes for the two panel modes: full (desktop, or expanded on a phone) and slim (a phone's first view). */
-function sizes(panelW: number, slim: boolean) {
-  const pad = slim ? 8 : 16;
-  const inner = panelW - 4 - pad * 2;
-  const gap = slim ? 6 : 8;
-  const tileW = (inner - gap) / 2;
-  const cols = slim ? 4 : 6;
-  const swGap = slim ? 5 : 8;
-  const sw = (inner - (cols - 1) * swGap) / cols;
-  return {
-    slim, pad, gap, tileW, sw, swGap,
-    tilePad: slim ? 2 : 4,
-    pillH: slim ? 13 : 26,
-    tileH: slim ? 21 : 62,
-    dot: slim ? 18 : 30,
-    trayH: slim ? 32 : 48,
-    btn: slim ? 26 : 36,
-  };
-}
-type Sz = ReturnType<typeof sizes>;
-type ScrollRef = React.ComponentRef<typeof ScrollView>;
+/** The panel's measurements. */
+const WIDTH = 288;
+const PAD = 12;
+const GAP = 8;
+const INNER = WIDTH - 4 - PAD * 2;
+const z = { dot: 26, trayH: 40, btn: 36, sw: (INNER - 7 * 6) / 8 };
+const PILL_W = (INNER - 4 * 4) / 5; // five presets to a row
 
 function Swatch({ fill, dir, w, h }: { fill: string[]; dir: HeroDir; w: number; h: number }) {
   return <LinearGradient colors={asStops(fill)} {...heroPoints(dir)} style={{ width: w, height: h, borderRadius: h / 2 }} />;
 }
 
-/**
- * A capped list: shows a few rows and scrolls the rest inside itself, so one long category never pushes the
- * others out of view. A soft fade at the bottom shows there's more.
- */
-function ScrollBox({ max, scrollRef, children }: { max: number; scrollRef?: React.Ref<ScrollRef>; children: React.ReactNode }) {
-  const [m, setM] = useState({ content: 0, y: 0 });
-  const more = m.content > max + 1 && m.y + max < m.content - 2;
-  return (
-    <View style={{ maxHeight: max }}>
-      <ScrollView
-        ref={scrollRef}
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onContentSizeChange={(_, h) => setM((s) => ({ ...s, content: h }))}
-        onScroll={(e) => { const y = e.nativeEvent.contentOffset.y; setM((s) => (Math.abs(s.y - y) > 1 ? { ...s, y } : s)); }}
-        style={{ maxHeight: max }}
-      >
-        {children}
-      </ScrollView>
-      {more ? <LinearGradient pointerEvents="none" colors={['rgba(255,253,246,0)', PAPER]} style={styles.fade} /> : null}
-    </View>
-  );
-}
-const cap = (rows: number, item: number, gap: number) => rows * item + (rows - 1) * gap + item * 0.45 + gap;
-
 /* "Build your own" tray: an oval the color stops sit in. Once it holds two or more they slide together and
    the oval fades to their gradient; saving melts them into it completely (`melt` 0 → 1). */
-function TrayDot({ i, n, z, merge, melt, children }: { i: number; n: number; z: Sz; merge: SharedValue<number>; melt: SharedValue<number>; children: React.ReactNode }) {
+function TrayDot({ i, n, merge, melt, children }: { i: number; n: number; merge: SharedValue<number>; melt: SharedValue<number>; children: React.ReactNode }) {
   const spread = z.dot * 1.2; // spacing before they slide together
   const snug = z.dot * 0.73; // overlapping, once merged
-  const left = z.slim ? 5 : 7;
+  const left = 6;
   const style = useAnimatedStyle(() => {
     const step = interpolate(merge.value, [0, 1], [spread, snug]);
     const home = i * step;
@@ -138,7 +99,7 @@ function TrayDot({ i, n, z, merge, melt, children }: { i: number; n: number; z: 
   return <Animated.View style={[styles.trayDot, { top: (z.trayH - 4 - z.dot) / 2, zIndex: 10 - i }, style]}>{children}</Animated.View>;
 }
 
-function Tray({ fill, slot, z, melt, onPick, onAdd }: { fill: string[]; slot: number; z: Sz; melt: SharedValue<number>; onPick: (i: number) => void; onAdd: () => void }) {
+function Tray({ fill, slot, melt, onPick, onAdd }: { fill: string[]; slot: number; melt: SharedValue<number>; onPick: (i: number) => void; onAdd: () => void }) {
   const merge = useSharedValue(0);
   const n = fill.length;
   // re-run the slide whenever a stop is added or removed
@@ -146,23 +107,23 @@ function Tray({ fill, slot, z, melt, onPick, onAdd }: { fill: string[]; slot: nu
     merge.value = withSequence(withTiming(0, { duration: 220, easing: ease }), withDelay(250, withTiming(n >= 2 ? 1 : 0, { duration: 900, easing: ease })));
   }, [n, merge]);
   const grad = useAnimatedStyle(() => ({ opacity: Math.max(merge.value * 0.9, melt.value) }));
-  const dot = { width: z.dot, height: z.dot, borderRadius: z.dot / 2, borderWidth: z.slim ? 1.5 : 2 };
-  const ring = z.slim ? `0px 0px 0px 2px ${PAPER}, 0px 0px 0px 3.5px ${INK}` : `0px 0px 0px 3px ${PAPER}, 0px 0px 0px 5px ${INK}`;
+  const dot = { width: z.dot, height: z.dot, borderRadius: z.dot / 2, borderWidth: 2 };
+  const ring = `0px 0px 0px 2px ${PAPER}, 0px 0px 0px 4px ${INK}`;
   return (
-    <View style={[styles.tray, { height: z.trayH, borderRadius: z.trayH / 2 }, z.slim ? { alignSelf: 'stretch' } : { flex: 1 }]}>
+    <View style={[styles.tray, { height: z.trayH, borderRadius: z.trayH / 2, flex: 1 }]}>
       <Animated.View style={[StyleSheet.absoluteFill, grad]}>
         <LinearGradient colors={asStops(fill)} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       </Animated.View>
       {fill.map((c, i) => (
-        <TrayDot key={i} i={i} n={n + (n < 4 ? 1 : 0)} z={z} merge={merge} melt={melt}>
+        <TrayDot key={i} i={i} n={n + (n < 4 ? 1 : 0)} merge={merge} melt={melt}>
           <Bouncy accessibilityRole="button" aria-selected={i === slot} accessibilityLabel={`Color stop ${i + 1}, ${c}`} hitSlop={4} onPress={() => onPick(i)}
             style={[styles.holder, dot, { backgroundColor: c }, i === slot && { boxShadow: ring }]} />
         </TrayDot>
       ))}
       {n < 4 ? (
-        <TrayDot i={n} n={n + 1} z={z} merge={merge} melt={melt}>
+        <TrayDot i={n} n={n + 1} merge={merge} melt={melt}>
           <Bouncy accessibilityRole="button" accessibilityLabel="Add a color stop" hitSlop={4} onPress={onAdd} style={[styles.holder, dot, styles.addHolder]}>
-            <Text style={[styles.addText, z.slim && { fontSize: 12, lineHeight: 14 }]}>+</Text>
+            <Text style={styles.addText}>+</Text>
           </Bouncy>
         </TrayDot>
       ) : null}
@@ -170,15 +131,44 @@ function Tray({ fill, slot, z, melt, onPick, onAdd }: { fill: string[]; slot: nu
   );
 }
 
-const FULL_MSG = 'Your custom presets are full, please delete some (or one) to make room';
+const FULL_MSG = 'Custom is full. Delete a mix there to make room';
+
+/** Two choices side by side. */
+function Pair<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: readonly (readonly [K, string, string])[]; onPick: (k: K) => void }) {
+  return (
+    <View style={styles.pair} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([k, name, says]) => (
+        <Bouncy key={k} accessibilityRole="radio" aria-checked={value === k} accessibilityLabel={says} onPress={() => onPick(k)} style={[styles.half, value === k && styles.dirOn]}>
+          <Text style={[styles.halfText, value === k && { color: PAPER }]}>{name}</Text>
+        </Bouncy>
+      ))}
+    </View>
+  );
+}
+
+/** A section that folds. `aside` sits beside its name, and can hint at what's inside. */
+function Fold({ name, open, onPress, aside, children }: { name: string; open: boolean; onPress: () => void; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <View style={styles.fold}>
+      <Pressable accessibilityRole="button" accessibilityLabel={name} aria-expanded={open} onPress={onPress} style={styles.foldHead}>
+        <Text style={styles.foldName}>{name}</Text>
+        {aside}
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Chevron size={14} color={INK} /></View>
+      </Pressable>
+      {open ? <Animated.View entering={FadeIn.duration(260)} style={{ paddingBottom: 10 }}>{children}</Animated.View> : null}
+    </View>
+  );
+}
+type Section = 'presets' | 'custom' | 'build' | 'none';
 
 /**
- * The hero color panel. On the landing it brings its own launcher (a labelled Colors pill);
- * inside the app it is opened from the toolbar's palette button instead (`launcher={false}`).
+ * The Site Themes panel. On the landing it brings its own launcher (a labelled pill);
+ * inside the app it is opened from the toolbar's Theme button instead (`launcher={false}`).
  * `fade` is an animated opacity for the launcher (the landing's entrance and exit).
  */
 export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; top: number; fade?: ReturnType<typeof useAnimatedStyle>; launcher?: boolean }) {
-  const { width: W } = useWindowDimensions();
+  const { height: H } = useWindowDimensions();
+  const mode = useTheme().mode;
   const fill = useUI(selectFill);
   const look = useUI((s) => s.look);
   const own = look === 'ledger' && !launcher; // Ledger's colors, not the landing's
@@ -197,26 +187,17 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const seenTip = useUI((s) => s.seenColorTip);
   const reduce = useReducedMotion();
   const ring = useSharedValue(0);
-  // saved between visits: which stop is being edited, and whether a phone last expanded the panel
+  // saved between visits: which stop is being edited, and which section is open
   const [savedSlot, setSlot] = usePersistentState('hero.slot', 0);
   const slot = Math.min(savedSlot, fill.length - 1);
-  const [expanded, setExpanded] = usePersistentState('hero.expanded', false);
+  const [section, setSection] = usePersistentState<Section>('themes.section', 'presets');
+  const flip = (s: Section) => { setMsg(null); setSection(section === s ? 'none' : s); };
   const [draft, setDraft] = useState<string | null>(null); // hex being typed; null shows the stop's color
   const hex = draft ?? fill[slot];
   const [shown, setShown] = useState(open); // panel stays out of the page (and focus order) while closed
   if (open && !shown) setShown(true); // opened from outside (the app toolbar)
-  const customRef = useRef<ScrollRef>(null);
-
-  // phones open a slim panel first (about a third of the screen) with an expand button; desktop is always full
-  const phone = W < 600;
-  const slim = phone && !expanded;
-  const panelW = slim ? Math.round(Math.min(170, Math.max(124, W * 0.36))) : Math.min(300, Math.round(W * 0.92));
-  const z = sizes(panelW, slim);
 
   const x = useSharedValue(1);
-  const w = useSharedValue(panelW);
-  const body = useSharedValue(1);
-  const first = useRef(true);
 
   const toggle = (next: boolean) => {
     if (next) setShown(true);
@@ -226,29 +207,14 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   useEffect(() => {
     x.value = withTiming(open ? 0 : 1, { duration: 650, easing: ease }, (f) => { if (f && !open) scheduleOnRN(setShown, false); });
   }, [open, x]);
-  // switching size: the contents fade out, the panel glides to its new width, the contents fade back in
-  const resize = () => { body.value = withTiming(0, { duration: 140 }, (f) => { if (f) scheduleOnRN(setExpanded, !expanded); }); };
-  useEffect(() => {
-    if (first.current) { first.current = false; w.value = panelW; return; }
-    w.value = withTiming(panelW, { duration: 480, easing: ease });
-    body.value = withDelay(260, withTiming(1, { duration: 320, easing: ease }));
-  }, [panelW, w, body]);
-  // first visit: the Colors pill sends out two soft rings (after the landing's entrance), then stays still
+  // first visit: the Site Themes pill sends out two soft rings (after the landing's entrance), then stays still
   useEffect(() => {
     if (!launcher || seenTip || reduce) return;
     ring.value = withDelay(5400, withRepeat(withSequence(withTiming(1, { duration: 1300, easing: ease }), withTiming(0, { duration: 0 })), 2, false));
   }, [launcher, seenTip, reduce, ring]);
   const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value === 0 ? 0 : 0.55 * (1 - ring.value), transform: [{ scaleX: 1 + 0.25 * ring.value }, { scaleY: 1 + 0.6 * ring.value }] }));
 
-  const panel = useAnimatedStyle(() => ({ width: w.value, opacity: 1 - x.value, transform: [{ translateX: x.value * (w.value + 40) }] }));
-  const bodyFade = useAnimatedStyle(() => ({ opacity: body.value }));
-
-  // a newly saved preset may land below the visible rows: scroll it into view
-  const count = useRef(custom.length);
-  useEffect(() => {
-    if (custom.length > count.current) setTimeout(() => customRef.current?.scrollToEnd({ animated: true }), 120);
-    count.current = custom.length;
-  }, [custom.length]);
+  const panel = useAnimatedStyle(() => ({ opacity: 1 - x.value, transform: [{ translateX: x.value * (WIDTH + 40) }] }));
 
   const setStop = (c: string) => setHero({ fill: fill.map((v, i) => (i === slot ? c : v)) });
   const commitHex = () => {
@@ -273,21 +239,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   };
   const removeStop = () => { if (fill.length > 2) { setHero({ fill: fill.filter((_, i) => i !== slot) }); setSlot(Math.max(0, slot - 1)); } };
 
-  const label = [styles.label, slim && styles.labelSlim];
-  const tile = { width: z.tileW, height: z.tileH, padding: z.tilePad, borderRadius: slim ? 10 : 14 };
-  const pillW = z.tileW - z.tilePad * 2 - 4;
-  const iconBtn = [styles.iconBtn, { width: z.btn, height: z.btn, borderRadius: z.btn / 2, borderWidth: slim ? 1.5 : 2 }];
-  const trash = (
-    <Bouncy accessibilityRole="button" accessibilityLabel="Delete this color stop" disabled={fill.length <= 2} onPress={removeStop}
-      style={[iconBtn, fill.length <= 2 && { opacity: 0.35 }]}>
-      <Trash size={slim ? 12 : 16} color={INK} />
-    </Bouncy>
-  );
-  const floppy = (
-    <Bouncy accessibilityRole="button" accessibilityLabel="Save to custom presets" onPress={save} style={[iconBtn, styles.saveBtn]}>
-      <Floppy size={slim ? 13 : 17} color={INK} />
-    </Bouncy>
-  );
+  const iconBtn = [styles.iconBtn, { width: z.btn, height: z.btn, borderRadius: z.btn / 2 }];
 
   return (
     <>
@@ -296,159 +248,122 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
         <Animated.View style={[styles.launchSpot, { top: top + 16 }, fade]}>
           <View>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pill.ring, { borderColor: ink }, ringStyle]} />
-              <Bouncy
-              accessibilityRole="button"
-              accessibilityLabel={open ? 'Close colors' : 'Colors: pick your hero colors'}
-              aria-expanded={open}
-              onPress={() => toggle(!open)}
-              style={[pill.launch, { borderColor: ink }]}
-            >
+            <Bouncy accessibilityRole="button" accessibilityLabel={open ? 'Close Site Themes' : 'Site Themes: customize your experience'} aria-expanded={open} onPress={() => toggle(!open)}
+              style={[pill.launch, { borderColor: ink }]}>
               <Palette size={18} color={ink} />
-              <Text style={[pill.launchText, { color: ink }]}>Colors</Text>
+              <Text style={[pill.launchText, { color: ink }]}>Site Themes</Text>
             </Bouncy>
           </View>
         </Animated.View>
       ) : null}
 
-      {/* clear tap-outside layer: no dimming, so the hero shows its true colors while you edit */}
-      {open ? <Pressable accessibilityLabel="Close hero colors" onPress={() => toggle(false)} style={StyleSheet.absoluteFill} /> : null}
+      {/* clear tap-outside layer: no dimming, so the true colors show while you edit */}
+      {open ? <Pressable accessibilityLabel="Close Site Themes" onPress={() => toggle(false)} style={StyleSheet.absoluteFill} /> : null}
 
       {shown ? (
-        <Animated.View style={[styles.panel, { top: top + 12, borderRadius: slim ? 16 : 22 }, panel, { pointerEvents: open ? 'auto' : 'none' }]} aria-hidden={!open} accessibilityViewIsModal={open}>
-          <Animated.View style={[{ flex: 1, paddingHorizontal: z.pad, paddingTop: slim ? 8 : 14 }, bodyFade]}>
-            <View style={[styles.head, { gap: slim ? 4 : 8 }]}>
-              <Text style={[styles.title, slim && { fontSize: 13, letterSpacing: 0 }]} accessibilityRole="header" numberOfLines={1}>{slim ? 'Colors' : 'Your colors'}</Text>
-              {phone ? (
-                <Bouncy accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse color panel' : 'Expand color panel'} aria-expanded={expanded} hitSlop={4} onPress={resize}
-                  style={[styles.close, { width: z.btn, height: z.btn, borderRadius: z.btn / 2, borderWidth: slim ? 1.5 : 2 }]}>
-                  {expanded ? <Collapse size={16} color={INK} /> : <Expand size={12} color={INK} />}
-                </Bouncy>
-              ) : null}
-              <Bouncy accessibilityRole="button" accessibilityLabel="Close" hitSlop={4} onPress={() => toggle(false)}
-                style={[styles.close, { width: z.btn, height: z.btn, borderRadius: z.btn / 2, borderWidth: slim ? 1.5 : 2 }]}>
-                <Close size={slim ? 12 : 18} color={INK} />
-              </Bouncy>
+        <Animated.View style={[styles.panel, { top: top + 12, maxHeight: Math.min(Math.max(H / 2, 340), H - top - 24) }, panel, { pointerEvents: open ? 'auto' : 'none' }]} aria-hidden={!open} accessibilityViewIsModal={open}>
+          <View style={styles.head}>
+            <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>Site Themes</Text>
+            <Bouncy accessibilityRole="button" accessibilityLabel={`Reset colors to ${start.name}`} hitSlop={4} onPress={() => { setHero({ fill: start.fill, dir: 'diag' }); setSlot(0); }} style={styles.reset}>
+              <Text style={styles.resetText}>Reset colors</Text>
+            </Bouncy>
+            <Bouncy accessibilityRole="button" accessibilityLabel="Close" hitSlop={4} onPress={() => toggle(false)} style={[styles.iconBtn, styles.close]}>
+              <Close size={15} color={INK} />
+            </Bouncy>
+          </View>
+
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={styles.pairs}>
+              <Pair label="Style" value={look} onPick={(k) => useUI.getState().setLook(k)} options={[['playful', 'Playful', 'Playful: bold and colorful'], ['ledger', 'Ledger', 'Ledger: quiet and minimal']] as const} />
+              <Pair label="Light or dark" value={mode} onPick={(k) => useUI.getState().setTheme(k)} options={[['light', 'Light', 'Light'], ['dark', 'Dark', 'Dark']] as const} />
             </View>
+            {launcher ? <Text style={styles.hint}>Style and light or dark show inside.</Text> : null}
 
-            <ScrollView contentContainerStyle={{ paddingBottom: 18 }} showsVerticalScrollIndicator={false}>
-              {launcher ? null : (<>
-                <Text style={label}>Theme</Text>
-                <View style={[styles.looks, slim && { flexDirection: 'column' }]} accessibilityRole="radiogroup" accessibilityLabel="Theme">
-                  {([['playful', 'Playful'], ['ledger', 'Ledger']] as const).map(([k, name]) => (
-                    <Bouncy key={k} accessibilityRole="radio" aria-checked={look === k} accessibilityLabel={k === 'ledger' ? 'Ledger: quiet and minimal' : 'Playful: bold and colorful'} onPress={() => useUI.getState().setLook(k)}
-                      style={[styles.look, slim && { flex: 0, minHeight: 36 }, look === k && styles.dirOn]}>
-                      <Text style={[styles.lookText, look === k && { color: PAPER }]}>{name}</Text>
-                    </Bouncy>
-                  ))}
-                </View>
-              </>)}
-              <Text style={label}>Presets · {presets.length}</Text>
-              <ScrollBox max={cap(3, z.tileH, z.gap)}>
-                <View style={[styles.presets, { gap: z.gap }]}>
-                  {presets.map((p) => {
-                    const on = sameFill(p.fill, fill);
-                    return (
-                      <Bouncy key={p.name} accessibilityRole="button" aria-selected={on} accessibilityLabel={`${p.name} preset`} onPress={() => setHero({ fill: p.fill })}
-                        style={[styles.preset, tile, on && styles.presetOn]}>
-                        <Swatch fill={p.fill} dir={dir} w={pillW} h={z.pillH} />
-                        {slim ? null : <Text style={styles.presetName} numberOfLines={1}>{p.name}</Text>}
-                      </Bouncy>
-                    );
-                  })}
-                </View>
-              </ScrollBox>
-
-              <Text style={label}>{slim ? 'Custom' : 'Custom presets'} · {custom.length}/{HERO_CUSTOM_MAX}</Text>
-              {custom.length === 0 ? (
-                <Text style={[styles.hint, slim && { fontSize: 10, lineHeight: 14 }]}>{slim ? 'Save a mix with the floppy.' : 'Mix your own below, then tap the floppy to keep it here.'}</Text>
-              ) : (
-                <ScrollBox max={cap(2, z.tileH, z.gap)} scrollRef={customRef}>
-                  <View style={[styles.presets, { gap: z.gap }]}>
-                    {custom.map((c, i) => {
-                      const on = c.dir === dir && sameFill(c.fill, fill);
-                      const del = slim ? 16 : 22;
-                      return (
-                        <Animated.View key={c.id} entering={ZoomIn.duration(550).easing(ease)} exiting={FadeOut.duration(250)} layout={LinearTransition.duration(400).easing(ease)}>
-                          <Bouncy accessibilityRole="button" aria-selected={on} accessibilityLabel={`Custom preset ${i + 1}`} onPress={() => setHero({ fill: c.fill, dir: c.dir })}
-                            style={[styles.preset, tile, on && styles.presetOn]}>
-                            <Swatch fill={c.fill} dir={c.dir} w={pillW} h={z.pillH} />
-                            {slim ? null : <Text style={styles.presetName}>Custom {i + 1}</Text>}
-                          </Bouncy>
-                          <Bouncy accessibilityRole="button" accessibilityLabel={`Delete custom preset ${i + 1}`} hitSlop={6} onPress={() => { removeCustom(c.id); setMsg(null); }}
-                            style={[styles.del, { width: del, height: del, borderRadius: del / 2 }, slim && { top: 2.5, right: 1 }]}>
-                            <Trash size={slim ? 9 : 12} color={INK} />
-                          </Bouncy>
-                        </Animated.View>
-                      );
-                    })}
-                  </View>
-                </ScrollBox>
-              )}
-
-              <Text style={label}>{slim ? 'Build' : 'Build your own'}</Text>
-              {slim ? (
-                <>
-                  <Tray fill={fill} slot={slot} z={z} melt={melt} onPick={(i) => { setSlot(i); setDraft(null); }} onAdd={addStop} />
-                  <View style={[styles.trayRow, { justifyContent: 'flex-end', marginTop: 6 }]}>{trash}{floppy}</View>
-                </>
-              ) : (
-                <View style={styles.trayRow}>
-                  <Tray fill={fill} slot={slot} z={z} melt={melt} onPick={(i) => { setSlot(i); setDraft(null); }} onAdd={addStop} />
-                  {trash}
-                  {floppy}
-                </View>
-              )}
-              {msg ? <Animated.Text entering={FadeIn.duration(300)} accessibilityRole="alert" style={[styles.msg, slim && { fontSize: 11, lineHeight: 15 }]}>{msg}</Animated.Text> : null}
-
-              <Text style={label}>Swatches · {SWATCHES.length}</Text>
-              <ScrollBox max={cap(3, z.sw, z.swGap)}>
-                <View style={[styles.swatches, { gap: z.swGap }]}>
-                  {SWATCHES.map((c) => (
-                    <Bouncy key={c} accessibilityRole="button" accessibilityLabel={`Use ${c}`} onPress={() => setStop(c)}
-                      style={[styles.swatch, { width: z.sw, height: z.sw, borderRadius: slim ? 6 : 9 }, { backgroundColor: c }, fill[slot]?.toLowerCase() === c.toLowerCase() && styles.swatchOn]} />
-                  ))}
-                </View>
-              </ScrollBox>
-              <View style={[styles.hexRow, slim && { height: 30, gap: 5, paddingHorizontal: 4, borderWidth: 1.5 }]}>
-                <View style={[styles.hexDot, { backgroundColor: fill[slot] }, slim && { width: 18, height: 18, borderRadius: 9 }]} />
-                <TextInput
-                  value={hex}
-                  onChangeText={setDraft}
-                  onSubmitEditing={commitHex}
-                  onBlur={commitHex}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  maxLength={7}
-                  accessibilityLabel={`Hex color for stop ${slot + 1}`}
-                  style={[styles.hex, slim && { fontSize: 11 }, Platform.OS === 'web' && ({ outlineStyle: 'none', minWidth: 0 } as object)]}
-                />
-              </View>
-
-              <Text style={label}>Direction</Text>
-              <View style={[styles.dirs, slim && { gap: 5 }]}>
-                {DIRS.map((d) => {
-                  const on = d.key === dir;
+            <Fold name="Presets" open={section === 'presets'} onPress={() => flip('presets')} aside={<Text style={styles.aside}>{presets.find((p) => sameFill(p.fill, fill))?.name ?? 'Your mix'}</Text>}>
+              <View style={styles.presets}>
+                {presets.map((p) => {
+                  const on = sameFill(p.fill, fill);
                   return (
-                    <Bouncy key={d.key} accessibilityRole="button" accessibilityLabel={`${d.label} gradient`} aria-selected={on} onPress={() => setHero({ dir: d.key })}
-                      style={[styles.dir, on && styles.dirOn, slim && { width: 28, height: 28, paddingHorizontal: 0, alignItems: 'center', borderWidth: 1.5 }]}>
-                      <Text style={[styles.dirText, on && { color: PAPER }, slim && { fontSize: 13 }]}>{slim ? d.arrow : `${d.arrow} ${d.label}`}</Text>
+                    <Bouncy key={p.name} accessibilityRole="button" aria-selected={on} accessibilityLabel={`${p.name} preset`} onPress={() => setHero({ fill: p.fill })} style={[styles.preset, on && styles.presetOn]}>
+                      <Swatch fill={p.fill} dir={dir} w={PILL_W - 8} h={22} />
                     </Bouncy>
                   );
                 })}
               </View>
+            </Fold>
 
-              <Bouncy accessibilityRole="button" accessibilityLabel={`Reset to ${start.name}`} onPress={() => { setHero({ fill: start.fill, dir: 'diag' }); setSlot(0); }} style={[styles.reset, slim && { marginTop: 12 }]}>
-                <Text style={[styles.textBtnLabel, slim && { fontSize: 11 }]}>{slim ? 'Reset' : `Reset to ${start.name}`}</Text>
-              </Bouncy>
-            </ScrollView>
-          </Animated.View>
+            <Fold name="Custom" open={section === 'custom'} onPress={() => flip('custom')} aside={(
+              <View style={styles.row}>
+                {section === 'custom' ? null : custom.slice(0, 4).map((c, i) => <View key={c.id} style={[styles.peek, i > 0 && { marginLeft: -6 }]}><Swatch fill={c.fill} dir={c.dir} w={17} h={17} /></View>)}
+                <Text style={[styles.aside, { marginLeft: 6 }]}>{custom.length}/{HERO_CUSTOM_MAX}</Text>
+              </View>
+            )}>
+              {custom.length === 0 ? <Text style={styles.hint}>Mix one under Build your own, then tap the green disk to keep it here.</Text> : (
+                <View style={styles.presets}>
+                  {custom.map((c, i) => {
+                    const on = c.dir === dir && sameFill(c.fill, fill);
+                    return (
+                      <Animated.View key={c.id} exiting={FadeOut.duration(200)} layout={LinearTransition.duration(300).easing(ease)} style={styles.mine}>
+                        <Bouncy accessibilityRole="button" aria-selected={on} accessibilityLabel={`Custom preset ${i + 1}`} onPress={() => setHero({ fill: c.fill, dir: c.dir })} style={[styles.preset, { width: (INNER - GAP) / 2 - 32 }, on && styles.presetOn]}>
+                          <Swatch fill={c.fill} dir={c.dir} w={(INNER - GAP) / 2 - 40} h={22} />
+                        </Bouncy>
+                        <Bouncy accessibilityRole="button" accessibilityLabel={`Delete custom preset ${i + 1}`} hitSlop={4} onPress={() => { removeCustom(c.id); setMsg(null); }} style={styles.del}>
+                          <Trash size={14} color={INK} />
+                        </Bouncy>
+                      </Animated.View>
+                    );
+                  })}
+                </View>
+              )}
+            </Fold>
+
+            <Fold name="Build your own" open={section === 'build'} onPress={() => flip('build')}>
+              <View style={styles.row}>
+                <Tray fill={fill} slot={slot} melt={melt} onPick={(i) => { setSlot(i); setDraft(null); }} onAdd={addStop} />
+                <Bouncy accessibilityRole="button" accessibilityLabel="Delete this color stop" disabled={fill.length <= 2} onPress={removeStop} style={[iconBtn, fill.length <= 2 && { opacity: 0.35 }]}>
+                  <Trash size={16} color={INK} />
+                </Bouncy>
+                <Bouncy accessibilityRole="button" accessibilityLabel="Save to custom presets" onPress={save} style={[iconBtn, styles.saveBtn]}>
+                  <Floppy size={17} color={INK} />
+                </Bouncy>
+              </View>
+              {msg ? <Animated.Text entering={FadeIn.duration(300)} accessibilityRole="alert" style={styles.msg}>{msg}</Animated.Text> : null}
+              <View style={styles.swatches}>
+                {SWATCHES.map((c) => (
+                  <Bouncy key={c} accessibilityRole="button" accessibilityLabel={`Use ${c}`} onPress={() => setStop(c)}
+                    style={[styles.swatch, { backgroundColor: c }, fill[slot]?.toLowerCase() === c.toLowerCase() && styles.swatchOn]} />
+                ))}
+              </View>
+              <View style={styles.row}>
+                <View style={styles.hexRow}>
+                  <View style={[styles.hexDot, { backgroundColor: fill[slot] }]} />
+                  <TextInput
+                    value={hex}
+                    onChangeText={setDraft}
+                    onSubmitEditing={commitHex}
+                    onBlur={commitHex}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={7}
+                    accessibilityLabel={`Hex color for stop ${slot + 1}`}
+                    style={[styles.hex, Platform.OS === 'web' && ({ outlineStyle: 'none', minWidth: 0 } as object)]}
+                  />
+                </View>
+                {DIRS.map((d) => (
+                  <Bouncy key={d.key} accessibilityRole="button" accessibilityLabel={`${d.label} gradient`} aria-selected={d.key === dir} onPress={() => setHero({ dir: d.key })} style={[iconBtn, d.key === dir && styles.dirOn]}>
+                    <Text style={[styles.halfText, d.key === dir && { color: PAPER }]}>{d.arrow}</Text>
+                  </Bouncy>
+                ))}
+              </View>
+            </Fold>
+          </ScrollView>
         </Animated.View>
       ) : null}
     </>
   );
 }
 
-/** the landing's Colors button: the same in both looks */
+/** the landing's Site Themes button: the same in both looks */
 const pill = StyleSheet.create({
   launch: { height: 40, flexDirection: 'row', gap: 6, paddingLeft: 10, paddingRight: 14, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   launchText: { fontFamily: faces.bold, fontSize: 14 },
@@ -457,41 +372,41 @@ const pill = StyleSheet.create({
 
 const styles = themed({
   launchSpot: { position: 'absolute', right: 16, alignItems: 'flex-end' },
-  panel: { position: 'absolute', right: 12, bottom: 12, backgroundColor: PAPER, borderWidth: 2, borderColor: INK, boxShadow: `5px 5px 0px ${INK}`, overflow: 'hidden' },
-  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  title: { flex: 1, fontFamily: font.black, fontSize: 20, color: INK, letterSpacing: -0.4 },
-  close: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  label: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: '#5F5E66', marginTop: 16, marginBottom: 8 },
-  labelSlim: { fontSize: 9.5, letterSpacing: 0.8, marginTop: 12, marginBottom: 6 },
-  presets: { flexDirection: 'row', flexWrap: 'wrap' },
-  preset: { borderWidth: 2, borderColor: 'transparent', justifyContent: 'center' },
+  panel: { position: 'absolute', right: 12, width: WIDTH, paddingHorizontal: PAD, paddingTop: 10, borderRadius: 20, backgroundColor: PAPER, borderWidth: 2, borderColor: INK, boxShadow: `4px 4px 0px ${INK}`, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  title: { flex: 1, fontFamily: font.black, fontSize: 18, color: INK, letterSpacing: -0.4 },
+  close: { width: 32, height: 32, borderRadius: 16 },
+  reset: { minHeight: 32, justifyContent: 'center' },
+  resetText: { fontFamily: font.bold, fontSize: 12, color: INK, textDecorationLine: 'underline' },
+  pairs: { flexDirection: 'row', gap: GAP, marginBottom: 10 },
+  pair: { flex: 1, flexDirection: 'row', height: 38, borderRadius: 19, borderWidth: 2, borderColor: INK, overflow: 'hidden', backgroundColor: '#fff' },
+  half: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  halfText: { fontFamily: font.bold, fontSize: 13, color: INK },
+  fold: { borderTopWidth: 1, borderColor: 'rgba(17,17,17,0.18)' },
+  foldHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38 },
+  foldName: { flex: 1, fontFamily: font.bold, fontSize: 14, color: INK },
+  aside: { fontFamily: font.mono, fontSize: 12, color: '#5F5E66' },
+  peek: { borderRadius: 11, borderWidth: 1.5, borderColor: INK, marginRight: 0, overflow: 'hidden' },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  preset: { width: PILL_W, height: 34, borderWidth: 2, borderColor: 'transparent', borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   presetOn: { borderColor: INK },
-  presetName: { fontFamily: font.bold, fontSize: 12, color: INK, marginTop: 4, marginLeft: 2 },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 22 },
-  trayRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mine: { flexDirection: 'row', alignItems: 'center', width: (INNER - GAP) / 2 },
+  del: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
   tray: { borderWidth: 2, borderColor: '#8A7F70', borderStyle: 'dashed', backgroundColor: '#F4ECDD', overflow: 'hidden' },
   trayDot: { position: 'absolute', left: 0 },
-  iconBtn: { borderColor: INK, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  iconBtn: { borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   saveBtn: { backgroundColor: palette.lime },
   msg: { fontFamily: font.bold, fontSize: 12, lineHeight: 17, color: '#B3261E', marginTop: 8 },
-  hint: { fontFamily: font.mono, fontSize: 11, lineHeight: 16, color: '#5F5E66' },
-  del: { position: 'absolute', top: 0, right: 2, borderWidth: 1.5, borderColor: INK, backgroundColor: PAPER, alignItems: 'center', justifyContent: 'center' },
+  hint: { fontFamily: font.mono, fontSize: 11, lineHeight: 16, color: '#5F5E66', marginBottom: 8 },
   holder: { borderColor: INK },
   addHolder: { borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
-  addText: { fontFamily: font.black, fontSize: 18, color: INK, lineHeight: 20 },
-  textBtnLabel: { fontFamily: font.bold, fontSize: 13, color: INK, textDecorationLine: 'underline' },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap' },
-  swatch: { borderWidth: 1.5, borderColor: 'rgba(17,17,17,0.35)' },
+  addText: { fontFamily: font.black, fontSize: 16, color: INK, lineHeight: 18 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
+  swatch: { width: z.sw, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(17,17,17,0.35)' },
   swatchOn: { borderWidth: 2.5, borderColor: INK },
-  hexRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, borderWidth: 2, borderColor: INK, borderRadius: 999, paddingHorizontal: 6, height: 42, backgroundColor: '#fff' },
-  hexDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: INK },
+  hexRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, borderColor: INK, borderRadius: 18, paddingHorizontal: 6, height: 36, backgroundColor: '#fff' },
+  hexDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: INK },
   hex: { flex: 1, fontFamily: font.monoBold, fontSize: 16, color: INK },
-  looks: { flexDirection: 'row', gap: 6 },
-  look: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
-  lookText: { fontFamily: font.bold, fontSize: 14, color: INK },
-  dirs: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  dir: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 2, borderColor: INK, justifyContent: 'center' },
   dirOn: { backgroundColor: INK },
-  dirText: { fontFamily: font.bold, fontSize: 12, color: INK },
-  reset: { marginTop: 18, alignSelf: 'flex-start', height: 32, justifyContent: 'center' },
 });
