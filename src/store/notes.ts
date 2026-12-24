@@ -17,6 +17,8 @@ export type Note = {
   format?: NoteFormat | null;
   /** made from a template: what's in its boxes (see lib/noteForm); `body` holds the same as text */
   form?: NoteForm | null;
+  /** the folder it's in (see lib/folders); none when empty */
+  folder?: string | null;
   calc: TapeLine[] | null; // a saved result (one line) or a full tape
   reminder: number | null;
   notifId: string | null;
@@ -37,9 +39,10 @@ type NotesState = {
   notes: Note[];
   editingId: string | null;
   lastDeleted: Note | null;
-  create: (init?: Partial<Pick<Note, 'title' | 'body' | 'calc' | 'form'>>) => string;
+  create: (init?: Partial<Pick<Note, 'title' | 'body' | 'calc' | 'form' | 'folder'>>) => string;
   update: (id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'format' | 'form'>>) => void;
   togglePin: (id: string) => void;
+  setFolder: (id: string, folder: string | null) => void;
   setReminder: (id: string, at: number | null) => void;
   remove: (id: string) => void;
   undoRemove: () => void;
@@ -74,7 +77,7 @@ export const useNotes = create<NotesState>()(
       create: (init = {}) => {
         const t = Date.now();
         const note: Note = {
-          id: uuid(), title: init.title ?? '', body: init.body ?? '', calc: init.calc ?? null, form: init.form ?? null,
+          id: uuid(), title: init.title ?? '', body: init.body ?? '', calc: init.calc ?? null, form: init.form ?? null, folder: init.folder ?? null,
           reminder: null, notifId: null, fired: false, pinned: false, createdAt: t, updatedAt: t, changedAt: t,
         };
         set((s) => ({ notes: [note, ...s.notes], editingId: note.id }));
@@ -85,6 +88,8 @@ export const useNotes = create<NotesState>()(
         set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now(), changedAt: Date.now() } : n)) })),
 
       togglePin: (id) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned, changedAt: Date.now() } : n)) })),
+
+      setFolder: (id, folder) => set((s) => ({ notes: s.notes.map((n) => (n.id === id && (n.folder ?? null) !== folder ? { ...n, folder, changedAt: Date.now() } : n)) })),
 
       setReminder: (id, at) => {
         const note = get().notes.find((n) => n.id === id);

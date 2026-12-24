@@ -68,10 +68,18 @@ test('basic expenses: with and without a limit, and refunds', () => {
 });
 
 test('home expenses: ticked bills count as paid', () => {
-  const f = make('home', ['2400'], [[['x', 'Rent', 'Jan 1', '1450'], ['', 'Power', '', '85'], ['x', '', '', '']]]);
+  const f = make('home', ['2400', ''], [[['x', 'Rent', 'Jan 1', '1450'], ['', 'Power', '', '85'], ['x', '', '', '']]]);
   assert.deepEqual([totals(f)!.value, pair(f, 'Paid'), pair(f, 'All bills'), totals(f)!.hint], ['$85', '$1,450', '$1,535', '$865 left after bills']);
-  assert.equal(totals({ ...f, a: ['1500'] })!.hint, '$35 short this month');
-  assert.equal(totals(make('home', [''], [[]]))!.bar, 0);
+  assert.equal(totals({ ...f, a: ['1500', ''] })!.hint, '$35 short this month');
+  // savings aren't a bill, but they do come out of what's left
+  const g = { ...f, a: ['2400', '300'] };
+  assert.deepEqual([totals(g)!.value, pair(g, 'All bills'), pair(g, 'Savings'), totals(g)!.hint], ['$85', '$1,535', '$300', '$565 left after bills and savings']);
+  assert.equal(totals({ ...f, a: ['1600', '100'] })!.hint, '$35 short this month');
+  assert.equal(totals({ ...f, a: ['1600', '100'] })!.over, true);
+  assert.match(formText(g), /^Income: 2400\nSavings: 300$/m);
+  assert.equal(totals(make('home', ['', ''], [[]]))!.bar, 0);
+  const old = withText(make('home', ['2400', ''], [[['', 'Rent', '', '10']]]));
+  assert.deepEqual(readForm({ ...old.form, a: ['2400'] }, old.body)!.a, ['2400', ''], 'one saved before savings still opens');
 });
 
 const bill = (total: string, tax: string, tip: string, rows: string[][], how = '') => make('split', [total, tax, tip, how, '', '', ''], [rows]);
@@ -165,7 +173,7 @@ test('something that is not an amount counts as nothing, and stays in the text',
 });
 
 test('the text reads well and starts with the totals', () => {
-  assert.equal(formText(make('home', [''], [[['x', 'Rent', 'Jan 1', '1450'], ['', 'Water', '', ''], ['', '', '', '']]], 'Call the landlord')),
+  assert.equal(formText(make('home', ['', ''], [[['x', 'Rent', 'Jan 1', '1450'], ['', 'Water', '', ''], ['', '', '', '']]], 'Call the landlord')),
     'Still to pay: $0\nPaid: $1,450\nAll bills: $1,450\n\n- [x] Rent, due Jan 1: $1,450\n- [ ] Water\n\nCall the landlord');
   assert.equal(formText(make('itinerary', ['Coast', ''], [[['9:30 am', 'Train', 'Seat 14'], ['', 'Walk', '']], [['', '', '']], [['', '', 'Pack'], ['8 pm', '', '']]])),
     'Where: Coast\n\nDay 1\n- 9:30 am: Train (Seat 14)\n- Walk\n\nDay 3\n- Pack\n- 8 pm');
@@ -204,7 +212,7 @@ test('boxes that do not match the text are ignored', () => {
 test('damaged boxes are repaired to the right shape', () => {
   const { form, body } = newForm('home');
   const got = readForm({ ...form, a: null, g: [[[true, 5, 'Jan 1'], 'no', ['', 'ok', '', '1', 'extra']], [['x']]], notes: 7 }, body)!;
-  assert.deepEqual([got.a, got.g, got.notes], [[''], [[['x', '', 'Jan 1', ''], ['', '', '', ''], ['', 'ok', '', '1']]], '']);
+  assert.deepEqual([got.a, got.g, got.notes], [['', ''], [[['x', '', 'Jan 1', ''], ['', '', '', ''], ['', 'ok', '', '1']]], '']);
   assert.deepEqual(readForm({ ...form, g: 'x' }, body)!.g, [[]]);
 });
 

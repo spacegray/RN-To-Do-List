@@ -262,6 +262,15 @@ test('isTakenId knows an ID that belongs to another account from other failures'
   assert.equal(isTakenId(null), false);
 });
 
+test('a note keeps its folder on the way up and down', () => {
+  const row = noteToRow(note({ folder: 'travel' }), 'user');
+  assert.equal(row.folder, 'travel');
+  assert.equal(rowToNote(row).item.folder, 'travel');
+  assert.equal(rowToNote({ ...row, folder: 'recipes' }).item.folder, 'recipes', 'one from a newer version stays');
+  assert.equal(rowToNote({ ...row, folder: undefined }).item.folder, null);
+  assert.equal(noteToRow(note({ folder: 'x'.repeat(41) }), 'user').folder, null, 'the database would refuse it');
+});
+
 test('a template goes up and comes back with its boxes, and an outdated one is left behind', () => {
   const made = newForm('trip');
   const n = note({ ...made });

@@ -14,6 +14,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { sortedNotes, useNotes, type Note } from '../store/notes';
 import { readForm, TEMPLATES } from '../lib/noteForm';
+import { folderCounts, folderName, FOLDERS } from '../lib/folders';
 import { formatDue } from '../lib/parseTask';
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -30,7 +31,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
           <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
           {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
         </View>
-        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{when}</Text>
+        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{when}</Text>
         {note.calc ? (
           <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
             {note.calc.slice(-3).map((l, i) => (
@@ -60,14 +61,16 @@ export function NotesScreen() {
   const onFooterScroll = useFooterScroll();
   const { notes, open } = useNotes(useShallow((s) => ({ notes: s.notes, open: s.open })));
   const [q, setQ] = usePersistentState('notes.search', '');
+  const [folder, setFolder] = usePersistentState('notes.folder', '');
+  const counts = useMemo(() => folderCounts(notes), [notes]);
   const firstRef = useTourTarget("notes.first");
 
   const list = useMemo(() => {
-    const sorted = sortedNotes(notes);
+    const sorted = sortedNotes(folder ? notes.filter((n) => n.folder === folder) : notes);
     const needle = fold(q.trim());
     if (!needle) return sorted;
     return sorted.filter((n) => fold([n.title, n.body, ...(n.calc ?? []).map((l) => `${l.expr} ${l.result}`)].join(' ')).includes(needle));
-  }, [notes, q]);
+  }, [notes, q, folder]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -87,11 +90,25 @@ export function NotesScreen() {
             {notes.length ? (
               <ExportButton what="note" id={null} label="Export all notes" size={48} />
             ) : null}
-            <Bouncy ref={useTourTarget('notes.new')} onPress={pickNewNote} accessibilityRole="button" accessibilityLabel="New note"
+            <Bouncy ref={useTourTarget('notes.new')} onPress={() => pickNewNote(folder || null)} accessibilityRole="button" accessibilityLabel="New note"
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
               <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
             </Bouncy>
           </View>
+
+          {/* folders: they scroll sideways when they don't fit */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
+            {[['', 'All'] as const, ...FOLDERS].map(([id, name]) => {
+              const on = folder === id;
+              const n = id ? counts[id] ?? 0 : notes.length;
+              return (
+                <Bouncy key={id} onPress={() => setFolder(id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${name}, ${n} ${n === 1 ? 'note' : 'notes'}`}
+                  style={[styles.folder, { borderColor: c.edge, backgroundColor: on ? c.tab : c.card }]}>
+                  <Text style={[styles.folderText, { color: on ? c.onTab : c.ink }]}>{name} {n}</Text>
+                </Bouncy>
+              );
+            })}
+          </ScrollView>
 
           <View ref={useTourTarget('notes.list')} style={{ minHeight: 80 }}>
             {list.map((n, i) => (
@@ -99,9 +116,9 @@ export function NotesScreen() {
             ))}
             {list.length === 0 ? (
               <View style={[styles.empty, { borderColor: c.muted }]}>
-                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : 'No notes yet'}</Text>
+                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
                 <Text style={[type.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>
-                  {q ? 'Try another word.' : 'Write one, or save a calculation from Calc.'}
+                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : 'Write one, or save a calculation from Calc.'}
                 </Text>
               </View>
             ) : null}
@@ -118,6 +135,9 @@ const styles = StyleSheet.create({
   search: { flex: 1, minWidth: 0, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   newBtn: { height: 48, paddingHorizontal: 18, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   newText: { fontFamily: font.black, fontSize: 15 },
+  folders: { flexGrow: 0, marginBottom: 14, marginRight: -20 },
+  folder: { minHeight: 44, justifyContent: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12 },
+  folderText: { fontFamily: font.bold, fontSize: 14, lineHeight: 19 },
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 8 },

@@ -10,8 +10,9 @@ import { useNotes } from '../store/notes';
 
 /* "+ New": a blank note, or one of the templates. */
 
-const usePicker = create<{ open: boolean }>()(() => ({ open: false }));
-export const pickNewNote = () => usePicker.setState({ open: true });
+const usePicker = create<{ open: boolean; folder: string | null }>()(() => ({ open: false, folder: null }));
+/** With a folder open, the new note goes in it; otherwise a template goes where it belongs. */
+export const pickNewNote = (folder: string | null = null) => usePicker.setState({ open: true, folder });
 const close = () => usePicker.setState({ open: false });
 
 const ICONS = { trip: Suitcase, basic: Receipt, home: House, split: Bill, itinerary: Place };
@@ -28,12 +29,13 @@ function Choices() {
       </View>
     </Bouncy>
   );
+  const folder = usePicker((s) => s.folder);
   const { create: make } = useNotes.getState();
   return (
     <SheetFrame title="New note" onClose={close}>
-      {row('Blank note', 'Plain ruled paper', Page, [c.paper, c.ink], () => make())}
+      {row('Blank note', 'Plain ruled paper', Page, [c.paper, c.ink], () => make({ folder }))}
       <Text accessibilityRole="header" style={[styles.or, { color: c.ink }]}>Or start from a template</Text>
-      {KINDS.map((k) => row(TEMPLATES[k].name, TEMPLATES[k].say, ICONS[k], colors[k], () => make({ title: TEMPLATES[k].title(new Date()), ...newForm(k) })))}
+      {KINDS.map((k) => row(TEMPLATES[k].name, TEMPLATES[k].say, ICONS[k], colors[k], () => make({ title: TEMPLATES[k].title(new Date()), folder: folder ?? TEMPLATES[k].folder, ...newForm(k) })))}
     </SheetFrame>
   );
 }

@@ -9,6 +9,7 @@ import { LockedPanel, lockAndClose } from './NoteLock';
 import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import { NoteFormBody } from './NoteFormBody';
+import { NoteMeta } from './NoteMeta';
 import { readForm, withText } from '../lib/noteForm';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
@@ -101,7 +102,7 @@ export function NoteEditor({ id }: { id: string }) {
             editable={!shut}
             onSubmitEditing={() => bodyRef.current?.focusEnd()}
             ref={titleRef}
-            style={[type.title, styles.title, { color: c.ink }, web]}
+            style={[type.title, styles.title, { color: c.ink }, form && [styles.titleBox, { borderColor: c.edge, backgroundColor: c.card }], web]}
           />
   );
 
@@ -157,7 +158,7 @@ export function NoteEditor({ id }: { id: string }) {
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
                 <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
               </Bouncy>
-              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : canLock() ? 'Pin, lock or delete' : 'Pin or delete'} aria-expanded={more}
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : canLock() ? 'Folder, pin, lock or delete' : 'Folder, pin or delete'} aria-expanded={more}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
                 <Dots size={18} color={more ? c.onTab : c.ink} />
               </Bouncy>
@@ -170,7 +171,9 @@ export function NoteEditor({ id }: { id: string }) {
           </View>
 
           {phone && more && !full && !shut ? <View style={styles.top}>{actions}</View> : null}
-          {shut || (full && !phone) ? null : title}
+          {shut || (full && !phone) ? null : form ? <><Text style={[styles.titleLabel, { color: c.muted }]}>Title</Text>{title}</> : title}
+          {/* a plain note on a phone keeps the room for writing: these wait behind the dots */}
+          {shut || full || (phone && !form && !more) ? null : <NoteMeta note={note} />}
           {note.locked && !shut && !full ? (
             <View style={[styles.open, { borderColor: c.edge, backgroundColor: c.lime }]}>
               <Text style={[styles.smallText, { color: c.onLime, flex: 1 }]}>Unlocked for now</Text>
@@ -247,6 +250,8 @@ const styles = StyleSheet.create({
   lockNow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   icon: { width: 44, height: 44, borderRadius: 22, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   title: { paddingVertical: 8, fontSize: 28, lineHeight: 34 },
+  titleLabel: { fontFamily: font.bold, fontSize: 13, lineHeight: 18 },
+  titleBox: { height: 50, borderWidth: stroke, borderRadius: 13, paddingHorizontal: 11, paddingVertical: 0, fontSize: 22, lineHeight: 28, marginTop: 4, marginBottom: 8 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 8 },
   calcHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 22 },

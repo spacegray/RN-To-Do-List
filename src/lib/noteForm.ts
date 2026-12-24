@@ -11,6 +11,7 @@
 
 import { payLink, payWay } from './payWays.ts';
 import { US_AVERAGE } from './salesTax.ts';
+import type { FolderId } from './folders.ts';
 import { fingerprint, type FormatLine, type NoteFormat } from './noteFormat.ts';
 
 export const KINDS = ['trip', 'basic', 'home', 'split', 'itinerary'] as const;
@@ -23,32 +24,32 @@ export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; note
 type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean };
 export type Column = Box & { check?: boolean };
 type Template = {
-  name: string; say: string; title: (now: Date) => string;
+  name: string; say: string; /** where a new one goes */ folder: FolderId; title: (now: Date) => string;
   about: Box[]; cols: Column[]; start: Row[]; /** what "+ Add" adds */ line: string;
 };
 
 const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'long' });
 export const TEMPLATES: Record<Kind, Template> = {
   trip: {
-    name: 'Trip budget', say: 'Planned and spent, side by side', title: () => 'Trip budget',
+    name: 'Trip budget', say: 'Planned and spent, side by side', folder: 'travel', title: () => 'Trip budget',
     about: [{ label: 'Budget', money: true }, { label: 'Days', money: true }],
     cols: [{ label: 'What' }, { label: 'Planned', money: true }, { label: 'Spent', money: true }],
     start: [['Flights', '', ''], ['Place to stay', '', ''], ['Food', '', ''], ['Getting around', '', ''], ['Things to do', '', '']], line: 'a line',
   },
   basic: {
-    name: 'Basic expenses', say: 'What, when and how much', title: (d) => `${month(d)} expenses`,
+    name: 'Basic expenses', say: 'What, when and how much', folder: 'finance', title: (d) => `${month(d)} expenses`,
     about: [{ label: 'Spending limit (optional)', money: true }],
     cols: [{ label: 'Date' }, { label: 'What' }, { label: 'Amount', money: true }],
     start: [['', '', ''], ['', '', ''], ['', '', '']], line: 'a line',
   },
   home: {
-    name: 'Home expenses', say: 'Monthly bills to tick off', title: (d) => `Home: ${month(d)}`,
-    about: [{ label: 'Money for bills (optional)', money: true }],
+    name: 'Home expenses', say: 'Income, bills to tick off and savings', folder: 'finance', title: (d) => `Home: ${month(d)}`,
+    about: [{ label: 'Income', money: true }, { label: 'Savings', money: true }],
     cols: [{ label: 'Paid', check: true }, { label: 'Bill' }, { label: 'Due' }, { label: 'Amount', money: true }],
     start: ['Rent', 'Electricity', 'Water', 'Internet', 'Groceries'].map((b) => ['', b, '', '']), line: 'a bill',
   },
   split: {
-    name: 'Split a bill', say: 'Who pays what, with tax and tip', title: () => 'Split bill',
+    name: 'Split a bill', say: 'Who pays what, with tax and tip', folder: 'finance', title: () => 'Split bill',
     // in the order of SPLIT
     about: [
       { label: 'Total ($)', money: true }, { label: 'Sales tax (%)', money: true, first: String(US_AVERAGE) }, { label: 'Tip (%)', money: true },
@@ -58,7 +59,7 @@ export const TEMPLATES: Record<Kind, Template> = {
     start: [['Me', ''], ['', '']], line: 'a person',
   },
   itinerary: {
-    name: 'Trip itinerary', say: 'Each day, hour by hour', title: () => 'Trip itinerary',
+    name: 'Trip itinerary', say: 'Each day, hour by hour', folder: 'travel', title: () => 'Trip itinerary',
     about: [{ label: 'Where' }, { label: 'Dates' }],
     cols: [{ label: 'Time' }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }],
     start: [['', '', '']], line: 'a plan',
@@ -151,9 +152,13 @@ export function totals(f: NoteForm): Totals | null {
   if (f.k === 'home') {
     const all = sum(rows, 3);
     const paid = sum(rows.filter((r) => r[0]), 3);
+    // savings aren't a bill: they never count as something to pay, only in what's left of the income
+    const saving = Math.max(0, cents(f.a[1] ?? ''));
+    const left = top - all - saving;
     return {
-      label: 'Still to pay', value: money(all - paid), over: top > 0 && all > top, bar: part(paid, all), pairs: [['Paid', money(paid)], ['All bills', money(all)]],
-      hint: top <= 0 ? '' : all > top ? `${money(all - top)} short this month` : `${money(top - all)} left after bills`,
+      label: 'Still to pay', value: money(all - paid), over: top > 0 && left < 0, bar: part(paid, all),
+      pairs: [['Paid', money(paid)], ['All bills', money(all)], ...(saving ? [['Savings', money(saving)] as [string, string]] : [])],
+      hint: top <= 0 ? '' : left < 0 ? `${money(-left)} short this month` : `${money(left)} left after bills${saving ? ' and savings' : ''}`,
     };
   }
   if (f.k === 'split') return splitTotals(f);
