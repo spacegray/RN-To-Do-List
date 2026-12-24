@@ -1,6 +1,7 @@
 import { CALENDAR_SCOPE } from './googleCalendar.ts';
 import { SEND_SCOPE } from './calendarSend.ts';
 import { googleClientId, loadGoogle } from './googleSignIn';
+import { isOffered } from './calendarOffer.ts';
 
 /*
  * Web only: permission to read calendar events, asked for with Google's own popup and only when someone taps Connect.
@@ -15,8 +16,10 @@ type OAuth = {
 };
 const oauth = () => (globalThis as unknown as { google?: { accounts?: { oauth2?: OAuth } } }).google?.accounts?.oauth2;
 
+function storage() { try { return window.localStorage; } catch { return null; } }
 /** Off until the Google project is set up for it (docs/PHASE-1.md), so nobody meets a button that can't work. */
-export const calendarOffered = process.env.EXPO_OS === 'web' && !!googleClientId && process.env.EXPO_PUBLIC_GOOGLE_CALENDAR === 'on';
+export const calendarOffered = process.env.EXPO_OS === 'web' && typeof window !== 'undefined' && !!googleClientId
+  && isOffered(process.env.EXPO_PUBLIC_GOOGLE_CALENDAR, window.location?.search ?? '', storage());
 
 export type Permission = { token: string; until: number; /** may also send tasks */ send: boolean };
 export type Refusal = 'closed' | 'blocked' | 'declined' | 'failed';

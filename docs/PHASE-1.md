@@ -316,13 +316,14 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 
 ## Turning on Google Calendar
 
-The code is built and stays hidden until `EXPO_PUBLIC_GOOGLE_CALENDAR` is `on`. The weather needs no setup.
+The code is built. Who sees it is set by `EXPO_PUBLIC_GOOGLE_CALENDAR`: empty hides it, `on` shows it to everyone, and `review` shows it only in a browser that has opened `https://planandfigure.com/?calendar=review` (`?calendar=off` hides it again). `review` is for Google's reviewers and the video: until Google approves the app, 100 people in total can connect. The weather needs no setup.
 
 - [x] (Done Dec 24, 2026) Google Cloud → APIs & Services → Library: enable the **Google Calendar API** in the same project as sign-in.
 - [ ] Google Auth Platform → Data Access → Add or remove scopes: add `https://www.googleapis.com/auth/calendar.events.readonly` and `https://www.googleapis.com/auth/calendar.app.created` (sending tasks), then **Update** and **Save**. The page was still empty when checked on Dec 24, 2026.
 - [x] (Dec 24, 2026) Connect a real calendar from the app on this computer. Its address, `http://localhost:8092`, and `http://localhost` are both listed on the web client. **Events showed up.**
-- [ ] Send tasks to a real Google account from the app on this computer (Calendar settings → Send my tasks). Tested so far with a stand-in for Google only.
-- [ ] After Google approves the scope: Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `on`, then deploy.
+- [x] (Done Dec 24, 2026) Send tasks to a real Google account from the app on this computer. **The Plan & Figure calendar and its tasks showed up.**
+- [ ] Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `review`, then deploy.
+- [ ] After Google approves both scopes: change it to `on`, then deploy.
 - [ ] Connect a real calendar on the live site. Preview links can't: Google only answers the addresses listed on the client.
 - [ ] Submit both scopes for Google's review: a reason for each, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.
 
