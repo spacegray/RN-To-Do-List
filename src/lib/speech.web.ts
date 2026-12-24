@@ -22,7 +22,10 @@ const PROBLEM: Record<string, SpeechProblem | null> = {
   'not-allowed': 'blocked', 'service-not-allowed': 'blocked', 'audio-capture': 'blocked', 'no-speech': 'nothing', network: 'offline', aborted: null,
 };
 
-let current: { stop: () => void } | null = null;
+let current: { stop: () => void; drop: () => void } | null = null;
+
+/** Stops listening at once; words still on their way are ignored. */
+export function hush() { current?.drop(); }
 
 export function listen({ onText, onEnd }: SpeechHandlers): { stop: () => void } {
   current?.stop(); // one microphone at a time
@@ -42,7 +45,7 @@ export function listen({ onText, onEnd }: SpeechHandlers): { stop: () => void } 
   r.onresult = (e) => { if (!over) onText(readResults(Array.from(e.results, (x) => ({ final: x.isFinal, text: x[0].transcript })))); };
   r.onerror = (e) => { problem = e.error in PROBLEM ? PROBLEM[e.error] : 'failed'; };
   r.onend = end;
-  const self = { stop: () => { r.stop(); setTimeout(end, 1200); } }; // some browsers never report the end
+  const self = { stop: () => { r.stop(); setTimeout(end, 1200); }, drop: () => { end(); r.abort(); } }; // some browsers never report the end
   current = self;
   try { r.start(); } catch { problem = 'failed'; setTimeout(end, 0); }
   return self;

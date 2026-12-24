@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
 import { AccountButton, AppTools, Header, IconButton, MoreButton, ToolTray, TrayAction, HomeKey } from '../components/Header';
 import { MicButton } from '../components/MicButton';
-import { appendSpoken } from '../lib/speechText';
+import { useDictation } from '../lib/useDictation';
 import { ExportButton, SaveButton } from '../components/ExportSheet';
 import { openPlan, undated } from '../components/PlanSheet';
 import { openExport } from '../store/exporting';
@@ -116,14 +116,22 @@ function NewLine({ onAdd, onClose }: { onAdd: (typed: string) => void; onClose: 
   const [text, setText] = useState('');
   const field = useRef<TextInputInstance>(null);
   const skip = useRef(false); // Escape throws the words away, though it blurs the field too
-  const add = () => { if (text.trim()) { onAdd(text); setText(''); } };
+  const wrap = useRef<HostInstance>(null);
+  const add = (typed = text) => { talk.drop(); if (typed.trim()) { onAdd(typed); setText(''); } };
+  /** the microphone is part of the line: only going somewhere else counts as leaving */
+  const inside = () => !!field.current?.isFocused() || (Platform.OS === 'web' && !!(wrap.current as unknown as HTMLElement | null)?.contains(document.activeElement));
+  // spoken words become a task when the talking stops, and the next line is ready
+  const talk = useDictation(text, setText, (said) => {
+    if (said.trim()) { onAdd(said); setText(''); }
+    if (inside() || Platform.OS !== 'web' || document.activeElement === document.body) field.current?.focus(); else onClose();
+  });
   return (
-    <View style={[styles.newLine, { borderColor: c.violet, backgroundColor: c.card }]}>
+    <View ref={wrap} style={[styles.newLine, { borderColor: c.violet, backgroundColor: c.card }]}>
       <View style={[styles.newBox, { borderColor: c.muted }]} aria-hidden />
       <TextInput
         ref={field}
         value={text}
-        onChangeText={setText}
+        onChangeText={(v) => { talk.drop(); setText(v); }}
         autoFocus
         placeholder="New task"
         placeholderTextColor={c.muted}
@@ -132,15 +140,19 @@ function NewLine({ onAdd, onClose }: { onAdd: (typed: string) => void; onClose: 
         submitBehavior="submit"
         blurOnSubmit={false}
         onSubmitEditing={() => { if (!text.trim()) { onClose(); return; } add(); requestAnimationFrame(() => field.current?.focus()); }}
-        onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') { skip.current = true; onClose(); } }}
+        onKeyPress={(e) => { if (e.nativeEvent.key === 'Escape') { skip.current = true; talk.drop(); onClose(); } }}
         // the web blurs a field just after Enter, and it's back a moment later: only close if it stays away
         onBlur={() => setTimeout(() => {
-          if (skip.current || field.current?.isFocused()) return;
+          if (skip.current || talk.listening() || inside()) return;
           add();
           onClose();
         }, 80)}
         style={[type.entry, { flex: 1, minWidth: 0, color: c.ink, paddingVertical: 8 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
       />
+      {/* pressing it must not take the focus, or the empty line would close first */}
+      <View {...(Platform.OS === 'web' ? ({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object) : {})}>
+        <MicButton label="Speak a new task" size={40} {...talk.mic} />
+      </View>
     </View>
   );
 }
@@ -199,8 +211,6 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const pieces = whole ? [text.trim()] : split;
   const [focused, setFocused] = useState(false);
   const composer = useRef<TextInputInstance>(null);
-  /** what was in the field when the microphone was tapped; spoken words go after it */
-  const spokenAfter = useRef('');
   const preview = pieces.length === 1 ? parseTask(pieces[0]) : null;
   // "Keep as typed": save the words as written, without the date read from them (resets once the field is empty)
   const [asTyped, setAsTyped] = useState(false);
@@ -262,7 +272,15 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     }
   };
 
+  // On the full page, spoken words become a task when the talking stops, ready for the next one. In the add box they wait,
+  // so they can be fixed first.
+  const talk = useDictation(text, setText, (said) => {
+    if (!full || !said.trim()) return;
+    tell(place(splitTasks(said)), said, { undo: () => setText(said) });
+    setText('');
+  });
   const submit = (parts = pieces) => {
+    talk.drop(); // or the words just saved would come back
     const made = place(parts, { asTyped: keepTyped && parts === pieces });
     // stay in the field, so items can go in one after another (the + button would otherwise take the focus, and
     // the web blurs a field just after Enter)
@@ -438,6 +456,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             onChangeText={(v) => {
               // typing the next item closes the last message, which sits where the split preview appears
               if (!text && v && useUI.getState().toast) useUI.getState().hideToast();
+              talk.drop();
               setText(v);
             }}
             onSubmitEditing={() => submit()}
@@ -640,7 +659,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             scrollEventThrottle={32}
             onContentSizeChange={(_, h) => {
               setLines(Math.ceil(h / RULE) + 1);
-              if (full && focused) scroller.current?.scrollToEnd({ animated: true }); // keep the line being written in view
+              if (full && (focused || talk.listening())) scroller.current?.scrollToEnd({ animated: true }); // keep the line being written in view
             }}
           >
             <View style={[styles.lines, { pointerEvents: 'none' }]} aria-hidden>
@@ -689,8 +708,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             {full ? (<>
               <View style={styles.writeLine}>
                 {input}
-                <MicButton label="Speak a task" size={38} onStart={() => { spokenAfter.current = text; }}
-              onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
+                <MicButton label="Speak a task" size={38} {...talk.mic} />
                 {text.trim() ? (
                   <Bouncy accessibilityRole="button" accessibilityLabel="Add task" onPress={() => submit()} style={[styles.lineAdd, { backgroundColor: c.coral, borderColor: c.edge }]}>
                     <Text style={[styles.chipText, { color: c.onCoral }]}>Enter ↵</Text>
@@ -714,8 +732,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
         {typedAs}
         <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: hardShadow(3, c.edge) }]}>
           {input}
-          <MicButton label="Speak a task" size={46} onStart={() => { spokenAfter.current = text; }}
-              onText={({ settled, guess }) => setText(appendSpoken(spokenAfter.current, appendSpoken(settled, guess)))} />
+          <MicButton label="Speak a task" size={46} {...talk.mic} />
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel="Add task"

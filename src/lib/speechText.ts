@@ -11,3 +11,18 @@ export function appendSpoken(written: string, spoken: string): string {
   if (!spoken) return written;
   return !written || /\s$/.test(written) ? written + spoken : `${written} ${spoken}`;
 }
+
+/** One field's dictation. `hear` and `finish` give the field's whole text, or null once it was dropped. */
+export function dictation(hush: () => void) {
+  let before = '';
+  let now = '';
+  let on = false;
+  return {
+    listening: () => on,
+    start: (written: string) => { before = now = written; on = true; },
+    hear: ({ settled, guess }: { settled: string; guess: string }) => (on ? (now = appendSpoken(before, appendSpoken(settled, guess))) : null),
+    finish: () => { if (!on) return null; on = false; return now; },
+    /** ends it at once and ignores words still on their way */
+    drop: () => { if (on) { on = false; hush(); } },
+  };
+}

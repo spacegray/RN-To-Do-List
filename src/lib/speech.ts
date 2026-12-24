@@ -7,4 +7,6 @@ export type SpeechHandlers = {
   onEnd: (problem: SpeechProblem | null) => void;
 };
 export const canListen = false;
+/** Stops listening at once; words still on their way are ignored. */
+export function hush() {}
 export function listen(_h: SpeechHandlers): { stop: () => void } { return { stop: () => {} }; }

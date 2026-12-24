@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
 import { CalendarExtrasLine, DayForecast, EventChip, EventDot, EventRow, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
 import { MicButton } from './MicButton';
-import { appendSpoken } from '../lib/speechText';
+import { useDictation } from '../lib/useDictation';
 import { CalendarIcon, Chevron, Close, Dots, Expand } from './Icons';
 import { ListDot } from './Shelf';
 import { useTheme } from '../theme/useTheme';
@@ -246,10 +246,11 @@ function DayBar({ day, tasks, events, color, onOpen }: { day: number; tasks: Tas
   const c = useTheme();
   const current = useLists(selectCurrent);
   const [text, setText] = useState('');
-  const before = useRef(''); // what was typed when the microphone was tapped
+  const talk = useDictation(text, setText);
   const bits = commaPieces(text); // commas stay in one task unless asked
   const add = (pieces = splitTasks(text)) => {
     if (!current) return;
+    talk.drop();
     // read times and words like "5pm" against that day; anything without a time is due at 9 am
     const made = useTasks.getState().addMany(pieces, current.id, { now: new Date(startOfDay(day)), due: (p) => p ?? dueOnDay(day, null, false) });
     if (!made.length) return;
@@ -298,11 +299,11 @@ function DayBar({ day, tasks, events, color, onOpen }: { day: number; tasks: Tas
         </Pressable>
       ))}
       <View style={[styles.row, { gap: 6, marginTop: 8 }]}>
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => add()} blurOnSubmit={false} submitBehavior="submit"
+        <TextInput value={text} onChangeText={(v) => { talk.drop(); setText(v); }} onSubmitEditing={() => add()} blurOnSubmit={false} submitBehavior="submit"
           placeholder={`Add for ${new Date(day).toLocaleDateString('en-US', { weekday: 'long' })}…`} placeholderTextColor="#6E6B78"
           accessibilityLabel={`New task due ${dayName(day)}`}
           style={[styles.dayInput, { borderColor: c.edge }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
-        <MicButton label={`Speak a task for ${dayName(day)}`} size={42} onStart={() => { before.current = text; }} onText={({ settled, guess }) => setText(appendSpoken(before.current, appendSpoken(settled, guess)))} />
+        <MicButton label={`Speak a task for ${dayName(day)}`} size={42} {...talk.mic} />
         <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={() => add()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: round(42) }]}>
           <Text style={[styles.plus, { color: c.onCoral }]}>+</Text>
         </Bouncy>
