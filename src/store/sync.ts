@@ -17,7 +17,7 @@ import { scheduleReminder } from '../lib/reminders';
 import type { Database, Json } from '../lib/database.types';
 import {
   applyPull, classifyFailure, dropUntouchedSamples, isRefusedRow, isTakenId, isUntouchedSample, claimFor, keepListDevice, keepNoteDevice, keepTaskDevice,
-  afterRow, listToRow, markSent, noteToRow, planPush, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
+  afterRow, listToRow, markSent, fillNote, noteToRow, planPush, rekeyForNewAccount, rekeyUnsent, foldCarriedLists, retryDelay, rowToList, rowToNote, rowToTask, taskToRow,
   type Incoming, type LocalNote, type LocalTask, type Sent,
 } from '../lib/sync';
 import { foldStarter, type TaskList } from '../lib/lists';
@@ -83,21 +83,22 @@ export const useSync = create<SyncState>()(
       unsaved: null,
     }),
     persisted('sync', {
-      version: 4,
+      version: 5,
       partialize: ({ userId, firstDone, sent, cursor, after, settingsChangedAt, settingsSentAt }) =>
         ({ userId, firstDone, sent, cursor, after, settingsChangedAt, settingsSentAt }),
       // v2: lists sync too (their sent records and cursor start empty, so every list is pulled once)
       // v3: pulls could skip rows saved at the same moment as a page boundary; start the cursors over so anything
       //     missed comes down once (pulling a row already here changes nothing)
       // v4: firstDone; devices that already synced have finished their first round
+      // v5: photos in notes; pull the notes again, in case an older version of the app left some out
       migrate: (saved, from) => {
         const v = (saved ?? {}) as Partial<Pick<SyncState, 'userId' | 'firstDone' | 'sent' | 'cursor' | 'after' | 'settingsChangedAt' | 'settingsSentAt'>>;
         return {
           userId: v.userId ?? null,
           firstDone: v.firstDone ?? v.userId != null,
           sent: { lists: v.sent?.lists ?? {}, tasks: v.sent?.tasks ?? {}, notes: v.sent?.notes ?? {} },
-          cursor: from < 3 ? { lists: EPOCH, tasks: EPOCH, notes: EPOCH } : { lists: v.cursor?.lists ?? EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: v.cursor?.notes ?? EPOCH },
-          after: from < 3 ? { lists: null, tasks: null, notes: null } : { lists: v.after?.lists ?? null, tasks: v.after?.tasks ?? null, notes: v.after?.notes ?? null },
+          cursor: from < 3 ? { lists: EPOCH, tasks: EPOCH, notes: EPOCH } : { lists: v.cursor?.lists ?? EPOCH, tasks: v.cursor?.tasks ?? EPOCH, notes: from < 5 ? EPOCH : v.cursor?.notes ?? EPOCH },
+          after: from < 3 ? { lists: null, tasks: null, notes: null } : { lists: v.after?.lists ?? null, tasks: v.after?.tasks ?? null, notes: from < 5 ? null : v.after?.notes ?? null },
           settingsChangedAt: v.settingsChangedAt ?? 0,
           settingsSentAt: v.settingsSentAt ?? 0,
         };
@@ -184,7 +185,7 @@ function claim(userId: string): boolean {
 const COLS: Record<Table, string> = {
   lists: 'id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at, server_updated_at',
   tasks: 'id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at, server_updated_at',
-  notes: 'id, title, body, format, form, folder, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
+  notes: 'id, title, body, format, form, folder, photos, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at, server_updated_at',
 };
 
 /** Thrown when the signed-in account changes while a round is running: stop without applying anything else. */
@@ -230,7 +231,7 @@ async function pullTable(table: Table, userId: string): Promise<{ live: number; 
         .map((t) => ({ id: t.id, kind: 'task' as const, title: 'Task due', body: t.title, at: t.due! })));
     } else {
       const incoming = rows.map((r) => rowToNote(r as never)) as Incoming<LocalNote>[];
-      const r = applyPull(useNotes.getState().notes as LocalNote[], incoming, sent.notes, keepNoteDevice);
+      const r = applyPull(useNotes.getState().notes as LocalNote[], incoming, sent.notes, keepNoteDevice, fillNote);
       if (r.items !== useNotes.getState().notes) useNotes.setState({ notes: r.items as Note[] });
       useSync.setState((s) => ({ sent: { ...s.sent, notes: r.sent } }));
       added += r.added.length;

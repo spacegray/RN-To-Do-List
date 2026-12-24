@@ -33,7 +33,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
           <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
           {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
         </View>
-        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{when}</Text>
+        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{note.photos?.length ? `${note.photos.length === 1 ? '1 photo' : `${note.photos.length} photos`} · ` : ''}{when}</Text>
         {note.calc ? (
           <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
             {note.calc.slice(-3).map((l, i) => (

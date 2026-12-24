@@ -43,6 +43,7 @@
     <tr><td>Your email address</td><td>When you create an account</td><td>To sign you in and send sign-in codes</td></tr>
     <tr><td>Your name and profile photo</td><td>Only if you sign in with Google (or GitHub, when offered)</td><td>To show who's signed in. You can change the name in the app</td></tr>
     <tr><td>What you create: lists, tasks, notes, calculator tapes, reminder times, and settings such as theme and colours</td><td>When you're signed in</td><td>To keep it in sync across your devices</td></tr>
+    <tr><td>Photos you add to notes, with their captions</td><td>Only when you're signed in and add one</td><td>To show them in your note on your devices</td></tr>
     <tr><td>Email reminders: which tasks, how long before, and your time zone</td><td>Only when you turn on "Email me" for a task</td><td>To send you that reminder. The email contains the task's name, its list and when it's due</td></tr>
     <tr><td>Sign-in records: time, IP address and browser type</td><td>When you sign in</td><td>Kept by our database provider for security and to stop abuse</td></tr>
     <tr><td>Basic request logs: IP address and pages loaded</td><td>When you visit the site</td><td>Kept briefly by our hosting provider to run and protect the site</td></tr>
@@ -50,6 +51,8 @@
   <p>In the demo, without an account, Plan &amp; Figure saves everything in your browser's or phone's own storage, and none of what you create leaves your device, unless you use voice typing (see section 4). If you then sign in, we ask whether to add it to your account. Signing out clears your account's lists, tasks, notes, calculations and colors from the device; they stay in your account. We don't use advertising or tracking cookies, and we don't run analytics.</p>
 
   <p><strong>Locked notes.</strong> When you lock a note, its text is encrypted on your device with your notes password before it's saved or synced. We store only the encrypted copy, and we never receive the password or your recovery code, so we can't read the note or reset the password. The note's title, dates and reminder time are not encrypted. If the note was synced before you locked it, our provider's backups can still hold the earlier text until they expire.</p>
+
+  <p><strong>Photos in notes.</strong> Before a photo leaves your device, it's shrunk and saved as a new picture, which removes hidden details such as where and when it was taken. It's stored as a private file. The app shows it through a long link that is only given to you when you're signed in; anyone you pass that link to could open it until the photo is deleted. Photos are not encrypted like locked notes, so a note with photos can't be locked.</p>
 
   <h2>3. Google sign-in</h2>
   <p>If you choose "Continue with Google", Google shares your name, email address and profile photo with Plan &amp; Figure, and nothing else: no contacts, no files, no calendar. Connecting Google Calendar is a separate choice, described next. We use them only to create and show your account. We don't use Google data for advertising, don't sell it, and don't use it to train AI models. Opening Plan &amp; Figure while you're signed out loads Google's sign-in button, so Google can see that request. You can remove Plan &amp; Figure's access at any time from your Google Account.</p>
@@ -61,6 +64,7 @@
   <ul>
     <li><strong>Supabase</strong>: database, sign-in, and sign-in emails. Servers in the United States (Ohio).</li>
     <li><strong>Resend</strong>: delivers our emails (sign-in codes and the reminders you ask for), so it handles your email address and what the email says.</li>
+    <li><strong>Cloudinary</strong>: stores and delivers the photos you add to notes. Photos go straight from your device to Cloudinary, so it sees your IP address as any website does.</li>
     <li><strong>Vercel</strong>: hosts the website.</li>
     <li><strong>Frankfurter</strong> (frankfurter.dev): publishes the exchange rates. When you open the currency converter, your device asks it for the day's rates, so it sees your IP address as any website does. The amounts and currencies you convert are never sent.</li>
     <li><strong>Open-Meteo</strong> (open-meteo.com): only if you turn on the weather. Your device asks it for the forecast, so it sees your IP address as any website does, and the place you chose or your location, rounded to about 10 km. If you search for a place, it gets what you typed. The place stays on your device, and signing out removes it.</li>
@@ -71,7 +75,7 @@
   <p>We don't sell your personal information or share it for advertising. We would only disclose it if the law requires us to.</p>
 
   <h2>5. How long we keep it</h2>
-  <p>We keep your account and what you create for as long as you have an account. When you delete a task, list or note, it's removed from your devices right away and permanently erased from our database after 30 days (so a mistake can be undone, and other devices can catch up). When you delete your account, it's erased with everything in it 7 days later (by the nightly clean-up after that). Until then, signing back in lets you keep it.</p>
+  <p>We keep your account and what you create for as long as you have an account. When you delete a task, list or note, it's removed from your devices right away and permanently erased from our database after 30 days (so a mistake can be undone, and other devices can catch up). A photo you take out of a note is deleted from storage within about three days, and the photos in a deleted note within about three days of the note being erased. The same goes for photos in a deleted account. When you delete your account, it's erased with everything in it 7 days later (by the nightly clean-up after that). Until then, signing back in lets you keep it.</p>
 
   <h2>6. Your choices and rights</h2>
   <ul>

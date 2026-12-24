@@ -28,7 +28,7 @@ export async function accountCounts(): Promise<{ lists: number; tasks: number; n
   } catch { return null; }
 }
 
-const noteOut = (n: LocalNote): ExportNote => ({ title: n.title, body: n.body, format: n.format, form: n.form, folder: n.folder, calc: n.calc, locked: !!n.locked, reminder: n.reminder, pinned: n.pinned, createdAt: n.createdAt, changedAt: n.changedAt });
+const noteOut = (n: LocalNote): ExportNote => ({ title: n.title, body: n.body, format: n.format, form: n.form, folder: n.folder, photos: n.photos, calc: n.calc, locked: !!n.locked, reminder: n.reminder, pinned: n.pinned, createdAt: n.createdAt, changedAt: n.changedAt });
 
 /** Everything to download: from the account when signed in, otherwise from this device. */
 export async function gatherExport(): Promise<ExportData> {
@@ -40,7 +40,7 @@ export async function gatherExport(): Promise<ExportData> {
     const [lists, tasks, notes, settings] = await Promise.all([
       readAllById((id) => after(db.from('lists').select('id, name, color, emoji, kind, position, sort_mode, archived_at, created_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
       readAllById((id) => after(db.from('tasks').select('id, list_id, position, title, done, due_at, tag, priority, created_at, completed_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
-      readAllById((id) => after(db.from('notes').select('id, title, body, format, form, folder, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
+      readAllById((id) => after(db.from('notes').select('id, title, body, format, form, folder, photos, locked, calc, reminder_at, pinned, created_at, updated_at, deleted_at').is('deleted_at', null), id).order('id').limit(PAGE)),
       db.from('settings').select('prefs').limit(1).then((r) => { if (r.error) throw r.error; return r.data ?? []; }),
     ]);
     return buildExport({

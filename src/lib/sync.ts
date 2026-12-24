@@ -12,6 +12,7 @@ import { formatToSend, readFormat, type NoteFormat } from './noteFormat.ts';
 import { readForm, type NoteForm } from './noteForm.ts';
 import { readFolder } from './folders.ts';
 import { readLocked, type Locked } from './noteLock.ts';
+import { readPhotos, type Photo } from './photos.ts';
 
 export type Sent = Record<string, number>;
 
@@ -77,6 +78,8 @@ export function applyPull<T extends Syncable>(
   incoming: Incoming<T>[],
   sent: Sent,
   keepDevice: (remote: T, local: T | undefined) => T,
+  /** the same version, but the local copy was saved by an app that didn't know about something in it: the fuller copy */
+  fill?: (remote: T, local: T) => T | null,
 ): { items: T[]; sent: Sent; added: T[]; changed: T[]; removed: string[] } {
   const byId = new Map(local.map((i) => [i.id, i]));
   const next = { ...sent };
@@ -107,6 +110,8 @@ export function applyPull<T extends Syncable>(
       next[remote.id] = remote.changedAt;
     } else if (remote.changedAt === mine.changedAt) {
       next[remote.id] = remote.changedAt;
+      const fuller = fill?.(remote, mine);
+      if (fuller) { byId.set(remote.id, fuller); changed.push(fuller); }
     }
     // otherwise the local copy is newer and will be sent next
   }
@@ -211,16 +216,16 @@ export const keepListDevice = (remote: TaskList, local: TaskList | undefined): T
 export type CalcLine = { expr: string; result: string };
 export type LocalNote = Syncable & {
   title: string; body: string; format?: NoteFormat | null; calc: CalcLine[] | null; reminder: number | null; pinned: boolean;
-  updatedAt: number; notifId: string | null; fired: boolean; sample?: boolean; locked?: Locked | null; form?: NoteForm | null; folder?: string | null;
+  updatedAt: number; notifId: string | null; fired: boolean; sample?: boolean; locked?: Locked | null; form?: NoteForm | null; folder?: string | null; photos?: Photo[] | null;
 };
 export type NoteRow = {
   id: string; user_id: string; title: string; body: string; format: NoteFormat | null; calc: CalcLine[] | null; reminder_at: string | null;
-  pinned: boolean; created_at: string; updated_at: string; deleted_at: string | null; locked?: Locked | null; form?: NoteForm | null; folder?: string | null;
+  pinned: boolean; created_at: string; updated_at: string; deleted_at: string | null; locked?: Locked | null; form?: NoteForm | null; folder?: string | null; photos?: Photo[] | null;
 };
 
 export const noteToRow = (n: LocalNote, userId: string): NoteRow => ({
   id: n.id, user_id: userId, title: clip(n.title, 500), body: clip(n.body, 100000), format: formatToSend(n.format, clip(n.body, 100000)), calc: n.calc,
-  reminder_at: iso(n.reminder), pinned: n.pinned, created_at: iso(n.createdAt)!, updated_at: iso(n.changedAt)!, deleted_at: null, locked: n.locked ?? null, form: readForm(n.form, clip(n.body, 100000)), folder: readFolder(n.folder),
+  reminder_at: iso(n.reminder), pinned: n.pinned, created_at: iso(n.createdAt)!, updated_at: iso(n.changedAt)!, deleted_at: null, locked: n.locked ?? null, form: readForm(n.form, clip(n.body, 100000)), folder: readFolder(n.folder), photos: readPhotos(n.photos),
 });
 
 export const rowToNote = (r: Omit<NoteRow, 'user_id'>, now = Date.now()): Incoming<LocalNote> => {
@@ -229,7 +234,7 @@ export const rowToNote = (r: Omit<NoteRow, 'user_id'>, now = Date.now()): Incomi
   return {
     deleted: r.deleted_at != null,
     item: {
-      id: r.id, title: r.title, body: r.body, format: readFormat(r.format, r.body), calc: Array.isArray(r.calc) ? r.calc : null, reminder, pinned: r.pinned, locked: readLocked(r.locked), form: readForm(r.form, r.body), folder: readFolder(r.folder),
+      id: r.id, title: r.title, body: r.body, format: readFormat(r.format, r.body), calc: Array.isArray(r.calc) ? r.calc : null, reminder, pinned: r.pinned, locked: readLocked(r.locked), form: readForm(r.form, r.body), folder: readFolder(r.folder), photos: readPhotos(r.photos),
       createdAt: ms(r.created_at)!, changedAt, updatedAt: changedAt,
       notifId: null, fired: reminder != null && reminder <= now,
     },
@@ -253,10 +258,14 @@ export function keepNoteDevice(remote: LocalNote, local: LocalNote | undefined):
     notifId: same ? local.notifId : null,
     fired: same ? local.fired : remote.fired,
     // pinning elsewhere shouldn't reshuffle by "last edited"; only real edits move a note up
-    updatedAt: local.title === remote.title && local.body === remote.body && sameFormat(local, remote) && local.locked?.d === remote.locked?.d ? local.updatedAt : remote.updatedAt,
+    updatedAt: local.title === remote.title && local.body === remote.body && sameFormat(local, remote) && local.locked?.d === remote.locked?.d && JSON.stringify(readPhotos(local.photos)) === JSON.stringify(readPhotos(remote.photos)) ? local.updatedAt : remote.updatedAt,
     sample: local.sample,
   };
 }
+
+/** A note pulled before this app knew about photos gets them back, instead of its next edit wiping them. */
+export const fillNote = (remote: LocalNote, local: LocalNote): LocalNote | null =>
+  remote.photos?.length && local.photos === undefined ? { ...local, photos: remote.photos } : null;
 
 // ---- Sync status -------------------------------------------------------------------------------------------------
 

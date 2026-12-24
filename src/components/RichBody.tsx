@@ -7,6 +7,7 @@ import { useEscape } from '../lib/useEscape';
 import { useTheme } from '../theme/useTheme';
 import { font, noteInk, stroke } from '../theme/tokens';
 import { MicButton } from './MicButton';
+import { FramedPhoto } from './NotePhotos';
 import { canListen } from '../lib/speech';
 import { AlignIcon, BackIcon, HighlighterIcon } from './Icons';
 import { LINE, ruled, type NoteBodyProps } from './PlainBody';
@@ -18,7 +19,7 @@ type Menu = 'size' | 'tone' | 'hilite' | 'align';
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 const signature = (body: string, format: unknown) => `${JSON.stringify(format ?? null)}\n${body}`;
 
-export default function RichBody({ body, format, onChange, placeholder, phone, ref }: NoteBodyProps) {
+export default function RichBody({ body, format, onChange, placeholder, phone, id, photos, ref }: NoteBodyProps) {
   const c = useTheme();
   const ink = noteInk[c.mode];
   const host = useRef<HTMLDivElement>(null);
@@ -185,7 +186,14 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
     <div style={{ ...vars, display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 }}>
       <style>{css()}</style>
       {phone ? null : bar}
-      <div ref={host} className="note-page" style={ruled(c.rule) as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) editor?.commands.focus('end'); }} />
+      <div className="note-page" style={ruled(c.rule) as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) editor?.commands.focus('end'); }}>
+        {/* wide pages: the text runs beside them; phones: one under the other, above the text. Full-width ones
+            come first, or they'd push the text away from the others. */}
+        {photos?.map((p, i) => ({ p, i })).sort((x, y) => Number(y.p.frame === 'full') - Number(x.p.frame === 'full')).map(({ p, i }) => (
+          <div key={p.id} className={p.frame === 'full' ? 'note-photo note-photo-full' : 'note-photo'}><FramedPhoto note={id} photo={p} index={i} width="100%" /></div>
+        ))}
+        <div ref={host} className="note-host" />
+      </div>
       {phone ? bar : null}
     </div>
   );
@@ -194,6 +202,10 @@ export default function RichBody({ body, format, onChange, placeholder, phone, r
 /** worked out while drawing, so the fonts are the look's */
 const css = () => `
 .note-page { flex: 1 1 0; min-height: ${LINE * 3}px; overflow-y: auto; cursor: text; }
+.note-host { min-height: 100%; }
+.note-photo { float: right; clear: right; width: 240px; margin: 4px 6px 18px 22px; }
+.note-photo-full { float: none; clear: both; width: auto; margin: 0 0 18px; }
+@media (max-width: 599px) { .note-photo { float: none; width: min(240px, 76%); margin: 4px auto 18px; } .note-photo-full { width: auto; margin: 0 0 18px; } }
 .note-text { outline: none; min-height: 100%; box-sizing: border-box; color: var(--ink); font: 18px/${LINE}px ${font.medium}; overflow-wrap: anywhere; }
 .note-text ::selection { background: color-mix(in srgb, var(--focus) 24%, transparent); }
 .note-text p { margin: 0; min-height: ${LINE}px; }

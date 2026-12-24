@@ -11,6 +11,7 @@ import { resetPersonal, useUI } from './ui';
 import { forgetKeys } from './vault';
 import { clearGoogleCalendar } from './googleCalendar';
 import { clearWeather } from './weather';
+import { clearPhotos } from './photos';
 
 /*
  * What's on this device belongs to one account, or to the demo. Signing out empties it, so the next person never sees
@@ -40,6 +41,7 @@ export function clearDevice() {
   useUI.setState(resetPersonal());
   clearGoogleCalendar();
   clearWeather();
+  clearPhotos();
   if (web) { try { window.localStorage.setItem(CLEARED, `${Date.now()}.${Math.random()}`); } catch { /* storage blocked */ } }
   flushPersisted();
 }

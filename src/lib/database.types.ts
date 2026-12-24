@@ -67,14 +67,28 @@ export type Database = {
                   ]
                 },"notes": {
                   Row: {
-                    "body": string,"calc": Json | null,"created_at": string,"deleted_at": string | null,"folder": string | null,"form": Json | null,"format": Json | null,"id": string,"locked": Json | null,"pinned": boolean,"reminder_at": string | null,"server_updated_at": string,"title": string,"updated_at": string,"user_id": string
+                    "body": string,"calc": Json | null,"created_at": string,"deleted_at": string | null,"folder": string | null,"form": Json | null,"format": Json | null,"id": string,"locked": Json | null,"photos": Json | null,"pinned": boolean,"reminder_at": string | null,"server_updated_at": string,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"photos"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"photos"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"photo_files": {
+                  Row: {
+                    "created_at": string,"id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -141,6 +155,9 @@ isOneToOne: false
               "due_at": string,"email": string,"list_name": string,"send_at": string,"task_id": string,"title": string,"tz": string
             }[]
                            },
+"claim_photo":
+{ Args: { "p_id": string,"p_user": string }; Returns: string
+                           },
 "due_email_reminders":
 { Args: Record<PropertyKey, never>; Returns: {
               "due_at": string,"email": string,"list_name": string,"send_at": string,"task_id": string,"title": string,"tz": string,"user_id": string
@@ -149,7 +166,13 @@ isOneToOne: false
 "finish_email_reminder":
 { Args: { "p_send_at": string,"p_task": string }; Returns: undefined
                            },
+"forget_photos":
+{ Args: { "p_ids": (string)[] }; Returns: undefined
+                           },
 "kick_email_reminders":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"kick_photo_cleanup":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "purge_deleted":
@@ -166,6 +189,11 @@ isOneToOne: false
                            },
 "set_user_role":
 { Args: { "new_role": Database["public"]['Enums']["app_role"],"target": string }; Returns: undefined
+                           },
+"unused_photos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"user_id": string
+            }[]
                            }
           }
           Enums: {

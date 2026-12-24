@@ -449,7 +449,9 @@
 
   "functions": {
     // called by the database with its own shared secret, not by signed-in people
-    "send-reminders": { "verify_jwt": false }
+    "send-reminders": { "verify_jwt": false },
+    // checks who is asking itself, and is also called by the nightly clear-up
+    "photos": { "verify_jwt": false }
   },
   "edge_runtime": {
     "enabled": true,

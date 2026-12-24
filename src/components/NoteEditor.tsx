@@ -4,12 +4,14 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Bouncy } from './Bouncy';
-import { Bell, Collapse, Dots, Expand, Lock, Pin, Trash } from './Icons';
+import { Bell, Collapse, Dots, Expand, Lock, PhotoIcon, Pin, Trash } from './Icons';
 import { LockedPanel, lockAndClose } from './NoteLock';
 import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import { NoteFormBody } from './NoteFormBody';
 import { NoteMeta } from './NoteMeta';
+import { AddingPhotos, PhotoRow, usePhotoDrop } from './NotePhotos';
+import { canPhoto, pickPhotos, usePhotos } from '../store/photos';
 import { readForm, withText } from '../lib/noteForm';
 import type { NoteBodyHandle } from './PlainBody';
 import { useTheme } from '../theme/useTheme';
@@ -65,7 +67,9 @@ export function NoteEditor({ id }: { id: string }) {
     return () => clearTimeout(t);
   }, [id]);
 
-  const close = () => { pruneEmpty(id); open(null); };
+  // a photo on its way keeps an otherwise empty note
+  const close = () => { if (!usePhotos.getState().adding[id]) pruneEmpty(id); open(null); };
+  usePhotoDrop(id, !!note && !note.locked);
 
   // full screen: nothing but the page and its formatting bar
   const [full, setFull] = useState(false);
@@ -83,6 +87,7 @@ export function NoteEditor({ id }: { id: string }) {
   const text = secret && note.locked ? secret : note;
   const lock = () => {
     if (note.locked) { void removeLock(id).then((ok) => ok && showToast({ message: 'Lock removed' })); return; }
+    if (note.photos?.length || usePhotos.getState().adding[id]) { showToast({ message: "Photos can't be locked yet. Remove them from this note first." }); return; }
     if (passwordFor(useNotes.getState().notes, useVault.getState().open) === 'open') void lockAndClose(id);
     else useVault.setState({ locking: id });
   };
@@ -127,6 +132,7 @@ export function NoteEditor({ id }: { id: string }) {
       style={[alone ? styles.icon : styles.third, { borderColor: c.edge, backgroundColor: fill }]}>{icon}</Bouncy>
   );
   const actions = (<>
+            {canPhoto && !note.locked ? act('Add a photo', () => pickPhotos(id), <PhotoIcon size={20} color={c.ink} />, c.card) : null}
             {act(note.pinned ? 'Unpin note' : 'Pin note', () => togglePin(id), <Pin size={20} color={note.pinned ? c.inverseInk : c.ink} />, note.pinned ? c.ink : c.card, note.pinned)}
             {canLock() ? act(note.locked ? 'Remove the lock' : 'Lock note', lock, <Lock size={20} open={!!note.locked} color={note.locked ? c.onPink : c.ink} />, note.locked ? c.pink : c.card) : null}
             {act('Delete note', erase, <Trash size={20} color={c.danger} />, c.card)}
@@ -159,7 +165,7 @@ export function NoteEditor({ id }: { id: string }) {
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: note.reminder ? c.lime : remind ? c.tab : c.card }]}>
                 <Bell size={18} color={note.reminder ? c.onLime : remind ? c.onTab : c.ink} />
               </Bouncy>
-              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : canLock() ? 'Folder, pin, lock or delete' : 'Folder, pin or delete'} aria-expanded={more}
+              <Bouncy onPress={() => setMore(!more)} accessibilityRole="button" accessibilityLabel={more ? 'Hide note actions' : `Folder, ${canPhoto && !note.locked ? 'photo, ' : ''}pin, ${canLock() ? 'lock ' : ''}or delete`} aria-expanded={more}
                 style={[styles.icon, { borderColor: c.edge, backgroundColor: more ? c.tab : c.card }]}>
                 <Dots size={18} color={more ? c.onTab : c.ink} />
               </Bouncy>
@@ -183,6 +189,7 @@ export function NoteEditor({ id }: { id: string }) {
               </Bouncy>
             </View>
           ) : null}
+          <AddingPhotos note={id} />
           {text.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
               <View style={styles.calcHead}>
@@ -201,10 +208,12 @@ export function NoteEditor({ id }: { id: string }) {
             </View>
           ) : null}
           {shut ? <LockedPanel id={id} title={note.title} /> : form ? (
-            <NoteFormBody form={form} phone={phone} beside={full && width >= 860}
+            <NoteFormBody form={form} photos={<PhotoRow note={id} photos={note.photos} />} phone={phone} beside={full && width >= 860}
               onChange={(f) => { const patch = { ...withText(f), format: null }; if (note.locked) edit(id, patch); else update(id, patch); }} />
           ) : <NoteBody
             ref={bodyRef}
+            id={id}
+            photos={note.photos}
             body={text.body}
             format={text.format}
             onChange={(patch) => (note.locked ? edit(id, patch) : update(id, patch))}

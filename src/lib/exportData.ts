@@ -6,10 +6,11 @@
 import { noteMarkdown, readFormat, type NoteFormat } from './noteFormat.ts';
 import { readForm, type NoteForm } from './noteForm.ts';
 import { folderName } from './folders.ts';
+import type { Photo } from './photos.ts';
 
 export type ExportTask = { title: string; done: boolean; due: number | null; priority: string; tag: string | null; createdAt: number; completedAt: number | null };
 export type ExportList = { name: string; color: string; kind: string; saved: boolean; tasks: ExportTask[] };
-export type ExportNote = { title: string; body: string; format?: NoteFormat | null; form?: NoteForm | null; folder?: string | null; /** locked: its text isn't in the file */ locked?: boolean; calc: { expr: string; result: string }[] | null; reminder: number | null; pinned: boolean; createdAt: number; changedAt: number };
+export type ExportNote = { title: string; body: string; format?: NoteFormat | null; form?: NoteForm | null; folder?: string | null; photos?: Photo[] | null; /** locked: its text isn't in the file */ locked?: boolean; calc: { expr: string; result: string }[] | null; reminder: number | null; pinned: boolean; createdAt: number; changedAt: number };
 export const LOCKED_LINE = 'This note is locked. Open it in Plan & Figure to read it.';
 export type ExportData = {
   exported: number;
@@ -64,7 +65,7 @@ export function toJSON(d: ExportData): string {
       ...l,
       tasks: l.tasks.map((t) => ({ title: t.title, done: t.done, due: iso(t.due), priority: t.priority, tag: t.tag, added: iso(t.createdAt), completed: iso(t.completedAt) })),
     })),
-    notes: d.notes.map((n) => ({ title: n.title, body: n.body, format: readFormat(n.format, n.body), calc: n.calc, ...(readForm(n.form, n.body) ? { form: readForm(n.form, n.body) } : null), ...(n.folder ? { folder: n.folder } : null), ...(n.locked ? { locked: true } : null), reminder: iso(n.reminder), pinned: n.pinned, created: iso(n.createdAt), edited: iso(n.changedAt) })),
+    notes: d.notes.map((n) => ({ title: n.title, body: n.body, format: readFormat(n.format, n.body), calc: n.calc, ...(readForm(n.form, n.body) ? { form: readForm(n.form, n.body) } : null), ...(n.folder ? { folder: n.folder } : null), ...(n.photos?.length ? { photos: n.photos.map((p) => ({ id: p.id, width: p.w, height: p.h, caption: p.caption ?? null })) } : null), ...(n.locked ? { locked: true } : null), reminder: iso(n.reminder), pinned: n.pinned, created: iso(n.createdAt), edited: iso(n.changedAt) })),
   }, null, 2);
 }
 
@@ -86,6 +87,7 @@ export function toMarkdown(d: ExportData): string {
     for (const n of d.notes) {
       out.push(`### ${n.title || 'Untitled'}${n.pinned ? ' 📌' : ''}`, '');
       if (n.folder) out.push(`Folder: ${folderName(n.folder)}`, '');
+      if (n.photos?.length) out.push(`_${n.photos.length === 1 ? '1 photo' : `${n.photos.length} photos`}, not in this file: open the note in the app to see ${n.photos.length === 1 ? 'it' : 'them'}_`, '');
       if (n.locked) out.push(`_${LOCKED_LINE}_`, '');
       if (n.body) out.push(noteMarkdown(n.body, n.format), '');
       if (n.calc?.length) { for (const c of n.calc) out.push(`    ${c.expr} = ${c.result}`); out.push(''); }

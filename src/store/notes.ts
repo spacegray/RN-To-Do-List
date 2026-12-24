@@ -7,6 +7,7 @@ import type { TapeLine } from '../lib/calc';
 import type { NoteFormat } from '../lib/noteFormat';
 import type { NoteForm } from '../lib/noteForm';
 import type { Locked } from '../lib/noteLock';
+import { readPhotos, type Photo } from '../lib/photos';
 import { cancelReminder, scheduleReminder } from '../lib/reminders';
 
 export type Note = {
@@ -17,6 +18,8 @@ export type Note = {
   format?: NoteFormat | null;
   /** made from a template: what's in its boxes (see lib/noteForm); `body` holds the same as text */
   form?: NoteForm | null;
+  /** its photos (see lib/photos); the files are kept elsewhere */
+  photos?: Photo[] | null;
   /** the folder it's in (see lib/folders); none when empty */
   folder?: string | null;
   calc: TapeLine[] | null; // a saved result (one line) or a full tape
@@ -43,6 +46,8 @@ type NotesState = {
   update: (id: string, patch: Partial<Pick<Note, 'title' | 'body' | 'format' | 'form'>>) => void;
   togglePin: (id: string) => void;
   setFolder: (id: string, folder: string | null) => void;
+  setPhotos: (id: string, photos: Photo[]) => void;
+  addPhoto: (id: string, photo: Photo) => void;
   setReminder: (id: string, at: number | null) => void;
   remove: (id: string) => void;
   undoRemove: () => void;
@@ -91,6 +96,9 @@ export const useNotes = create<NotesState>()(
 
       setFolder: (id, folder) => set((s) => ({ notes: s.notes.map((n) => (n.id === id && (n.folder ?? null) !== folder ? { ...n, folder, changedAt: Date.now() } : n)) })),
 
+      setPhotos: (id, photos) => set((s) => ({ notes: s.notes.map((n) => (n.id === id && !n.locked ? { ...n, photos: readPhotos(photos), updatedAt: Date.now(), changedAt: Date.now() } : n)) })),
+      addPhoto: (id, photo) => { const n = get().notes.find((x) => x.id === id); if (n) get().setPhotos(id, [...(n.photos ?? []), photo]); },
+
       setReminder: (id, at) => {
         const note = get().notes.find((n) => n.id === id);
         if (!note) return;
@@ -123,7 +131,7 @@ export const useNotes = create<NotesState>()(
         const n = get().notes.find((x) => x.id === id);
         // a template nobody typed in counts as empty too
         const untouched = !!n?.form && n.updatedAt === n.createdAt && !n.pinned;
-        if (n && (untouched || (!n.title.trim() && !n.body.trim() && !n.calc)) && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
+        if (n && (untouched || (!n.title.trim() && !n.body.trim() && !n.calc)) && !n.photos?.length && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
       },
     }),
     persisted('notes', {

@@ -323,3 +323,13 @@ The code is built and stays hidden until `EXPO_PUBLIC_GOOGLE_CALENDAR` is `on`. 
 - [ ] Vercel → Environment Variables (Production): `EXPO_PUBLIC_GOOGLE_CALENDAR` = `on`, then deploy.
 - [ ] Connect a real calendar on the live site. Preview links can't: Google only answers the addresses listed on the client.
 - [ ] Submit the scope for Google's review: a reason for it, a short video, and the privacy page. Until it passes, people see an "unverified app" warning when they connect, and Google limits how many can.
+
+## Turning on photos
+
+Built and tested on this computer with a stand-in for Cloudinary. In this order:
+
+- [ ] Supabase → Edge Functions → Secrets, typed in by the owner: `CLOUDINARY_CLOUD` (the cloud name), `CLOUDINARY_KEY` and `CLOUDINARY_SECRET`, from the Plan & Figure Cloudinary account (Settings → API Keys). Never the client-work account.
+- [ ] Deploy the `photos` function (no JWT check: it checks who is asking itself).
+- [ ] Apply `20261224120000_note_photos.sql` to the live database **before** deploying the app. Without the `photos` column, syncing notes fails for everyone who is signed in. The nightly clear-up reuses the reminder sender's Vault secrets.
+- [ ] Private preview: add, enlarge, caption and remove a real photo, on a computer and an iPhone.
+- [ ] Deploy the app. Set the privacy page's date to that day.

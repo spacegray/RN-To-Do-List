@@ -5,6 +5,7 @@ import { appendSpoken } from '../lib/speechText';
 import { font } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import type { NoteFormat } from '../lib/noteFormat';
+import type { Photo } from '../lib/photos';
 
 export type NoteBodyHandle = { /** cursor after the last character */ focusEnd: () => void; /** put words where the cursor is */ insert: (text: string) => void };
 export type NoteBodyProps = {
@@ -14,6 +15,9 @@ export type NoteBodyProps = {
   placeholder: string;
   /** phones: the formatting bar sits under the text, by the keyboard; elsewhere above it */
   phone: boolean;
+  /** the note this is, and its photos */
+  id: string;
+  photos?: Photo[] | null;
   ref?: Ref<NoteBodyHandle>;
 };
 

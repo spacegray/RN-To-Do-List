@@ -36,7 +36,8 @@ function TotalsBox({ t }: { t: Totals }) {
   );
 }
 
-export function NoteFormBody({ form, onChange, phone, beside }: {
+export function NoteFormBody({ form, photos, onChange, phone, beside }: {
+  /** the note's photos, above the boxes */ photos?: ReactNode;
   form: NoteForm; onChange: (f: NoteForm) => void; phone: boolean; /** room for the totals beside the boxes */ beside: boolean;
 }) {
   const c = useTheme();
@@ -199,6 +200,7 @@ export function NoteFormBody({ form, onChange, phone, beside }: {
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      {photos}
       {beside && sums ? (
         <View style={styles.beside}>
           <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}</View>

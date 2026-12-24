@@ -12,6 +12,16 @@ export function Pencil({ size = 16, color }: P) {
   );
 }
 
+/** A picture with a sun and hills. */
+export function PhotoIcon({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5v-11A2.5 2.5 0 0 1 6 4zM4 17l4.8-4.8a1.5 1.5 0 0 1 2.1 0L18 19.5M14.5 15.5l1.4-1.4a1.5 1.5 0 0 1 2.1 0l2 2" />
+      <Circle cx={15.5} cy={8.7} r={1.4} />
+    </Svg>
+  );
+}
+
 export function Trash({ size = 16, color }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
