@@ -305,7 +305,7 @@ Built and tested locally on the `mobile-toolbars` branch. Until these steps are 
 - [x] (Done Dec 23, 2026) Deploy the `send-reminders` function (no JWT check: it has its own secret). `REMINDERS_SECRET` is set. It answers 503 until `RESEND_API_KEY` is added.
 - [x] (Done Dec 23, 2026) Function secrets: `REMINDERS_SECRET` (random) and `RESEND_API_KEY` (a sending-only Resend key for `planandfigure.com`, typed into the Supabase dashboard by its owner).
 - [x] (Done Dec 23, 2026) Vault secrets: `reminders_url` (`https://vyuacpvdltolbeqzemiu.supabase.co/functions/v1/send-reminders`) and `reminders_secret` (the same random value).
-- [ ] Send one to yourself: a task due in a few minutes, "Email me" set to when it's due.
+- [x] Send one to yourself: a task due in a few minutes, "Email me" set to when it's due. **Tested Dec 23, 2026:** the email arrived one second after the due time.
 
 ### Locked notes and templates: before they go live
 
