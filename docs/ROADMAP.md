@@ -68,7 +68,7 @@ features that lean on them. Anything that changes the look gets a mockup first.
 | Connect Claude, GPT or Gemini | 🟡 | Already planned in [phase 6](#phase-6-ai), with an API key or OpenRouter. Needs encrypted key storage first |
 | Outlook and Teams calendar | 🟡 | Already planned in [phase 4](#phase-4-calendar), after Google Calendar |
 | Slack | 🟡 | New. Start with "save a Slack message as a task". Needs its own Slack app and sign-in |
-| Documents tab in the bottom bar, to keep and edit documents | 🔴 | New (Dec 2026). A fourth tab beside Tasks, Calc and Notes. For now, Docs on the home page opens saved template sheets. Start with a mockup: what counts as a document (longer writing, saved templates, uploaded files), and how it shares the Finance, Travel and Personal folders with Notes. Writing can reuse the notes editor. Uploads such as PDF or Word need private storage, size limits and a way to delete them with the account. The bar needs a check on small phones with four tabs |
+| Documents tab in the bottom bar, to keep and edit documents | 🔴 | New (Dec 2026). A fourth tab beside Tasks, Calc and Notes. For now, Docs on the home page opens saved template sheets. Start with a mockup: what counts as a document (longer writing, saved templates, uploaded files), and how it shares the Finance, Travel and Personal folders with Notes. Writing can reuse the notes editor. Uploads such as PDF or Word need private storage, size limits and a way to delete them with the account. The bar needs a check on small phones with four tabs **Mocked up Dec 23, 2026:** writing, saved sheets and uploads together, four tabs on phones |
 | My desk: a themed office with your own photos and keepsakes | 🔴 | Themes: mid-century modern, futuristic, posh, home, studio, 80s high-rise. Theme art lives in Cloudinary. People's own photos need private storage, size limits and a way to delete them with the account. Start with a mockup of one theme |
 
 ### Now: small fixes
@@ -145,7 +145,7 @@ this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work
 | Multiple task lists, moving tasks, the shelf | — | Moved to [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3) |
 | Smart order (overdue, due soon, priority), with pinning and reset | 🟢 / 🟡 | **Built:** Smart / Mine toggle, drag to reorder (mouse and touch), drag onto a shelf list to move |
 | Folders for notes | 🟢 | |
-| Location on tasks and notes, with "Open in Maps" | 🟢 | Mapbox or OpenStreetMap search |
+| Location on tasks and notes, with "Open in Maps" | 🟢 | Mapbox or OpenStreetMap search **Mocked up Dec 23, 2026** with travel times: pick drive, walk or bike on an event with a place, see when to leave, and add "Leave by" to Tasks. Mapbox is the pick. Free each month (checked Dec 23, 2026): 100,000 directions, 100,000 address lookups, 50,000 map views. Needs a Mapbox account, a key limited to our addresses, map credits on screen and a privacy page section |
 | Recycle bin (30 days) | 🟢 | |
 | Recurring tasks and subtasks | 🟡 | |
 | Search and a ⌘K command palette | 🟡 | |
@@ -155,7 +155,7 @@ this is mostly app work. One small migration adds `color`, `emoji`, `kind` (work
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Date, time and weather widget | 🟢 | Open-Meteo (free, no key) |
+| Date, time and weather widget | 🟢 | Open-Meteo (free, no key) **Mocked up Dec 23, 2026** in the week and trip views. Free for non-commercial use only, under 10,000 calls a day; ads or a paid plan would need Open-Meteo's paid plan. Credit Open-Meteo on screen |
 | Voice input button | — | Moved to [Next](#next-lists-the-shelf-and-voice-pulled-forward-from-phases-2-and-3) |
 | Celebration when a real list is finished | 🟢 | At least 3 tasks, list at least about an hour old, done over time; follows the stimulation setting |
 | Quotes (motivational and satirical), daily horoscope | 🟢 | Curated set + ZenQuotes; horoscope generated once a day per sign |
@@ -193,7 +193,7 @@ the device is too slow (the app checks frame rate and falls back to a plain chec
 | Feature | Ease | Notes |
 |---|---|---|
 | Calendar view of tasks with due dates | 🟢 | **Built:** month and week views, mini month on the shelf, week agenda panel, add a task on a picked day |
-| See Google Calendar events next to tasks (read-only) | 🟡 | **Mocked up Dec 1, 2026.** Opt-in "Connect calendar" button, separate from Google sign-in. Reads the next few weeks of events in the browser (Google Identity Services token client, `calendar.events.readonly`); events stay on the device and are never stored in Supabase. Shown as outlined blocks in the month and week views and the week agenda; clicking one offers "Make it a task". Read-only; a Reconnect button when Google's one-hour access runs out. Needs: Calendar API enabled in Google Cloud, the scope added to the consent screen, test users listed. Sensitive scope: Google's review (demo video, privacy policy section) before it's open to everyone. Privacy policy and terms get a Google Calendar section |
+| See Google Calendar events next to tasks (read-only) | 🟡 | **Mocked up Dec 1, 2026.** Opt-in "Connect calendar" button, separate from Google sign-in. Reads the next few weeks of events in the browser (Google Identity Services token client, `calendar.events.readonly`); events stay on the device and are never stored in Supabase. Shown as outlined blocks in the month and week views and the week agenda; clicking one offers "Make it a task". Read-only; a Reconnect button when Google's one-hour access runs out. Needs: Calendar API enabled in Google Cloud, the scope added to the consent screen, test users listed. Sensitive scope: Google's review (demo video, privacy policy section) before it's open to everyone. Privacy policy and terms get a Google Calendar section Mocked up again Dec 23, 2026 with weather and travel times |
 | Suggested lists from upcoming events | 🟢 | Built-in rules, nothing sent to an AI service: trip → "Packing list", dinner or party → "Groceries", birthday → "Gift ideas", appointment → a "Bring insurance card" task the day before. Card with Add list / Not now; dismissed suggestions don't come back. AI suggestions later (phase 6) |
 | Import a calendar file | 🟢 | **Asked for Dec 2026.** Upload an `.ics` file from any calendar; pick which events become tasks |
 | Subscribe to a calendar link | 🟡 | **Asked for Dec 2026.** Paste a private `.ics` link (Google, Outlook and iCloud all offer one) and it refreshes on a schedule. Works without Google's review, so it could ship before the Google connection. The link is a secret: store it encrypted, fetch it on the server, and block internal addresses |
