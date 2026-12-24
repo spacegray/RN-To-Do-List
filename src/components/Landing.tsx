@@ -21,7 +21,8 @@ import { startDemo } from '../store/account';
 import { contrast } from '../theme/accents';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { googleClientId } from '../lib/googleSignIn';
-import { openLegal } from '../lib/legal';
+import { SITE } from '../lib/legal';
+import { linkProps } from './Links';
 import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
 
 /* Landing view: an ombre (Oat by default, picked in the color panel) full of the app's orbs, a giant "Plan / & Figure." title, a small
@@ -298,9 +299,9 @@ export function Landing() {
                 </Bouncy>
                 <Text style={[styles.fine, { color: fg, textAlign: wide ? 'left' : 'center' }]}>
                   The demo stays on this device until you make an account. By continuing you agree to the{' '}
-                  <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={styles.fineLink}>Terms</Text>
+                  <Text {...linkProps(`${SITE}/terms`)} style={styles.fineLink}>Terms</Text>
                   {' '}and{' '}
-                  <Text accessibilityRole="link" onPress={() => openLegal('privacy')} style={styles.fineLink}>Privacy Policy</Text>.
+                  <Text {...linkProps(`${SITE}/privacy`)} style={styles.fineLink}>Privacy Policy</Text>.
                 </Text>
               </Animated.View>
             )}
