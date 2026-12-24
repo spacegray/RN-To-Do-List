@@ -12,6 +12,15 @@ export function Pencil({ size = 16, color }: P) {
   );
 }
 
+/** Two arrows chasing each other: get the newest. */
+export function SyncIcon({ size = 16, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M20 5v5h-5M4 19v-5h5M19.2 10A7.6 7.6 0 0 0 5.6 8M4.8 14a7.6 7.6 0 0 0 13.6 2" />
+    </Svg>
+  );
+}
+
 /** A picture with a sun and hills. */
 export function PhotoIcon({ size = 18, color }: P) {
   return (

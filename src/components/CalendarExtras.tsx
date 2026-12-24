@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
-import { SkyIcon } from './Icons';
+import { SkyIcon, SyncIcon } from './Icons';
 import { linkProps } from './Links';
 import { SheetFrame, TextLink } from './Shelf';
 import { useTheme } from '../theme/useTheme';
@@ -116,6 +116,30 @@ export function CalendarExtrasLine() {
       </Bouncy>
       {place ? <Credit place={place} /> : null}
     </View>
+  );
+}
+/** On the calendar's toolbar: connects Google Calendar the first time, then gets the newest events. Hidden until it's offered. */
+export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean }) {
+  const c = useTheme();
+  const { source, busy } = useGoogleCalendar();
+  const on = source === 'google';
+  // Google's window has to open right on the tap, so its script is fetched before, and only for people who've connected
+  useEffect(() => { if (calendarOffered && on) void loadGoogle(); }, [on]);
+  if (!calendarOffered) return null;
+  const sync = async () => {
+    if (!on) { openSetup(); return; }
+    const before = useGoogleCalendar.getState().fetchedAt;
+    await useGoogleCalendar.getState().connect();
+    const { problem, fetchedAt, events } = useGoogleCalendar.getState();
+    if (problem) useUI.getState().showToast({ message: problem });
+    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}` });
+  };
+  return (
+    <Bouncy accessibilityRole="button" accessibilityLabel={busy ? 'Syncing Google Calendar' : on ? 'Sync Google Calendar' : 'Sync with Google Calendar: set it up'} disabled={busy} onPress={() => { void sync(); }}
+      style={[styles.sync, iconOnly && styles.syncRound, { borderColor: c.edge, backgroundColor: c.card }]}>
+      {busy ? <ActivityIndicator size="small" color={c.ink} style={{ width: 16, height: 16 }} /> : <SyncIcon size={16} color={c.ink} />}
+      {iconOnly ? null : <Text style={[styles.syncText, { color: c.ink }]}>Sync</Text>}
+    </Bouncy>
   );
 }
 /** Open-Meteo asks for a link wherever its data shows. */
@@ -305,6 +329,9 @@ const styles = themed({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6, marginTop: 4, marginBottom: 8 },
   small: { borderWidth: 1.5, borderRadius: radius.pill, minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
   smallText: { fontFamily: font.bold, fontSize: 13 },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke },
+  syncRound: { width: 38, paddingHorizontal: 0, justifyContent: 'center' },
+  syncText: { fontFamily: font.bold, fontSize: 14 },
   credit: { fontFamily: font.medium, fontSize: 12, flexShrink: 1 },
   section: { marginTop: 12, marginBottom: 8 },
   card: { borderWidth: stroke, borderRadius: radius.md, padding: 14 },
