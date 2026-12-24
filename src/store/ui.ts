@@ -180,7 +180,8 @@ export const useUI = create<UIState>()(
       dayBarOpen: true,
       focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
-      setTab: (tab) => set({ tab, home: false, weekOpen: false, docs: false, tourStep: 0, fullPad: false, toolsOpen: false }),
+      // the calendar covers Tasks, so picking a tab always shows that tab itself
+      setTab: (tab) => set({ tab, calendar: null, calendarDay: null, home: false, weekOpen: false, docs: false, tourStep: 0, fullPad: false, toolsOpen: false }),
       setTheme: (theme) => set({ theme }),
       openTour: () => set({ home: false, tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),

@@ -512,6 +512,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     </Bouncy>
   );
 
+  // phones: beside the title, or with the other tools where that leaves the list's name no room
+  const calendarButton = <IconButton label="Calendar" onPress={tool(() => useUI.getState().openCalendar('month', now, null))}><CalendarIcon size={21} color={c.ink} /></IconButton>;
   const headline = total === 0 ? 'A clean slate.' : done === total ? 'All done.' : `${done} of ${total} done.`;
   const pad = wide ? styles.padWide : styles.pad;
 
@@ -548,8 +550,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           </Pressable>
           {wide ? (<>
           <Bouncy accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
-            style={[styles.iconPill, { borderColor: c.edge, backgroundColor: c.card }]}>
-            <CalendarIcon size={16} color={c.ink} />
+            style={[styles.iconPill, win.width >= ROOMY && styles.iconNamed, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <CalendarIcon size={18} color={c.ink} />
+            {win.width >= ROOMY ? <Text style={[styles.chipText, { color: c.ink }]}>Calendar</Text> : null}
           </Bouncy>
           {current ? <ExportButton what="list" id={current.id} label="Export this list" size={34} named={win.width >= ROOMY} /> : null}
           <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" onPress={() => { setMenuOpen(false); useUI.getState().setFullPad(true); }}
@@ -568,7 +571,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
             <Text style={[styles.chipText, { color: c.ink }]}>···</Text>
           </Bouncy>
-          </>) : (<><MoreButton /><AccountButton /></>)}
+          </>) : (<>{win.width >= 360 ? calendarButton : null}<MoreButton /><AccountButton /></>)}
           {menuOpen ? (
             <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.menu, { backgroundColor: c.card, borderColor: c.edge, boxShadow: hardShadow(4, c.edge) }]} role="menu">
               {menuItems.map((m) => (
@@ -586,7 +589,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           </View>
         ) : (
           <ToolTray more={menuItems.map((m) => <TrayAction key={m.label} label={m.label} danger={m.danger} onPress={tool(m.run)} />)}>
-            <IconButton label="Calendar" onPress={tool(() => useUI.getState().openCalendar('week', now, null))}><CalendarIcon size={20} color={c.ink} /></IconButton>
+            {win.width >= 360 ? null : calendarButton}
             <IconButton label="Select tasks" onPress={tool(() => setSelecting(true))}><Text style={[styles.toolText, { color: c.ink }]}>✓</Text></IconButton>
             <IconButton label="New list" onPress={tool(() => useListSheets.getState().openEditor())}><Text style={[styles.toolText, { color: c.ink }]}>+</Text></IconButton>
             <AppTools />
@@ -837,7 +840,7 @@ function ShelfRail() {
       ))}
       <View style={{ flex: 1 }} />
       <Bouncy accessibilityRole="button" accessibilityLabel="Open the calendar" onPress={() => useUI.getState().openCalendar('month', Date.now(), null)} style={[styles.foldBtn, { borderColor: c.edge }]}>
-        <CalendarIcon size={14} color={c.ink} />
+        <CalendarIcon size={17} color={c.ink} />
       </Bouncy>
     </View>
   );
@@ -975,6 +978,7 @@ const styles = themed({
   newPill: { paddingHorizontal: 10 },
   titleNarrow: { fontSize: 30, lineHeight: 35 },
   iconPill: { width: 34, height: 34, borderRadius: 17, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  iconNamed: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
   orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
   orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },
   orderText: { fontFamily: font.bold, fontSize: 11 },

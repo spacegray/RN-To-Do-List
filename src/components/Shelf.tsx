@@ -57,9 +57,9 @@ const leaveHome = () => { if (useUI.getState().home) useUI.getState().setTab('ta
 function useShelfActions(onPicked?: () => void) {
   const { select, restore, duplicate, remove, undoRemove } = useLists.getState();
   return {
-    open: (id: string) => { select(id); onPicked?.(); },
-    takeOut: (id: string) => { const r = restore(id); if (!r.ok) toast(r.reason); else onPicked?.(); },
-    useAgain: (id: string) => { const r = duplicate(id, true); if (!r.ok) toast(r.reason); else { toast('Fresh copy made, all unchecked.'); onPicked?.(); } },
+    open: (id: string) => { select(id); useUI.getState().closeCalendar(); onPicked?.(); },
+    takeOut: (id: string) => { const r = restore(id); if (!r.ok) toast(r.reason); else { useUI.getState().closeCalendar(); onPicked?.(); } },
+    useAgain: (id: string) => { const r = duplicate(id, true); if (!r.ok) toast(r.reason); else { toast('Fresh copy made, all unchecked.'); useUI.getState().closeCalendar(); onPicked?.(); } },
     remove: (id: string) => { const r = remove(id); if (!r.ok) toast(r.reason); else toast('List deleted', { label: 'Undo', run: undoRemove }); },
     add: newList,
   };

@@ -1,7 +1,7 @@
 import { memo, useEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { OrbShape } from './Orbs';
+import { OrbShape, moving } from './Orbs';
 import { PHONE, palette } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useLook } from '../theme/look';
@@ -59,7 +59,7 @@ function CornerBalloon({ b, i, color, dim, t, W, reduce }: { b: Balloon; i: numb
 
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: b.float[0] * t.value + ox.value }, { translateY: b.float[1] * t.value + oy.value }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', left: cx - b.r, top: b.y - b.r, opacity: b.o * dim }, style]}>
+    <Animated.View style={[{ position: 'absolute', left: cx - b.r, top: b.y - b.r, opacity: b.o * dim }, moving, style]}>
       <OrbShape r={b.r} color={color} id={`balloon${i}`} />
     </Animated.View>
   );

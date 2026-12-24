@@ -4,10 +4,10 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
-import { CalendarExtrasLine, CalendarSyncButton, DayForecast, EventChip, EventDot, EventRow, LongEvents, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
+import { CalendarConnect, CalendarExtrasLine, CalendarSyncButton, DayForecast, EventChip, EventDot, EventRow, LongEvents, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
 import { MicButton } from './MicButton';
 import { useDictation } from '../lib/useDictation';
-import { CalendarIcon, Chevron, Close, Dots, Expand } from './Icons';
+import { CalendarIcon, Chevron, Close } from './Icons';
 import { ListDot } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, motion, radius, stroke, type } from '../theme/tokens';
@@ -78,8 +78,8 @@ export function MiniCalendar() {
         <Bouncy accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={6} onPress={() => setAt(addMonths(at, -1))}><Chevron dir="left" size={14} color={c.ink} /></Bouncy>
         <Bouncy accessibilityRole="button" accessibilityLabel="Next month" hitSlop={6} onPress={() => setAt(addMonths(at, 1))}><Chevron size={14} color={c.ink} /></Bouncy>
         <Bouncy accessibilityRole="button" accessibilityLabel="Open the calendar" hitSlop={6} onPress={() => open('month', at, null)}
-          style={[styles.miniOpen, { borderColor: c.edge }]}>
-          <Expand size={12} color={c.ink} />
+          style={[styles.miniOpen, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <CalendarIcon size={17} color={c.ink} />
         </Bouncy>
       </View>
       <View style={styles.week}>
@@ -145,16 +145,15 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
   const pick = (day: number) => openCalendar(view, at, picked != null && dayKey(picked) === dayKey(day) ? null : day);
   const week = weekDays(at);
   const [room, setRoom] = useState(0); // this pane's width: the shelf and side panel can leave it much narrower than the screen
-  const folded = narrow || (room > 0 && room < 560); // Today, Month, Week and Sync go behind ···
-  const tight = folded || (room > 0 && room < 720);
+  const folded = narrow || (room > 0 && room < 660); // Today, Month, Week and Sync get a row of their own
+  const tight = folded || (room > 0 && room < 800);
   const shown = view === 'month' ? monthGrid(at).flat().map((d) => d.day) : week;
   const title = view === 'month' ? (tight ? shortMonth(at) : monthName(at)) : weekName(week[0], week[6]);
 
-  const [tools, setTools] = useState(false); // open when the header is folded
-  const todayBtn = <Bouncy accessibilityRole="button" onPress={() => openCalendar(view, now, now)} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}><Text style={[styles.pillText, { color: c.ink }]}>Today</Text></Bouncy>;
+  const todayBtn = <Bouncy accessibilityRole="button" onPress={() => openCalendar(view, now, now)} style={[styles.pill, narrow && styles.pillSlim, { borderColor: c.edge, backgroundColor: c.card }]}><Text style={[styles.pillText, { color: c.ink }]}>Today</Text></Bouncy>;
   const views = (['month', 'week'] as const).map((v) => (
     <Bouncy key={v} accessibilityRole="radio" aria-checked={view === v} onPress={() => openCalendar(v)}
-      style={[styles.pill, { borderColor: c.edge, backgroundColor: view === v ? c.tab : c.card }]}>
+      style={[styles.pill, narrow && styles.pillSlim, { borderColor: c.edge, backgroundColor: view === v ? c.tab : c.card }]}>
       <Text style={[styles.pillText, { color: view === v ? c.onTab : c.ink }]}>{v === 'month' ? 'Month' : 'Week'}</Text>
     </Bouncy>
   ));
@@ -167,13 +166,10 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
         <Bouncy accessibilityRole="button" accessibilityLabel={view === 'month' ? 'Previous month' : 'Previous week'} onPress={() => step(-1)} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Chevron dir="left" size={16} color={c.ink} /></Bouncy>
         {folded ? null : todayBtn}
         <Bouncy accessibilityRole="button" accessibilityLabel={view === 'month' ? 'Next month' : 'Next week'} onPress={() => step(1)} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Chevron size={16} color={c.ink} /></Bouncy>
-        {folded ? (
-          <Bouncy accessibilityRole="button" accessibilityLabel={tools ? 'Hide calendar tools' : 'Show calendar tools'} aria-expanded={tools} onPress={() => setTools(!tools)}
-            style={[styles.round, { borderColor: c.edge, backgroundColor: tools ? c.tab : c.card }]}><Dots size={16} color={tools ? c.onTab : c.ink} /></Bouncy>
-        ) : <><View style={{ flex: 1 }} /><CalendarSyncButton iconOnly={tight} />{views}</>}
+        {folded ? null : <><View style={{ flex: 1 }} /><CalendarSyncButton />{views}</>}
         <Bouncy accessibilityRole="button" accessibilityLabel="Close the calendar" onPress={closeCalendar} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Close size={16} color={c.ink} /></Bouncy>
       </View>
-      {folded && tools ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<CalendarSyncButton /></View> : null}
+      {folded ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<View style={[styles.row, { gap: 6, marginLeft: 'auto' }]}><CalendarSyncButton iconOnly /></View></View> : null}
 
       <ScrollView style={{ flex: 1, marginTop: 12 }} contentContainerStyle={{ paddingBottom: 12 }}>
         <LongEvents from={shown[0]} to={addDays(shown[shown.length - 1], 1)} />
@@ -346,6 +342,7 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
   ));
   return (
     <ScrollView showsVerticalScrollIndicator={false}>
+      <CalendarConnect />
       {overdue.length ? (
         <View style={[styles.agendaSlot, { borderWidth: 1.5, borderColor: c.danger }]}>
           <Text style={[styles.agendaDay, { color: c.danger }]}>Overdue</Text>
@@ -414,6 +411,7 @@ const styles = themed({
   row: { flexDirection: 'row', alignItems: 'center' },
   title: { fontFamily: font.black, fontSize: 26, letterSpacing: -0.5, flexShrink: 1 },
   pill: { minHeight: 38, paddingHorizontal: 13, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
+  pillSlim: { paddingHorizontal: 10 },
   pillText: { fontFamily: font.bold, fontSize: 14 },
   round: { width: 38, height: 38, borderRadius: 19, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row', gap: 6, marginBottom: 4 },
@@ -445,7 +443,7 @@ const styles = themed({
   plus: { fontFamily: font.black, fontSize: 22, lineHeight: 24 },
   hint: { fontFamily: font.medium, fontSize: 14, marginBottom: 8 },
   mini: { borderTopWidth: 1.5, marginTop: 14, paddingTop: 10 },
-  miniOpen: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+  miniOpen: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
   miniHead: { flex: 1, textAlign: 'center', fontFamily: font.mono, fontSize: 10, marginTop: 6 },
   miniDay: { flex: 1, alignItems: 'center', borderRadius: 7, paddingVertical: 2 },
   miniNum: { fontFamily: font.bold, fontSize: 11 },

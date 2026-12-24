@@ -2,11 +2,12 @@ import { useMemo, type ReactNode } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Bouncy } from './Bouncy';
 import { WeekAgenda, type OpenTask } from './Calendar';
+import { useEventDays } from './CalendarExtras';
 import { Header } from './Header';
 import { Books, Calc, CalendarIcon, Folder, ListCheck, Page } from './Icons';
 import { makeNote } from './NewNote';
 import { newList, SheetFrame, ShelfBody } from './Shelf';
-import { addDays, startOfDay } from '../lib/calendar';
+import { addDays, dayKey, startOfDay } from '../lib/calendar';
 import { isSheet } from '../lib/noteForm';
 import { useNow } from '../lib/useNow';
 import { useLists } from '../store/lists';
@@ -44,6 +45,7 @@ export function Home() {
     const end = addDays(startOfDay(now), 7);
     return tasks.filter((t) => !t.done && t.due != null && t.due < end && active.has(t.listId)).length;
   }, [tasks, lists, now]);
+  const events = useEventDays().get(dayKey(now))?.length ?? 0;
   const docs = useMemo(() => notes.filter(isSheet).length, [notes]);
 
   const row = (name: string, say: string, icon: ReactNode, open: () => void) => (
@@ -72,6 +74,7 @@ export function Home() {
         <Text accessibilityRole="header" style={[styles.question, phone && styles.questionPhone, { color: c.ink }]}>What would you like to do?</Text>
         <View style={plain ? [styles.rules, { borderColor: c.edge }] : { gap: 10 }}>
           {row('Tasks', due ? `${due} due this week` : '', <ListCheck size={22} color={c.ink} />, openTasks)}
+          {row('Calendar', events ? `${events} ${events === 1 ? 'event' : 'events'} today` : '', <CalendarIcon size={22} color={c.ink} />, () => useUI.getState().openCalendar('month', Date.now(), null))}
           {row('Calc', '', <Calc size={22} color={c.ink} />, () => useUI.getState().setTab('calc'))}
           {row('Notes', notes.length ? String(notes.length) : '', <Page size={22} color={c.ink} />, () => useUI.getState().setTab('notes'))}
           {row('Docs', docs ? String(docs) : '', <Folder size={22} color={c.ink} />, () => useUI.getState().openDocs())}

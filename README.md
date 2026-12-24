@@ -47,7 +47,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Links open.** Web links in a task are clickable in the list, and get an "Open" button while you edit.
 - **Swipe to delete, with Undo.** A spring-driven pan gesture. The deleted task returns to the same position.
 - **Plan for me.** Pick a finish date and get a suggested day for every undated task on a list, in order and around what's already on the calendar. Correct the time guesses, move tasks, then add them all at once, with one Undo.
-- **Weather and Google Calendar.** A 16-day forecast on each day, and your Google events beside your tasks in the month, week and agenda views. Events are read-only, stay on the device, and turn into a task with one tap. Tasks can also go to a separate Plan & Figure calendar in your Google account.
+- **Weather and Google Calendar.** A 16-day forecast on each day, and your Google events beside your tasks in the month, week and agenda views. Events are read-only, stay on the device, and turn into a task with one tap. Tasks can also go to a separate Plan & Figure calendar in your Google account. Connect from the calendar's toolbar or the top of Your week.
 - **Filters and progress.** All, Today (due today or overdue) and Done, with live counts, a headline that updates ("3 of 5 done", "All done") and an animated gradient progress bar.
 - **Smart sorting.** Open tasks first, then by priority, then by due time. Finished tasks sink to the bottom. Overdue tasks are labelled in red.
 

@@ -21,6 +21,9 @@ export const ORBS: Orb[] = [
   { x: 0.62, y: 1.0, r: 150, color: palette.coral, o: 0.5 },
 ];
 
+/** Web: keeps a moving orb as a picture of its own. Without it Chrome paints the gradient again on every frame. */
+export const moving = { willChange: 'transform' } as object;
+
 /** A soft orb: a radial gradient that fades to transparent, so it reads as blurred on every platform. */
 export const OrbShape = memo(function OrbShape({ r, color, id }: { r: number; color: string; id: string }) {
   return (
@@ -82,7 +85,7 @@ export function FloatingOrb({ orb, i, out, drift, px, py, reduce, wander }: { wa
   });
   return (
     <Animated.View entering={FadeIn.delay(i * 40).duration(700).easing(ease)} style={{ position: 'absolute', left: cx - r, top: cy - r }}>
-      <Animated.View style={style}>
+      <Animated.View style={[moving, style]}>
         <OrbShape r={r} color={orb.color} id={`orb${i}`} />
       </Animated.View>
     </Animated.View>

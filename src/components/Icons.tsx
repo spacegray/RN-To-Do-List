@@ -190,11 +190,23 @@ export function GoogleG({ size = 18 }: { size?: number }) {
   );
 }
 
+/** A wall calendar: a solid top with two rings, and days below, so it reads as one even when it's small. */
 export function CalendarIcon({ size = 18, color }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
-      <Path d="M16 3v4M8 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+      <Path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5V10H4V6.5A1.5 1.5 0 0 1 5.5 5z" fill={color} />
+      <Path d="M4 10v9.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V10M8 2.5V5M16 2.5V5" />
+      <Path d="M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17.5h.01M12 17.5h.01" strokeWidth={2.6} />
+    </Svg>
+  );
+}
+
+/** Settings: two sliders. (A gear would look like the sun on the light and dark switch.) */
+export function Sliders({ size = 18, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
+      <Path d="M3 7.5h8M18 7.5h3M3 16.5h3M13 16.5h8" />
+      <Path d="M11.5 7.5a3 3 0 1 0 6 0 3 3 0 1 0-6 0zM6.5 16.5a3 3 0 1 0 6 0 3 3 0 1 0-6 0z" />
     </Svg>
   );
 }
