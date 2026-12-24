@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayKey } from '../src/lib/calendar.ts';
-import { eventDue, eventsByDay, eventsUrl, isLong, longEvents, readEvents, sampleEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../src/lib/googleCalendar.ts';
+import { addLink, eventDue, eventsByDay, eventsUrl, inAccount, isLong, longEvents, readEvents, sampleEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../src/lib/googleCalendar.ts';
 
 const at = (d: number, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const ev = (o: Partial<GoogleEvent>): GoogleEvent => ({ id: 'a', title: 'A', start: at(24, 9), end: at(24, 10), allDay: false, place: null, link: null, ...o });
@@ -81,4 +81,23 @@ test('long events are listed once for the days on screen, first to finish first'
   assert.deepEqual(longEvents([stay, done, soon], at(1), at(8)).map((e) => e.id), ['stay']);
   assert.equal(sayLong(stay, at(24)), 'Until Jan 31');
   assert.equal(sayLong(soon, at(24)), 'Dec 26 to Jan 7');
+});
+
+test('a link to an event opens in the account that was connected', () => {
+  const link = 'https://www.google.com/calendar/event?eid=abc%3D';
+  assert.equal(inAccount(link, null), link);
+  const u = new URL(inAccount(link, 'me+cal@example.com'));
+  assert.equal(u.searchParams.get('eid'), 'abc=');
+  assert.equal(u.searchParams.get('authuser'), 'me+cal@example.com');
+});
+
+test('a task fills in a new Google event without losing any characters', () => {
+  const u = new URL(addLink({ id: 't 1', title: ' Milk & eggs + 50% #1 ', due: Date.UTC(2026, 11, 31, 23, 45) }, null));
+  assert.equal(u.hostname, 'calendar.google.com');
+  assert.equal(u.searchParams.get('action'), 'TEMPLATE');
+  assert.equal(u.searchParams.get('text'), 'Milk & eggs + 50% #1');
+  assert.equal(u.searchParams.get('dates'), '20261231T234500Z/20270101T001500Z');
+  assert.equal(u.searchParams.get('details'), 'From Plan & Figure: https://planandfigure.com/?task=t%201');
+  assert.equal(u.searchParams.has('authuser'), false);
+  assert.equal(new URL(addLink({ id: 'a', title: ' ', due: 0 }, 'me@example.com')).searchParams.get('authuser'), 'me@example.com');
 });

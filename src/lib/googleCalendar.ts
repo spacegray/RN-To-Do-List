@@ -53,6 +53,24 @@ function link(raw: unknown): string | null {
   } catch { return null; }
 }
 
+/** Opens in the account that was connected. Without it Google uses the browser's first account, and can't find the event there. */
+export function inAccount(url: string, owner: string | null): string {
+  if (!owner) return url;
+  const u = new URL(url);
+  u.searchParams.set('authuser', owner);
+  return u.href;
+}
+
+/** Google's own "new event" page, filled in from a task. It needs no permission: nothing is added until they press Save there. */
+export function addLink(task: { id: string; title: string; due: number }, owner: string | null): string {
+  const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: task.title.trim().slice(0, 300) || 'Task', dates: `${utc(task.due)}/${utc(task.due + 30 * 60000)}`,
+    details: `From Plan & Figure: https://planandfigure.com/?task=${encodeURIComponent(task.id)}`,
+  });
+  return inAccount(`https://calendar.google.com/calendar/render?${q}`, owner);
+}
+
 /** One page of Google's answer. Cancelled events and "working from home" markers are left out. */
 export function readEvents(raw: unknown): { events: GoogleEvent[]; next: string | null; owner: string | null } {
   const r = obj(raw);

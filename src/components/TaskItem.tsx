@@ -5,6 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Bouncy } from './Bouncy';
+import { AddToGoogle } from './AddToGoogle';
 import { EmailMe } from './EmailMe';
 import { LinkedWords, OpenLinks } from './Links';
 import { Chevron, Pencil, Trash } from './Icons';
@@ -174,6 +175,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                     <Text style={[styles.optionText, { color: c.danger }]}>Delete</Text>
                   </Bouncy>
                   {task.due && !task.done ? <EmailMe taskId={task.id} /> : null}
+                  {task.due && !task.done ? <AddToGoogle id={task.id} title={task.title} due={task.due} /> : null}
                 </View>
               ) : null}
             </View>

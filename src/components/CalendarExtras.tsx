@@ -9,7 +9,7 @@ import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type, type ThemeColors } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { isLedger } from '../theme/look';
-import { eventDue, eventsByDay, isLong, longEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
+import { eventDue, eventsByDay, inAccount, isLong, longEvents, sayLong, sayWhen, timeOn, type GoogleEvent } from '../lib/googleCalendar';
 import { calendarOffered } from '../lib/googleToken';
 import { loadGoogle } from '../lib/googleSignIn';
 import { canLocate } from '../lib/salesTax';
@@ -143,6 +143,13 @@ export function CalendarExtrasLine() {
     </View>
   );
 }
+/** Turns sending on from a message's button, and says how it went. */
+const sendFromToast = async () => {
+  await startSending();
+  const { sending, sendProblem } = useGoogleCalendar.getState();
+  if (sendProblem) useUI.getState().showToast({ message: sendProblem });
+  else if (sending && allSent()) useUI.getState().showToast({ message: 'Your tasks are in Google, on a calendar called Plan & Figure' });
+};
 /** On the calendar's toolbar: connects Google Calendar the first time, then gets the newest events. Hidden until it's offered. */
 export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const c = useTheme();
@@ -161,7 +168,15 @@ export function CalendarSyncButton({ iconOnly = false }: { iconOnly?: boolean })
     const { problem: trouble, sendProblem, fetchedAt, events } = useGoogleCalendar.getState();
     const problem = trouble ?? sendProblem;
     if (problem) useUI.getState().showToast({ message: problem });
-    else if (fetchedAt !== before) useUI.getState().showToast({ message: `Google Calendar is up to date: ${events.length} ${events.length === 1 ? 'event' : 'events'}${!sending ? '' : allSent() ? ', and your tasks are sent' : '. Your tasks will follow in a moment'}` });
+    else if (fetchedAt !== before) {
+      const got = `${events.length} ${events.length === 1 ? 'event' : 'events'}`;
+      // reading and sending are separate choices, so say when only one is on
+      const offer = !sending && waitingCount() > 0;
+      useUI.getState().showToast({
+        message: offer ? `Got ${got} from Google. Your tasks aren’t being sent there` : `Google Calendar is up to date: ${got}${!sending ? '' : allSent() ? ', and your tasks are sent' : '. Your tasks will follow in a moment'}`,
+        ...(offer ? { action: { label: 'Send my tasks', run: () => { void sendFromToast(); } } } : {}),
+      });
+    }
   };
   return (
     <Bouncy accessibilityRole="button" accessibilityLabel={busy ? 'Syncing Google Calendar' : on ? `Sync Google Calendar${waiting ? '. Some tasks are waiting to be sent' : ''}` : 'Sync with Google Calendar: set it up'} disabled={busy} onPress={() => { void sync(); }}
@@ -187,6 +202,7 @@ function Credit({ place }: { place: Place }) {
 function EventSheet({ e }: { e: GoogleEvent }) {
   const c = useTheme();
   const list = useLists(selectCurrent);
+  const owner = useGoogleCalendar((s) => s.owner);
   const now = useNow();
   const unit = useWeather((s) => s.unit);
   const w = useWeather((s) => forecastFor(s.days, e.start, now));
@@ -213,7 +229,7 @@ function EventSheet({ e }: { e: GoogleEvent }) {
           <Text style={[styles.buttonText, { color: c.onLime }]}>Make it a task</Text>
         </Bouncy>
         {e.link ? (
-          <Bouncy {...linkProps(e.link)} style={[styles.button, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <Bouncy {...linkProps(inAccount(e.link, owner))} style={[styles.button, { borderColor: c.edge, backgroundColor: c.card }]}>
             <Text style={[styles.buttonText, { color: c.ink }]}>Open in Google Calendar</Text>
           </Bouncy>
         ) : null}

@@ -10,6 +10,7 @@ import { useDictation } from '../lib/useDictation';
 import { ExportButton, SaveButton } from '../components/ExportSheet';
 import { openPlan, undated } from '../components/PlanSheet';
 import { openExport } from '../store/exporting';
+import { AddToGoogle } from '../components/AddToGoogle';
 import { EmailMe } from '../components/EmailMe';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
@@ -792,7 +793,7 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
       ))}
       {field('Status', task.done ? `Done ${when(task.completedAt)}` : 'Open')}
       {field('Due', task.due ? formatDue(task.due) : 'No due date')}
-      {task.due && !task.done ? <View style={{ marginBottom: 14 }}><EmailMe taskId={task.id} /></View> : null}
+      {task.due && !task.done ? <View style={{ marginBottom: 14, gap: 8 }}><EmailMe taskId={task.id} /><AddToGoogle id={task.id} title={task.title} due={task.due} /></View> : null}
       {field('Priority', (
         <Bouncy accessibilityRole="button" accessibilityLabel={`Priority ${task.priority}. Change priority`} onPress={() => useTasks.getState().cyclePriority(task.id)}
           style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card, alignSelf: 'flex-start', marginTop: 4 }]}>
