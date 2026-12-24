@@ -8,6 +8,7 @@ import { Bouncy } from '../components/Bouncy';
 import { Lock } from '../components/Icons';
 import { pickNewNote } from '../components/NewNote';
 import { ExportButton } from '../components/ExportSheet';
+import { PhotoThumb } from '../components/NotePhotos';
 import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
 import { useTheme } from '../theme/useTheme';
@@ -25,15 +26,24 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
   const c = useTheme();
   const form = useMemo(() => readForm(note.form, note.body), [note.form, note.body]);
   const when = new Date(note.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const thumb = note.locked ? null : note.photos?.[0];
+  // beside a photo the words share its height, two lines of them
+  const words = note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={thumb ? 2 : 3}>{thumb ? note.body.replace(/\n\s*\n/g, '\n') : note.body}</Text> : null;
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(180)} layout={LinearTransition.springify().damping(20)}>
       <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open ${note.locked ? 'locked ' : ''}note ${note.title || 'Untitled'}`}
         style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }]}>
-        <View style={styles.cardTop}>
-          <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
-          {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
+        <View style={styles.withThumb}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.cardTop}>
+              <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
+              {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
+            </View>
+            <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{note.photos?.length ? `${note.photos.length === 1 ? '1 photo' : `${note.photos.length} photos`} · ` : ''}{when}</Text>
+            {thumb ? words : null}
+          </View>
+          {thumb ? <PhotoThumb photo={thumb} size={84} /> : null}
         </View>
-        <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{note.photos?.length ? `${note.photos.length === 1 ? '1 photo' : `${note.photos.length} photos`} · ` : ''}{when}</Text>
         {note.calc ? (
           <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
             {note.calc.slice(-3).map((l, i) => (
@@ -42,7 +52,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
             {note.calc.length > 3 ? <Text style={[styles.calcLine, { color: c.muted }]}>+ {note.calc.length - 3} more</Text> : null}
           </View>
         ) : null}
-        {note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={3}>{note.body}</Text> : null}
+        {thumb ? null : words}
         {note.locked ? (
           <View style={[styles.rem, styles.locked, { backgroundColor: c.pink, borderColor: c.edge }]}>
             <Lock size={14} color={c.onPink} /><Text style={[styles.remText, { color: c.onPink }]}>Locked</Text>
@@ -143,6 +153,7 @@ const styles = themed({
   folder: { minHeight: 44, justifyContent: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12 },
   folderText: { fontFamily: font.bold, fontSize: 14, lineHeight: 19 },
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },
+  withThumb: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   calc: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 8 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 21 },

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type HostInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bouncy } from './Bouncy';
-import { Close, Trash } from './Icons';
+import { Close, PhotoIcon, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, PHONE, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
@@ -15,7 +15,7 @@ import { addPhotos, canPhoto, needLinks, removePhoto, retryLink, usePhotos } fro
 /* Photos in a note: framed and masked on the page, whole when tapped. */
 
 /** The picture, or why it isn't there. */
-function Picture({ photo, name, whole }: { photo: Photo; name: string; whole?: boolean }) {
+function Picture({ photo, name, whole, small }: { photo: Photo; name: string; whole?: boolean; /** too little room for words */ small?: boolean }) {
   const c = useTheme();
   const link = usePhotos((s) => s.links[photo.id]);
   const [failed, setFailed] = useState<string | null>(null);
@@ -23,6 +23,7 @@ function Picture({ photo, name, whole }: { photo: Photo; name: string; whole?: b
   useEffect(() => { needLinks([photo.id]); }, [photo.id]);
   useEffect(() => { if (link) return; const t = setTimeout(() => setLate(true), 8000); return () => clearTimeout(t); }, [link]);
   const broken = link ? failed === link : late;
+  if (broken && small) return <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: c.cardAlt }]}><PhotoIcon size={24} color={c.muted} /></View>;
   if (broken) {
     return (
       <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: c.cardAlt }]}>
@@ -54,6 +55,25 @@ export function FramedPhoto({ note, photo, index, width }: { note: string; photo
       {photo.caption ? <Text numberOfLines={2} style={[styles.caption, { color: tape ? '#1b1b1f' : c.muted }]}>{photo.caption}</Text> : null}
       {tape ? <View pointerEvents="none" style={styles.tape} /> : null}
     </Pressable>
+  );
+}
+
+/** A note's first photo on its card. It loads once the card is near the screen, so a long list stays light. */
+export function PhotoThumb({ photo, size }: { photo: Photo; size: number }) {
+  const c = useTheme();
+  const box = useRef<HostInstance>(null);
+  const [near, setNear] = useState(Platform.OS !== 'web' || typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (near || !box.current) return;
+    const seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: '300px' });
+    seen.observe(box.current as unknown as Element);
+    return () => seen.disconnect();
+  }, [near]);
+  return (
+    // the card already says what it is and how many photos it has
+    <View ref={box} aria-hidden style={[{ width: size, height: size, borderRadius: 14, borderWidth: stroke, borderColor: c.edge, overflow: 'hidden', backgroundColor: c.cardAlt }]}>
+      {near ? <Picture photo={photo} name="" small /> : null}
+    </View>
   );
 }
 
