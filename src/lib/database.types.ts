@@ -67,14 +67,14 @@ export type Database = {
                   ]
                 },"notes": {
                   Row: {
-                    "body": string,"calc": Json | null,"created_at": string,"deleted_at": string | null,"form": Json | null,"format": Json | null,"id": string,"locked": Json | null,"pinned": boolean,"reminder_at": string | null,"server_updated_at": string,"title": string,"updated_at": string,"user_id": string
+                    "body": string,"calc": Json | null,"created_at": string,"deleted_at": string | null,"folder": string | null,"form": Json | null,"format": Json | null,"id": string,"locked": Json | null,"pinned": boolean,"reminder_at": string | null,"server_updated_at": string,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "body"?: string,"calc"?: Json | null,"created_at"?: string,"deleted_at"?: string | null,"folder"?: string | null,"form"?: Json | null,"format"?: Json | null,"id"?: string,"locked"?: Json | null,"pinned"?: boolean,"reminder_at"?: string | null,"server_updated_at"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
