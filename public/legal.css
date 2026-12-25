@@ -27,10 +27,25 @@ h1 span { color: var(--violet); }
 .short .label { color: #111; }
 .short ul { margin: 8px 0 0; padding-left: 20px; }
 h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.3px; margin: 30px 0 6px; }
+h3 { font-weight: 800; font-size: 17px; margin: 20px 0 4px; }
 p, li { margin: 0 0 10px; }
+ul { margin: 0 0 12px; padding-left: 22px; }
 a { color: var(--violet); }
 table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 15px; }
 th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1.5px solid var(--edge); background: var(--card); }
 th { font-weight: 800; }
 footer { margin-top: 40px; padding-top: 16px; border-top: 2px solid var(--edge); font-size: 14px; color: var(--muted); }
 :focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+/* phones: each row becomes a block of its own, because three columns are too narrow to read */
+@media (max-width: 600px) {
+  table, tbody, tr, td { display: block; }
+  tr:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tr { border: 1.5px solid var(--edge); border-radius: 12px; background: var(--card); padding: 10px 14px; margin-bottom: 10px; }
+  td { border: 0; padding: 0 0 6px; background: none; }
+  td:first-child { font-weight: 800; }
+  td:nth-child(2)::before, td:nth-child(3)::before { display: block; font: 400 12px 'JetBrains', ui-monospace, monospace; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  td:nth-child(2)::before { content: 'When'; }
+  td:nth-child(3)::before { content: 'Why'; }
+  .google td:nth-child(2)::before { content: 'Information accessed'; }
+  .google td:nth-child(3)::before { content: 'Purpose'; }
+}
