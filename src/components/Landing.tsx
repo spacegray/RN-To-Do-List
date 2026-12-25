@@ -12,7 +12,8 @@ import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
 import { FloatingOrb, ORBS } from './Orbs';
 import { GoogleButton } from './AccountSheet';
-import { Bell, Calc, ListCheck, Mail, Pencil } from './Icons';
+import { openInstall, useCanInstall } from './InstallApp';
+import { Bell, Calc, Download, ListCheck, Mail, Pencil } from './Icons';
 import { faces as font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useAuth } from '../store/auth';
@@ -113,6 +114,7 @@ export function Landing() {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const close = useUI((s) => s.closeLanding);
+  const canInstall = useCanInstall();
   const openTour = useUI((s) => s.openTour);
   // someone who has been here before gets a welcome back (with their first name once they're signed in)
   const [returning] = useState(() => useUI.getState().seenLanding);
@@ -313,6 +315,15 @@ export function Landing() {
       {/* full-screen layer that must let clicks through to the buttons: react-native-web drops 'box-none' given
           as a style (it then swallows every click), so it is passed as the prop, on a plain View; the fade is on the launcher */}
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {canInstall ? (
+          <Animated.View style={[styles.getSpot, { top: insets.top + 16 }, panelFade]}>
+            <Bouncy accessibilityRole="button" accessibilityLabel="Download the app" onPress={openInstall} style={[styles.get, { borderColor: fg }]}>
+              <Download size={18} color={fg} />
+              {/* the smallest phones only have room for one word beside Site Themes */}
+              <Text style={[styles.getText, { color: fg }]}>{W < 370 ? 'Download' : 'Download the app'}</Text>
+            </Bouncy>
+          </Animated.View>
+        ) : null}
         <HeroPanel ink={fg} top={insets.top} fade={panelFade} />
       </View>
     </View>
@@ -320,6 +331,9 @@ export function Landing() {
 }
 
 const styles = StyleSheet.create({
+  getSpot: { position: 'absolute', left: 16 },
+  get: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, paddingLeft: 10, paddingRight: 14, borderRadius: 20, borderWidth: 2, backgroundColor: 'rgba(255,255,255,0.22)' },
+  getText: { fontFamily: font.bold, fontSize: 14 },
   column: { ...StyleSheet.absoluteFill, alignItems: 'center', paddingHorizontal: 20 },
   kicker: { fontFamily: font.mono, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' },
   day: { fontFamily: font.black, color: '#FFFFFF' },

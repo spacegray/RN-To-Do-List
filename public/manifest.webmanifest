@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Plan & Figure",
+  "short_name": "Plan & Figure",
+  "description": "Tasks, a calendar, a calculator with a tape, and notes with reminders in one app.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#FAF8F3",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "/brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -22,6 +22,8 @@
     <meta name="google-site-verification" content="Ct0-7rqHrxJkPptq6dfA6_reEP73Hek1cuBuuDlaXkE" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Plan &amp; Figure" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <style id="expo-reset">
       html, body { height: 100%; }
@@ -30,6 +32,11 @@
       body.preload { background: transparent; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
+    <script>
+      /* Chrome offers to install the app once, maybe before the app has loaded: keep it for the "Download the app" button */
+      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__install = e; });
+      addEventListener('appinstalled', function () { window.__install = null; });
+    </script>
     <script>
       /* paint the saved hero gradient before the app loads, so the landing is the first thing seen */
       (function () {

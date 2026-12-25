@@ -40,6 +40,7 @@ import { NewNoteHost } from './src/components/NewNote';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
+import { InstallSheetHost } from './src/components/InstallApp';
 import { HelpTour } from './src/components/HelpTour';
 import { ThemeReveal } from './src/components/ThemeReveal';
 import { TaskLink } from './src/components/TaskLink';
@@ -177,6 +178,7 @@ function Shell() {
       {landing ? <Landing /> : null}
       {/* above the landing too: signing in starts there */}
       <AccountSheetHost />
+      <InstallSheetHost />
       <DayDragGhost />
       <Toast bottom={landing || fullPad || home ? insets.bottom + 16 : (barHidden ? BAR_H_CLOSED : BAR_H) + footerInset + (footerOpen ? FOOTER_H : 0) + 12} />
       <HelpTour />

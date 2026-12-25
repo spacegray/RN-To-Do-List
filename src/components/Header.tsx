@@ -11,7 +11,8 @@ import { useLook } from '../theme/look';
 import { useUI } from '../store/ui';
 import { useReveal } from './ThemeReveal';
 import { useTourTarget } from './tour';
-import { Dots, Palette, Saver, User } from './Icons';
+import { openInstall, useCanInstall } from './InstallApp';
+import { Dots, Download, Palette, Saver, User } from './Icons';
 import { Avatar } from './AccountSheet';
 import { useAuth } from '../store/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -78,12 +79,16 @@ export function AppTools({ skipTheme }: { /** the Theme button is already showin
   const toggleRef = useRef<HostInstance | null>(null);
   const themeTarget = useTourTarget('theme');
   const isDark = c.mode === 'dark';
+  const canInstall = useCanInstall();
+  const { width } = useWindowDimensions();
   const toggle = () => {
     const next = isDark ? 'light' : 'dark';
     if (reduce || !toggleRef.current) return setTheme(next);
     toggleRef.current.measureInWindow((x, y, w, h) => startReveal({ x: x + w / 2, y: y + h / 2 }, next));
   };
   return (<>
+    {/* phones have it by name under these, in the tray */}
+    {canInstall && width >= PHONE ? <IconButton label="Download the app" onPress={openInstall}><Download size={20} color={c.ink} /></IconButton> : null}
     <IconButton label="Screen saver: hide the screen" onPress={() => useUI.getState().setSaver(true)}>
       <Saver size={20} color={c.ink} />
     </IconButton>
@@ -129,6 +134,7 @@ export function ToolTray({ children, more }: { children: ReactNode; /** a second
   const home = useUI((s) => s.home);
   // Tasks has seven tools: closer together where that keeps them on one line
   const { width } = useWindowDimensions();
+  const canInstall = useCanInstall();
   const gap = Math.max(2, Math.min(6, Math.floor((width - 40 - 7 * 44) / 6)));
   if (!open) return null;
   return (
@@ -137,6 +143,7 @@ export function ToolTray({ children, more }: { children: ReactNode; /** a second
       <View style={styles.trayRow}>
         {more}
         {home || width >= 350 ? null : <TrayAction label="Home" onPress={() => useUI.getState().goHome()} />}
+        {canInstall ? <TrayAction label="Download the app" onPress={() => { useUI.getState().setTools(false); openInstall(); }} /> : null}
         {home ? null : <TrayAction label="Hide tabs" a11y="Hide the tab bar" onPress={() => useUI.setState({ toolsOpen: false, barHidden: true, footerOpen: false, footerPinned: false })} />}
       </View>
     </Animated.View>
