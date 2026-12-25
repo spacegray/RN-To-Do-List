@@ -50,7 +50,7 @@ const T = {
 };
 
 const OAT = '#E4D9C6';
-const todos = [['Book the flights', true], ['Send the invoice', true], ['Plan the week', false]] as const;
+const todos = [['Book the flights', true], ['Order supplies', true], ['Plan the week', false]] as const;
 
 /** A list, a calculator and a reminder, laid over each other like papers on a desk: fine lines and soft shadows. */
 function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
@@ -84,8 +84,8 @@ function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
         </View>
         {/* the reminder */}
         <View style={[card, { left: 72 * s, top: 104 * s, width: 118 * s, height: 46 * s, backgroundColor: palette.lime, paddingLeft: 12 * s, justifyContent: 'center', transform: [{ rotate: '-1.5deg' }] }]}>
-          <Text style={{ fontFamily: font.black, fontSize: 12 * s, lineHeight: 15 * s, color: INK }}>Dinner with Sam</Text>
-          <Text style={{ fontFamily: font.mono, fontSize: 9.5 * s, lineHeight: 13 * s, color: INK, marginTop: 1 * s }}>Today, 7:00 pm</Text>
+          <Text style={{ fontFamily: font.black, fontSize: 12 * s, lineHeight: 15 * s, color: INK }}>Send invoice</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 9.5 * s, lineHeight: 13 * s, color: INK, marginTop: 1 * s }}>Today, 3:00 pm</Text>
         </View>
       </Animated.View>
       {/* its bell, last */}
