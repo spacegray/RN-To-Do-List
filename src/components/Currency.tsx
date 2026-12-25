@@ -74,8 +74,8 @@ export function CurrencyDisplay({ state, conversion, compact, short }: { state: 
     <View style={{ gap: short ? 1 : compact ? 4 : 8 }}>
       {row('from', from, top)}
       <View style={[styles.middle, short && { height: 28 }]}>
-        <Bouncy accessibilityRole="button" accessibilityLabel={`Swap: convert ${to} to ${from}`} hitSlop={6} onPress={swap} style={[styles.swap, short && { width: 28, height: 28 }, { borderColor: c.edge, backgroundColor: c.pink }]}>
-          <Swap size={16} color={c.onPink} />
+        <Bouncy accessibilityRole="button" accessibilityLabel={`Swap: convert ${to} to ${from}`} hitSlop={6} onPress={swap} style={[styles.swap, short && { width: 28, height: 28 }, { borderColor: c.edge, backgroundColor: c.soft }]}>
+          <Swap size={16} color={c.onSoft} />
         </Bouncy>
         <View style={[styles.line, { backgroundColor: c.muted }]} />
         {expr ? <Text style={[styles.expr, { color: c.violet }]} numberOfLines={1}>{expr}</Text> : null}

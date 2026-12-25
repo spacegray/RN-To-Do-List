@@ -24,7 +24,7 @@ export const makeNote = (k: Kind, folder: string | null = null) =>
 
 function Choices() {
   const c = useTheme();
-  const colors: Record<Kind, [string, string]> = { trip: [c.lime, c.onLime], basic: [c.pink, c.onPink], home: [c.violet, c.onViolet], split: [c.coral, c.onCoral], itinerary: [c.lime, c.onLime] };
+  const colors: Record<Kind, [string, string]> = { trip: [c.lime, c.onLime], basic: [c.soft, c.onSoft], home: [c.violet, c.onViolet], split: [c.coral, c.onCoral], itinerary: [c.lime, c.onLime] };
   const row = (name: string, say: string, Icon: typeof Page, [fill, on]: [string, string], start: () => void) => (
     <Bouncy key={name} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${name}: ${say}`} onPress={() => { close(); start(); }} style={[styles.row, { borderColor: c.edge, backgroundColor: c.card }]}>
       <View style={[styles.icon, { borderColor: c.edge, backgroundColor: fill }]}><Icon size={22} color={on} /></View>

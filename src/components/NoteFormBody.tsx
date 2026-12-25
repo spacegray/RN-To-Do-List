@@ -18,9 +18,9 @@ const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
 function TotalsBox({ t }: { t: Totals }) {
   const c = useTheme();
-  const on = t.over ? c.onPink : c.onLime;
+  const on = t.over ? c.onSoft : c.onLime;
   return (
-    <View style={[styles.totals, { borderColor: c.edge, backgroundColor: t.over ? c.pink : c.lime }]}>
+    <View style={[styles.totals, { borderColor: c.edge, backgroundColor: t.over ? c.soft : c.lime }]}>
       <Text style={[styles.label, { color: on }]}>{t.label}</Text>
       {t.value ? <Text style={[styles.big, { color: on }]} numberOfLines={1} adjustsFontSizeToFit>{t.value}</Text> : null}
       {t.bar != null ? (

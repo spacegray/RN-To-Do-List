@@ -190,7 +190,7 @@ export function CalcScreen() {
           {keys.slice(row * 4, row * 4 + 4).map((k) => {
             const isOp = k.kind === 'op';
             const active = isOp && state.entry === '' && state.tokens.length > 0 && (state.tokens[state.tokens.length - 1] as { value: Op }).value === (k.action as { op: Op }).op;
-            const content = <Text style={[styles.keyText, { color: k.kind === 'eq' ? c.onEq : isOp ? (active ? c.onLime : c.onPink) : c.ink }]}>{k.label}</Text>;
+            const content = <Text style={[styles.keyText, { color: k.kind === 'eq' ? c.onEq : isOp ? (active ? c.onLime : c.onSoft) : c.ink }]}>{k.label}</Text>;
             return (
               <Bouncy
                 key={k.label}
@@ -203,7 +203,7 @@ export function CalcScreen() {
                 scaleTo={0.9}
                 style={[styles.key, {
                   borderColor: c.edge,
-                  backgroundColor: isOp ? (active ? c.lime : c.pink) : k.kind === 'fn' ? c.cardAlt : c.card,
+                  backgroundColor: isOp ? (active ? c.lime : c.soft) : k.kind === 'fn' ? c.cardAlt : c.card,
                 }]}
               >
                 {k.kind === 'eq' ? (

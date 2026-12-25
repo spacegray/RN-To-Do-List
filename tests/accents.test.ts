@@ -13,7 +13,7 @@ test('text stays readable on every accent, whatever is picked', () => {
   for (const fill of picks) {
     for (const pages of [light, dark]) {
       const a = accentsFrom(fill, pages);
-      for (const [bg, fg] of [[a.violet, a.onViolet], [a.coral, a.onCoral], [a.pink, a.onPink], [a.lime, a.onLime], [a.eq[0], a.onEq], [a.eq[1], a.onEq]]) {
+      for (const [bg, fg] of [[a.violet, a.onViolet], [a.coral, a.onCoral], [a.soft, a.onSoft], [a.lime, a.onLime], [a.eq[0], a.onEq], [a.eq[1], a.onEq]]) {
         assert.ok(contrast(bg, fg) >= 4.5, `${fg} on ${bg} from ${fill}`);
       }
       for (const p of pages) assert.ok(contrast(a.violet, p) >= 4.5, `${a.violet} on ${p} from ${fill}`);
@@ -23,7 +23,7 @@ test('text stays readable on every accent, whatever is picked', () => {
 
 test('the picked colors are used as they are for buttons', () => {
   const a = accentsFrom(['#4B2BFF', '#7FD6FF', '#4E8CFF'], light);
-  assert.deepEqual([a.pink, a.lime, a.coral], ['#7FD6FF', '#4E8CFF', '#4B2BFF']);
+  assert.deepEqual([a.soft, a.lime, a.coral], ['#7FD6FF', '#4E8CFF', '#4B2BFF']);
   assert.equal(readable('#111111', light), '#111111'); // already reads: left alone
   assert.equal(textOn('#FFF1A6'), '#111111');
   assert.equal(textOn('#1B1440'), '#FFFFFF');

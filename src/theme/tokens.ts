@@ -9,6 +9,8 @@ export const palette = {
   violet: '#4B2BFF',
   violetBright: '#8A75FF',
   pink: '#FFB3D1',
+  /** soft blue: calculator operators and quiet buttons */
+  blue: '#BCD0FF',
   lime: '#D8F55B',
   paper: '#FAF8F3',
   ink: '#111111',
@@ -27,8 +29,8 @@ export const light: ThemeColors = {
   mode: 'light',
   bg: palette.paper, grid: 'rgba(17,17,17,0.06)', card: '#FFFFFF', cardAlt: '#F1EEE6',
   ink: palette.ink, muted: '#5F5E66', edge: palette.ink, inverseInk: palette.paper, tab: palette.ink, onTab: palette.paper,
-  violet: palette.violet, coral: palette.coral, pink: palette.pink, lime: palette.lime,
-  onViolet: '#FFFFFF', onCoral: palette.ink, onPink: palette.ink, onLime: palette.ink, eq: [palette.violet, palette.coral], onEq: '#FFFFFF',
+  violet: palette.violet, coral: palette.coral, soft: palette.blue, lime: palette.lime,
+  onViolet: '#FFFFFF', onCoral: palette.ink, onSoft: palette.ink, onLime: palette.ink, eq: [palette.violet, palette.coral], onEq: '#FFFFFF',
   danger: '#D93A33', scrim: 'rgba(14,13,20,0.55)',
   taupe: '#E9E3D8', paper: '#FFFDF6', rule: '#DCE6F2',
   gradient: [palette.violet, palette.pink, palette.coral],
@@ -38,8 +40,8 @@ export const dark: ThemeColors = {
   mode: 'dark',
   bg: palette.night, grid: 'rgba(255,255,255,0.055)', card: '#1A1824', cardAlt: '#24212F',
   ink: '#F4F1EA', muted: '#A9A6B6', edge: '#F4F1EA', inverseInk: palette.night, tab: '#F4F1EA', onTab: palette.night,
-  violet: palette.violetBright, coral: palette.coral, pink: palette.pink, lime: palette.lime,
-  onViolet: palette.ink, onCoral: palette.ink, onPink: palette.ink, onLime: palette.ink, eq: [palette.violetBright, palette.coral], onEq: palette.ink,
+  violet: palette.violetBright, coral: palette.coral, soft: palette.blue, lime: palette.lime,
+  onViolet: palette.ink, onCoral: palette.ink, onSoft: palette.ink, onLime: palette.ink, eq: [palette.violetBright, palette.coral], onEq: palette.ink,
   danger: '#FF7A73', scrim: 'rgba(0,0,0,0.6)',
   taupe: '#26222C', paper: '#15131D', rule: 'rgba(255,255,255,0.07)',
   gradient: [palette.violetBright, palette.pink, palette.coral],
@@ -49,8 +51,8 @@ export const dark: ThemeColors = {
 export const LEDGER_FILL = ['#1B1C1F', '#5C5E66'];
 
 const plain = (ink: string, on: string, soft: string, second: string): Accents => ({
-  violet: ink, coral: ink, pink: soft, lime: ink, tab: ink, onTab: on,
-  onViolet: on, onCoral: on, onPink: ink, onLime: on, eq: [ink, ink], onEq: on, gradient: [second, ink],
+  violet: ink, coral: ink, soft, lime: ink, tab: ink, onTab: on,
+  onViolet: on, onCoral: on, onSoft: ink, onLime: on, eq: [ink, ink], onEq: on, gradient: [second, ink],
 });
 
 export const ledgerLight: ThemeColors = {

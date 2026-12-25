@@ -654,7 +654,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
       {/* notepad page: ruled lines scroll with the list; the composer sits below it, pinned above the tab bar */}
       <View style={full ? styles.fullPad : [styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
         <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : { boxShadow: hardShadow(5, c.edge) }]}>
-          <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.pink }]} aria-hidden />
+          <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.soft }]} aria-hidden />
           {full || wide ? null : (
             <View style={[styles.strip, { borderColor: c.rule }]}>
               <Text style={[styles.stripText, { color: c.ink }]} numberOfLines={1}>{total === 0 ? 'A clean slate' : done === total ? 'All done' : `${done} of ${total} done`}</Text>

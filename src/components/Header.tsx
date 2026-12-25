@@ -80,6 +80,7 @@ export function AppTools({ skipTheme }: { /** the Theme button is already showin
   const themeTarget = useTourTarget('theme');
   const isDark = c.mode === 'dark';
   const canInstall = useCanInstall();
+  const home = useUI((s) => s.home);
   const { width } = useWindowDimensions();
   const toggle = () => {
     const next = isDark ? 'light' : 'dark';
@@ -87,8 +88,8 @@ export function AppTools({ skipTheme }: { /** the Theme button is already showin
     toggleRef.current.measureInWindow((x, y, w, h) => startReveal({ x: x + w / 2, y: y + h / 2 }, next));
   };
   return (<>
-    {/* phones have it by name under these, in the tray */}
-    {canInstall && width >= PHONE ? <IconButton label="Download the app" onPress={openInstall}><Download size={20} color={c.ink} /></IconButton> : null}
+    {/* the home page has room for it; other pages don't, and phones have it by name in the tray */}
+    {canInstall && home && width >= PHONE ? <IconButton label="Download the app" onPress={openInstall}><Download size={20} color={c.ink} /></IconButton> : null}
     <IconButton label="Screen saver: hide the screen" onPress={() => useUI.getState().setSaver(true)}>
       <Saver size={20} color={c.ink} />
     </IconButton>

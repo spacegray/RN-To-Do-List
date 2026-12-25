@@ -54,8 +54,8 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
         ) : null}
         {thumb ? null : words}
         {note.locked ? (
-          <View style={[styles.rem, styles.locked, { backgroundColor: c.pink, borderColor: c.edge }]}>
-            <Lock size={14} color={c.onPink} /><Text style={[styles.remText, { color: c.onPink }]}>Locked</Text>
+          <View style={[styles.rem, styles.locked, { backgroundColor: c.soft, borderColor: c.edge }]}>
+            <Lock size={14} color={c.onSoft} /><Text style={[styles.remText, { color: c.onSoft }]}>Locked</Text>
           </View>
         ) : null}
         {note.reminder ? (

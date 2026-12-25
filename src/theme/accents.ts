@@ -38,25 +38,25 @@ export function readable(color: string, pages: string[], min = 4.5): string {
 export type Accents = {
   /** words, borders of what's chosen */ violet: string;
   /** strong buttons: add, new, equals */ coral: string;
-  /** calculator operators, the notepad's margin */ pink: string;
+  /** calculator operators, the notepad's margin */ soft: string;
   /** main buttons and highlights */ lime: string;
   /** the chosen tab or chip */ tab: string; onTab: string;
-  onViolet: string; onCoral: string; onPink: string; onLime: string;
+  onViolet: string; onCoral: string; onSoft: string; onLime: string;
   /** the equals key and finished checkboxes */ eq: [string, string]; onEq: string;
   gradient: [string, string, ...string[]];
 };
 
 export function accentsFrom(fill: string[], pages: string[]): Accents {
   const byLight = [...fill].sort((a, b) => lum(b) - lum(a));
-  const pink = byLight[0];
+  const soft = byLight[0];
   const coral = byLight[byLight.length - 1];
   const between = byLight.slice(1, -1).sort((a, b) => chroma(b) - chroma(a));
-  const lime = between[0] ?? mix(pink, coral, 0.5);
+  const lime = between[0] ?? mix(soft, coral, 0.5);
   const onCoral = textOn(coral);
   const violet = readable(coral, pages);
   return {
-    violet, coral, pink, lime, tab: violet, onTab: textOn(violet),
-    onViolet: textOn(violet), onCoral, onPink: textOn(pink), onLime: textOn(lime),
+    violet, coral, soft, lime, tab: violet, onTab: textOn(violet),
+    onViolet: textOn(violet), onCoral, onSoft: textOn(soft), onLime: textOn(lime),
     // shaded away from its text color, so the text only gets clearer across the key
     eq: [mix(coral, onCoral === WHITE ? INK : WHITE, 0.22), coral], onEq: onCoral,
     gradient: fill as [string, string, ...string[]],

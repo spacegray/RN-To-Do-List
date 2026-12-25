@@ -13,7 +13,8 @@ import { AmpKey } from './AmpKey';
 import { FloatingOrb, ORBS } from './Orbs';
 import { GoogleButton } from './AccountSheet';
 import { openInstall, useCanInstall } from './InstallApp';
-import { Bell, Calc, Download, ListCheck, Mail, Pencil } from './Icons';
+import { Bell, Calc, Check, Download, ListCheck, Mail } from './Icons';
+import { Wordmark, wordCap, wordWidth } from './Wordmark';
 import { faces as font, palette } from '../theme/tokens';
 import { useUI } from '../store/ui';
 import { useAuth } from '../store/auth';
@@ -31,7 +32,6 @@ import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
    clouds (one cluster drifts into the top-right corner where the app's own orbs live) and the fill
    fades to the grid underneath. Colors here are fixed: it is art, so it looks the same in both themes. */
 
-const FILL = ['#F25AA6', '#D650C4', '#A14FE2', '#6B47F5'] as const;
 const INK = palette.ink;
 const PAPER = '#FFFDF6';
 const ease = Easing.bezier(0.22, 1, 0.36, 1); // ease-out-quint: long, soft landings
@@ -42,57 +42,56 @@ const bounce = Easing.bezier(0.34, 1.8, 0.5, 1); // overshoots, then rests (spri
  * slowly: four moves, each a whole group, overlapping, at rest in about 3.5 s. */
 const T = {
   title: [60, 2000] as const, // "Plan" from the left, "& Figure." from the right
-  tools: [600, 1700] as const, // notepad, calculator and note rise as one piece
-  pencil: [2000, 800] as const, // then the pencil pops in, a little too big, and settles
+  tools: [600, 1700] as const, // list, calculator and reminder rise as one piece
+  bell: [2000, 800] as const, // then the bell pops in, a little too big, and settles
   points: [1250, 1500] as const,
   actions: [1700, 1400] as const,
   exit: 2600,
 };
 
-/** Miniature notepad, calculator, sticky note and pencil, leaning on each other like a gift bag. */
+const OAT = '#E4D9C6';
+const todos = [['Book the flights', true], ['Send the invoice', true], ['Plan the week', false]] as const;
+
+/** A list, a calculator and a reminder, laid over each other like papers on a desk: fine lines and soft shadows. */
 function Cluster({ s, drift }: { s: number; drift: SharedValue<number> }) {
-  const sway = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * (drift.value - 0.5) }, { rotate: `${2 * (drift.value - 0.5)}deg` }] }));
-  const shadow = `${3 * s}px ${3 * s}px 0px ${INK}`;
-  const card = { position: 'absolute' as const, borderWidth: 2, borderColor: INK, borderRadius: 12 * s, boxShadow: shadow, overflow: 'hidden' as const };
+  const sway = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * (drift.value - 0.5) }, { rotate: `${1.2 * (drift.value - 0.5)}deg` }] }));
+  const card = { position: 'absolute' as const, borderRadius: 13 * s, boxShadow: `0px ${1 * s}px ${2 * s}px rgba(17,17,17,0.18), 0px ${10 * s}px ${24 * s}px rgba(17,17,17,0.2)` };
+  const keys = [OAT, OAT, OAT, palette.blue, OAT, OAT, OAT, palette.blue, OAT, OAT, OAT, palette.coral];
   return (
-    <Animated.View style={[{ width: 236 * s, height: 150 * s }, sway]} aria-hidden>
-      {/* the three tools rise together, as one piece */}
+    <Animated.View style={[{ width: 236 * s, height: 160 * s }, sway]} aria-hidden>
+      {/* the three rise together, as one piece */}
       <Animated.View entering={FadeInDown.delay(T.tools[0]).duration(T.tools[1]).easing(ease)} style={StyleSheet.absoluteFill}>
-      {/* notepad */}
-      <View style={{ position: 'absolute', left: 18 * s, top: 8 * s }}>
-        <View style={[card, { position: 'relative', width: 96 * s, height: 120 * s, backgroundColor: PAPER, transform: [{ rotate: '-10deg' }] }]}>
-          {Array.from({ length: 9 }, (_, k) => <View key={k} style={{ position: 'absolute', left: 0, right: 0, top: (22 + k * 11) * s, height: 1, backgroundColor: '#DCE6F2' }} />)}
-          <View style={{ position: 'absolute', left: 13 * s, top: 0, bottom: 0, width: 2, backgroundColor: palette.pink }} />
-          <View style={{ position: 'absolute', top: 6 * s, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 14 * s }}>
-            {[0, 1, 2].map((k) => <View key={k} style={{ width: 7 * s, height: 7 * s, borderRadius: 4 * s, borderWidth: 1.5, borderColor: INK, backgroundColor: FILL[1] }} />)}
-          </View>
-        </View>
-      </View>
-      {/* calculator */}
-      <View style={{ position: 'absolute', left: 96 * s, top: 0 }}>
-        <View style={[card, { position: 'relative', width: 82 * s, height: 110 * s, backgroundColor: palette.night, padding: 7 * s, transform: [{ rotate: '9deg' }] }]}>
-          <View style={{ height: 22 * s, borderRadius: 5 * s, borderWidth: 1.5, borderColor: '#F4F1EA', alignItems: 'flex-end', justifyContent: 'center', paddingRight: 5 * s }}>
-            <Text style={{ color: '#F4F1EA', fontFamily: font.monoBold, fontSize: 12 * s }}>42</Text>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 * s, marginTop: 6 * s }}>
-            {Array.from({ length: 9 }, (_, k) => (
-              <View key={k} style={{ width: 18 * s, height: 14 * s, borderRadius: 4 * s, borderWidth: k % 3 === 2 ? 0 : 1.5, borderColor: '#F4F1EA', backgroundColor: k === 8 ? palette.coral : k % 3 === 2 ? palette.pink : 'transparent' }} />
+        {/* the list */}
+        <View style={[card, { left: 6 * s, top: 14 * s, width: 128 * s, height: 122 * s, backgroundColor: PAPER, padding: 13 * s, transform: [{ rotate: '-4deg' }] }]}>
+          <Text style={{ fontFamily: font.black, fontSize: 14 * s, lineHeight: 18 * s, color: INK }}>Today</Text>
+          <View style={{ gap: 8 * s, marginTop: 8 * s }}>
+            {todos.map(([text, done]) => (
+              <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 * s }}>
+                <View style={{ width: 11 * s, height: 11 * s, borderRadius: 6 * s, borderWidth: 1.2 * s, borderColor: done ? palette.violet : '#8B8892', backgroundColor: done ? palette.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {done ? <Check size={8 * s} color="#FFFFFF" /> : null}
+                </View>
+                <Text style={{ fontFamily: font.medium, fontSize: 9 * s, lineHeight: 12 * s, color: done ? '#77747F' : INK, textDecorationLine: done ? 'line-through' : 'none' }}>{text}</Text>
+              </View>
             ))}
           </View>
         </View>
-      </View>
-      {/* sticky note */}
-      <View style={{ position: 'absolute', left: 56 * s, top: 82 * s }}>
-        <View style={[card, { position: 'relative', width: 112 * s, height: 62 * s, backgroundColor: palette.lime, padding: 8 * s, transform: [{ rotate: '-4deg' }] }]}>
-          <Text style={{ fontFamily: font.black, fontSize: 13 * s, color: INK }}>Water plants</Text>
-          <Text style={{ fontFamily: font.mono, fontSize: 11 * s, color: INK, marginTop: 3 * s }}>7:00 pm</Text>
+        {/* the calculator */}
+        <View style={[card, { left: 126 * s, top: 0, width: 90 * s, height: 126 * s, backgroundColor: palette.night, padding: 10 * s, transform: [{ rotate: '4deg' }] }]}>
+          <Text style={{ color: PAPER, fontFamily: font.mono, fontSize: 17 * s, lineHeight: 24 * s, textAlign: 'right' }}>1,284</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 * s, marginTop: 9 * s }}>
+            {keys.map((color, k) => <View key={k} style={{ width: 13.5 * s, height: 13.5 * s, borderRadius: 7 * s, backgroundColor: color }} />)}
+          </View>
         </View>
-      </View>
+        {/* the reminder */}
+        <View style={[card, { left: 72 * s, top: 104 * s, width: 118 * s, height: 46 * s, backgroundColor: palette.lime, paddingLeft: 12 * s, justifyContent: 'center', transform: [{ rotate: '-1.5deg' }] }]}>
+          <Text style={{ fontFamily: font.black, fontSize: 12 * s, lineHeight: 15 * s, color: INK }}>Dinner with Sam</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: 9.5 * s, lineHeight: 13 * s, color: INK, marginTop: 1 * s }}>Today, 7:00 pm</Text>
+        </View>
       </Animated.View>
-      {/* pencil coin */}
-      <Animated.View entering={ZoomIn.delay(T.pencil[0]).duration(T.pencil[1]).easing(bounce)} style={{ position: 'absolute', left: 174 * s, top: 90 * s }}>
-        <View style={[card, { position: 'relative', width: 44 * s, height: 44 * s, borderRadius: 22 * s, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '12deg' }] }]}>
-          <Pencil size={20 * s} color={INK} />
+      {/* its bell, last */}
+      <Animated.View entering={ZoomIn.delay(T.bell[0]).duration(T.bell[1]).easing(bounce)} style={{ position: 'absolute', left: 181 * s, top: 111 * s }}>
+        <View style={[card, { position: 'relative', width: 32 * s, height: 32 * s, borderRadius: 16 * s, backgroundColor: palette.violet, alignItems: 'center', justifyContent: 'center' }]}>
+          <Bell size={16 * s} color="#FFFFFF" />
         </View>
       </Animated.View>
     </Animated.View>
@@ -162,12 +161,17 @@ export function Landing() {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
   const wide = W >= 860 && W / H >= 1.15; // title moves left of the cluster, list and buttons
   const g = wide ? Math.min(W / 1280, H / 800) : Math.min(W / 390, H / 820);
-  // "Plan" over "& Figure.": both lines one size, small enough that the second line fits a phone
-  const pf = wide ? clamp(Math.min(W * 0.1, H * 0.17), 96, 170) : Math.min(W * 0.185, H * 0.11, 120);
-  const s = wide ? clamp(g * 1.5, 1.15, 2) * 1.15 : clamp(g, 0.85, 1.7) * 1.15; // tool cluster, 15% fuller at rest
+  // The logo. "Figure." sets the size (`cap` is how tall its F is), beside a smaller "&" key. On wide screens "Plan" is
+  // drawn as wide as that whole line; on phones, which have less height to spare, it's three quarters of it (less on short ones).
+  const cap = wide ? clamp(Math.min(W * 0.074, H * 0.12), 66, 124) : Math.min(W * 0.148, H * 0.078, 90);
+  const key = cap * (wide ? 0.98 : 0.84);
+  const keyGap = cap * 0.2;
+  const lineWidth = key + keyGap + wordWidth('figure', cap);
+  const planCap = wordCap('plan', lineWidth * (wide ? 1 : H < 700 ? 0.6 : 0.75));
+  const tight = !wide && !signedIn && H < 860; // three ways in need the room the feature list takes
+  const s = wide ? clamp(g * 1.5, 1.15, 2) * 1.15 : clamp(g, 0.72, 1.7) * (tight && H < 600 ? 0.8 : 1.15); // tool cluster, 15% fuller at rest
   const t = wide ? clamp(g * 1.1, 1, 1.45) : clamp(g, 0.95, 1.3); // body text and buttons
   const gap = clamp(g, 0.85, 1.4); // vertical spacing
-  const tight = !wide && !signedIn && H < 740; // three ways in need the room the feature list takes
   const doors = Math.min(320, W - 40) * (wide ? Math.min(t, 1.15) : 1);
 
   // hover drift (web pointers): the title and cluster lean gently toward the cursor, in opposite directions
@@ -243,7 +247,7 @@ export function Landing() {
         {ORBS.map((o, i) => <FloatingOrb key={i} orb={o} i={i} out={out} drift={drift} px={px} py={py} reduce={reduce} />)}
       </Animated.View>
 
-      <Animated.View style={[styles.column, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }, content]}>
+      <Animated.View style={[styles.column, { paddingTop: insets.top + (wide ? 24 : 68), paddingBottom: insets.bottom + 24 }, content]}>
         <View style={{ flex: wide ? 1.15 : 1.35 }} />
         <Animated.View layout={glide} style={wide ? [styles.row, { gap: clamp(W * 0.06, 48, 120) }] : { alignItems: 'center' }}>
           {/* title block: kicker, "Plan", then the "&" key and "Figure." */}
@@ -252,12 +256,14 @@ export function Landing() {
             style={{ alignItems: wide ? 'flex-start' : 'center' }}
           >
             {/* the smallest phones have no room for it beside the Site Themes button */}
-            {W < 350 ? null : <Animated.Text entering={FadeIn.delay(T.title[0]).duration(T.title[1])} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginLeft: wide ? pf * 0.05 : 0 }]}>{kicker}</Animated.Text>}
+            {W < 350 ? null : <Animated.Text entering={FadeIn.delay(T.title[0]).duration(T.title[1])} style={[styles.kicker, { color: fgSoft, fontSize: 12 * t, letterSpacing: 2 * t, marginBottom: wide ? 8 * gap : 0 }]}>{kicker}</Animated.Text>}
             <Animated.View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure" style={[{ alignItems: wide ? 'flex-start' : 'center', marginTop: 10 * gap }, titleLean]}>
-              <Animated.Text entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={[styles.day, { color: fg, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Plan</Animated.Text>
-              <Animated.View entering={SlideInRight.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={{ flexDirection: 'row', alignItems: 'center', gap: pf * 0.14, marginTop: pf * 0.06 }}>
-                <AmpKey size={pf * 0.84} />
-                <Text style={[styles.pad, { color: accent, fontSize: pf, lineHeight: pf * 0.98, letterSpacing: -0.05 * pf }]}>Figure.</Text>
+              <Animated.View entering={SlideInLeft.delay(T.title[0]).duration(T.title[1]).easing(glideIn)}>
+                <Wordmark word="plan" cap={planCap} color={fg} />
+              </Animated.View>
+              <Animated.View entering={SlideInRight.delay(T.title[0]).duration(T.title[1]).easing(glideIn)} style={{ flexDirection: 'row', alignItems: 'center', gap: keyGap, marginTop: cap * 0.3, marginBottom: cap * 0.28 }}>
+                <AmpKey size={key} />
+                <Wordmark word="figure" cap={cap} color={accent} />
               </Animated.View>
             </Animated.View>
           </Animated.View>
@@ -336,8 +342,6 @@ const styles = StyleSheet.create({
   getText: { fontFamily: font.bold, fontSize: 14 },
   column: { ...StyleSheet.absoluteFill, alignItems: 'center', paddingHorizontal: 20 },
   kicker: { fontFamily: font.mono, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'rgba(255,255,255,0.92)' },
-  day: { fontFamily: font.black, color: '#FFFFFF' },
-  pad: { fontFamily: font.black, color: palette.lime, letterSpacing: -1.5 },
   point: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pointIcon: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   pointText: { fontFamily: font.mono, fontSize: 13, color: '#fff' },

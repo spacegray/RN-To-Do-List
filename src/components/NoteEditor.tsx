@@ -134,7 +134,7 @@ export function NoteEditor({ id }: { id: string }) {
   const actions = (<>
             {canPhoto && !note.locked ? act('Add a photo', () => pickPhotos(id), <PhotoIcon size={20} color={c.ink} />, c.card) : null}
             {act(note.pinned ? 'Unpin note' : 'Pin note', () => togglePin(id), <Pin size={20} color={note.pinned ? c.inverseInk : c.ink} />, note.pinned ? c.ink : c.card, note.pinned)}
-            {canLock() ? act(note.locked ? 'Remove the lock' : 'Lock note', lock, <Lock size={20} open={!!note.locked} color={note.locked ? c.onPink : c.ink} />, note.locked ? c.pink : c.card) : null}
+            {canLock() ? act(note.locked ? 'Remove the lock' : 'Lock note', lock, <Lock size={20} open={!!note.locked} color={note.locked ? c.onSoft : c.ink} />, note.locked ? c.soft : c.card) : null}
             {act('Delete note', erase, <Trash size={20} color={c.danger} />, c.card)}
   </>);
   // a locked note only offers this one

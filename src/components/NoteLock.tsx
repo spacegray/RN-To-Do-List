@@ -192,7 +192,7 @@ export function LockedPanel({ id, title }: { id: string; title: string }) {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
       {forgot ? <Recover id={id} onBack={() => setForgot(false)} onDone={() => {}} action="Open my note" /> : (<>
-        <View style={[styles.key, { borderColor: c.edge, backgroundColor: c.pink, boxShadow: hardShadow(4, c.edge) }]}><Lock size={36} color={c.onPink} /></View>
+        <View style={[styles.key, { borderColor: c.edge, backgroundColor: c.soft, boxShadow: hardShadow(4, c.edge) }]}><Lock size={36} color={c.onSoft} /></View>
         <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.ink, marginBottom: 4 }]}>{title.trim() || 'This note'} is locked</Text>
         <Say center>Enter your notes password to read it.</Say>
         {/* phones: the keyboard waits for a tap */}
