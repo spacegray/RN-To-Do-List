@@ -56,11 +56,11 @@ export function IconButton({ label, onPress, children, refCb }: { label: string;
 }
 
 /** Opens Site Themes. It has its name on it where there's room. */
-export function ThemeButton() {
+export function ThemeButton({ short }: { short?: boolean }) {
   const c = useTheme();
   const { width } = useWindowDimensions();
   const open = () => { useUI.getState().setTools(false); useUI.getState().setHeroPanel(true); };
-  if (width < 900) return <IconButton label="Site Themes: style and colors" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
+  if (short || width < 900) return <IconButton label="Site Themes: style and colors" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
   return (
     <Bouncy accessibilityRole="button" accessibilityLabel="Site Themes: style and colors" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
       <Palette size={20} color={c.ink} />
@@ -70,7 +70,7 @@ export function ThemeButton() {
 }
 
 /** The screen saver, colors, help and the theme switch: always showing on wide screens, behind ··· on phones. */
-export function AppTools({ skipTheme }: { /** the Theme button is already showing beside ··· */ skipTheme?: boolean }) {
+export function AppTools({ skipTheme, short }: { /** something else needs the room: Theme goes without its name */ short?: boolean; /** the Theme button is already showing beside ··· */ skipTheme?: boolean }) {
   const c = useTheme();
   const openTour = useUI((s) => s.openTour);
   const startReveal = useReveal((s) => s.start);
@@ -93,7 +93,7 @@ export function AppTools({ skipTheme }: { /** the Theme button is already showin
     <IconButton label="Screen saver: hide the screen" onPress={() => useUI.getState().setSaver(true)}>
       <Saver size={20} color={c.ink} />
     </IconButton>
-    {skipTheme ? null : <ThemeButton />}
+    {skipTheme ? null : <ThemeButton short={short} />}
     <IconButton label="How this works" onPress={openTour}>
       <Text style={[styles.q, { color: c.ink }]}>?</Text>
     </IconButton>
@@ -186,7 +186,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>
-          {phone ? <>{roomy ? <ThemeButton /> : null}<MoreButton /></> : <AppTools />}
+          {phone ? <>{roomy ? <ThemeButton /> : null}<MoreButton /></> : <AppTools short={!!left} />}
           <AccountButton />
         </View>
       </View>
