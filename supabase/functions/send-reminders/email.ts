@@ -1,7 +1,8 @@
-/** The reminder email. Same look as supabase/templates/sign_in.html: tables and inline styles for Gmail, Outlook and Apple Mail. */
+/** The reminder email. The logo and bell are pictures in public/brand, drawn from assets/brand/email-*.svg. Tables and inline styles for Gmail, Outlook and Apple Mail. */
 export type Reminder = { task_id: string; title: string; list_name: string; due_at: string; tz: string };
 
 const SITE = 'https://planandfigure.com';
+const FONT = 'Helvetica,Arial,sans-serif';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 /** One line, no control characters: subjects can't hold line breaks. */
@@ -34,36 +35,37 @@ export function reminderEmail(r: Reminder): { subject: string; html: string; tex
 <meta name="color-scheme" content="light only">
 <title>${escape(subject)}</title>
 </head>
-<body style="margin:0;padding:0;background:#EDEAE2;">
+<body style="margin:0;padding:0;background:#F4F1EA;">
 <div style="display:none;max-height:0;overflow:hidden;">Due ${escape(due)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#EDEAE2;">
-  <tr><td align="center" style="padding:24px 12px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#FFFFFF;border:2px solid #111111;border-radius:18px;overflow:hidden;">
-      <tr><td style="background:#FAF8F3;border-bottom:3px solid #111111;padding:16px 22px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td width="44" valign="middle"><img src="${SITE}/brand/mark-192.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
-          <td valign="middle" style="padding-left:10px;font-family:'Bricolage Grotesque',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#111111;">Plan <span style="color:#4B2BFF;">&amp;</span> Figure</td>
-          <td align="right" valign="middle" style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:2px;color:#5F5E66;">REMINDER</td>
-        </tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F4F1EA;">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#FFFFFF;border:1px solid #E2DDD1;border-radius:20px;font-family:${FONT};color:#111111;">
+      <tr><td style="padding:28px 28px 0;">
+        <a href="${SITE}" style="text-decoration:none;color:#111111;"><img src="${SITE}/brand/email-logo.png" width="190" alt="Plan &amp; Figure" style="display:block;border:0;width:190px;height:auto;font-family:${FONT};font-size:22px;font-weight:bold;color:#111111;"></a>
       </td></tr>
-      <tr><td style="padding:26px 22px 24px;font-family:Helvetica,Arial,sans-serif;color:#111111;">
-        <p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:#3D3B45;">Here's the reminder you asked for:</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border:2px solid #111111;border-radius:14px;background:#FFFDF6;"><tr>
-          <td width="26" valign="top" style="padding:18px 0 18px 16px;"><div style="width:20px;height:20px;border:2px solid #111111;border-radius:6px;background:#FFFFFF;"></div></td>
-          <td valign="top" style="padding:15px 16px 16px 12px;">
-            <h1 style="margin:0 0 6px;font-size:21px;line-height:1.3;word-break:break-word;">${escape(title)}</h1>
-            <p style="margin:0;font-family:'Courier New',monospace;font-size:14px;line-height:1.5;color:#3D3B45;"><strong>Due ${escape(due)}</strong><br>${escape(list)}</p>
+      <tr><td style="padding:28px 28px 0;font-size:16px;line-height:1.5;color:#3D3B45;">Here&rsquo;s the reminder you asked for.</td></tr>
+      <tr><td style="padding:14px 28px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#D8F55B;border-radius:16px;"><tr>
+          <td valign="middle" style="padding:20px 8px 20px 20px;">
+            <h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;font-weight:bold;letter-spacing:-0.3px;word-break:break-word;color:#111111;">${escape(title)}</h1>
+            <p style="margin:0;font-size:15px;line-height:1.5;color:#111111;">Due ${escape(due)}</p>
+            <p style="margin:0;font-size:14px;line-height:1.5;color:#3D4A12;">List: ${escape(list)}</p>
           </td>
+          <td width="48" valign="middle" style="padding:20px 20px 20px 8px;"><img src="${SITE}/brand/email-bell.png" width="48" height="48" alt="" style="display:block;border:0;"></td>
         </tr></table>
-        <a href="${link}" style="display:inline-block;padding:13px 22px;border:2px solid #111111;border-radius:999px;background:#D8F55B;color:#111111;font-size:15px;font-weight:bold;text-decoration:none;">Open Plan &amp; Figure</a>
-        <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#5F5E66;">You turned on &ldquo;Email me&rdquo; for this task. To stop it, open the task and tap &ldquo;Email me&rdquo; until it says off.</p>
       </td></tr>
-      <tr><td style="background:#111111;padding:14px 22px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#FAF8F3;">
-        <strong>Plan &amp; Figure</strong> &nbsp;·&nbsp; <a href="${SITE}" style="color:#FAF8F3;">planandfigure.com</a><br>
-        Questions? <a href="mailto:support@planandfigure.com" style="color:#D8F55B;">support@planandfigure.com</a><br>
-        <a href="${SITE}/privacy" style="color:#FAF8F3;">Privacy</a> &nbsp;·&nbsp; <a href="${SITE}/terms" style="color:#FAF8F3;">Terms</a>
+      <tr><td style="padding:22px 28px 0;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#111111;border-radius:999px;">
+          <a href="${link}" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Open this task</a>
+        </td></tr></table>
       </td></tr>
+      <tr><td style="padding:24px 28px 28px;font-size:13px;line-height:1.5;color:#5F5E66;">You turned on &ldquo;Email me&rdquo; for this task. To stop it, open the task and tap &ldquo;Email me&rdquo; until it says off.</td></tr>
     </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;"><tr>
+      <td align="center" style="padding:20px 16px 0;font-family:${FONT};font-size:13px;line-height:1.7;color:#5F5E66;">
+        Questions? <a href="mailto:support@planandfigure.com" style="color:#111111;">support@planandfigure.com</a><br>
+        <a href="${SITE}" style="color:#5F5E66;">planandfigure.com</a> &nbsp;·&nbsp; <a href="${SITE}/privacy" style="color:#5F5E66;">Privacy</a> &nbsp;·&nbsp; <a href="${SITE}/terms" style="color:#5F5E66;">Terms</a>
+      </td></tr></table>
   </td></tr>
 </table>
 </body>
