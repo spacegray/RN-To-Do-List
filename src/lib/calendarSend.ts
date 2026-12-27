@@ -10,6 +10,7 @@ import { addDays, startOfDay } from './calendar.ts';
 export const SEND_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
 export const CALENDAR_NAME = 'Plan & Figure';
 const API = 'https://www.googleapis.com/calendar/v3/calendars';
+const LIST = 'https://www.googleapis.com/calendar/v3/users/me/calendarList';
 const MARK = 'planandfigure';
 const MAX = 500;
 const HALF_HOUR = 30 * 60000;
@@ -95,7 +96,7 @@ export type Line = {
   wait: (ms: number) => Promise<void>;
 };
 
-async function ask(line: Line, method: string, path: string, body?: object): Promise<unknown> {
+async function ask(line: Line, method: string, path: string, body?: object, base = API): Promise<unknown> {
   for (let tries = 0; ; tries++) {
     if (line.stopped()) throw new SendError('stopped');
     const stop = new AbortController();
@@ -103,7 +104,7 @@ async function ask(line: Line, method: string, path: string, body?: object): Pro
     let r: Response;
     let answer: unknown = null;
     try {
-      r = await line.fetch(`${API}${path}`, {
+      r = await line.fetch(`${base}${path}`, {
         method, signal: stop.signal,
         headers: { Authorization: `Bearer ${line.token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -122,11 +123,26 @@ async function ask(line: Line, method: string, path: string, body?: object): Pro
 }
 const at = (cal: string) => `/${encodeURIComponent(cal)}`;
 
-/** The app's calendar: the first of these that's still in their Google account, or a new one. */
+/**
+ * Fails with 'gone' unless the calendar is in the person's list. One they removed from the list can still exist and take
+ * events without a complaint, so asking for the calendar itself isn't enough: the tasks would go where nobody sees them.
+ */
+async function listed(line: Line, cal: string): Promise<{ shown: boolean }> {
+  const entry = obj(await ask(line, 'GET', at(cal), undefined, LIST));
+  if (entry.deleted === true) throw new SendError('gone');
+  return { shown: entry.hidden !== true && entry.selected === true };
+}
+export const checkListed = async (line: Line, cal: string): Promise<void> => { await listed(line, cal); };
+
+/** The app's calendar: the first of these that's still in their list, put back on show if it was hidden, or a new one. */
 export async function findOrMakeCalendar(line: Line, known: (string | null)[]): Promise<string> {
   for (const id of new Set(known)) {
     if (!id) continue;
-    try { await ask(line, 'GET', at(id)); return id; } catch (e) { if (!(e instanceof SendError && (e.why === 'gone' || e.why === 'denied'))) throw e; }
+    try {
+      const { shown } = await listed(line, id);
+      if (!shown) await ask(line, 'PATCH', at(id), { hidden: false, selected: true }, LIST);
+      return id;
+    } catch (e) { if (!(e instanceof SendError && (e.why === 'gone' || e.why === 'denied'))) throw e; }
   }
   const id = str(obj(await ask(line, 'POST', '', { summary: CALENDAR_NAME })).id);
   if (!id) throw new SendError('failed');

@@ -156,7 +156,7 @@ const sendAndSay = async () => {
   await startSending();
   const { sending, sendProblem } = useGoogleCalendar.getState();
   if (sendProblem) useUI.getState().showToast({ message: sendProblem });
-  else if (sending && allSent()) useUI.getState().showToast({ message: 'Your tasks are in Google, on a calendar called Plan & Figure' });
+  else if (sending && allSent()) useUI.getState().showToast({ message: 'Your tasks are in Google, on a calendar called Plan & Figure. If Google Calendar is open, refresh it' });
   return sending;
 };
 /** Gets the newest events and sends what changed. The first time, it opens the way in instead. */
@@ -428,7 +428,7 @@ function GoogleSetup() {
   const { source, owner, events, hidden, unhide, fetchedAt, busy, problem, connect, disconnect, showSample } = useGoogleCalendar();
   const signedIn = useAuth((s) => !!s.session);
   const gone = events.filter((e) => hidden.includes(e.id)).length;
-  const go = () => { void connect().then(pushTasks); };
+  const go = () => { void connect().then(() => pushTasks()); };
   const key = (label: string, onPress: () => void) => (
     <Bouncy accessibilityRole="button" onPress={onPress} disabled={busy} style={[styles.button, { borderColor: c.edge, backgroundColor: c.lime }, busy && { opacity: 0.6 }]}>
       <Text style={[styles.buttonText, { color: c.onLime }]}>{busy ? 'Getting your events…' : label}</Text>

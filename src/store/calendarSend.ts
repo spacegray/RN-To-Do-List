@@ -1,4 +1,4 @@
-import { SendError, deleteCalendar, findOrMakeCalendar, sendTasks, signature, wantedEvents, type Line, type SendFailure } from '../lib/calendarSend';
+import { SendError, checkListed, deleteCalendar, findOrMakeCalendar, sendTasks, signature, wantedEvents, type Line, type SendFailure } from '../lib/calendarSend';
 import { supabase } from '../lib/supabase';
 import { isUntouchedSample } from '../lib/sync';
 import { SAY, askToSend, canSend, dropToken, sameTurn, sendToken, useGoogleCalendar } from './googleCalendar';
@@ -15,7 +15,7 @@ import { useUI } from './ui';
 
 const WHY: Record<Exclude<SendFailure, 'stopped'>, string> = {
   expired: 'Google’s permission ran out. Tap Sync to send your latest changes.',
-  gone: 'The Plan & Figure calendar isn’t in your Google account anymore, so sending is off.',
+  gone: 'The Plan & Figure calendar isn’t in your Google Calendar anymore. Tap Send my tasks to make a new one.',
   slow: 'Google asked for a pause. Tap Sync in a few minutes to send the rest.',
   denied: 'Google didn’t allow the change. Tap Sync to try again.',
   failed: 'Couldn’t reach Google. Check your connection, then tap Sync.',
@@ -64,13 +64,16 @@ async function withGoogle(work: (line: Line) => Promise<void>): Promise<boolean>
 
 let again = false;
 /** Sends what changed, if that needs no popup. */
-export async function pushTasks(): Promise<void> {
+export async function pushTasks(checked = false): Promise<void> {
   const { sending, calendarId, sendBusy } = useGoogleCalendar.getState();
   if (!sending || !calendarId || !canSend() || !settled()) return;
   if (sendBusy) { again = true; return; }
   const now = wanted();
   const as = signature(now);
-  if (await withGoogle((line) => sendTasks(line, calendarId, now))) set({ sentAs: as });
+  if (await withGoogle(async (line) => {
+    if (!checked) await checkListed(line, calendarId);
+    await sendTasks(line, calendarId, now);
+  })) set({ sentAs: as });
   if (again) { again = false; soon(); }
 }
 
@@ -87,7 +90,7 @@ export async function startSending(): Promise<void> {
     set({ sending: true, calendarId: id, sentAs: '' });
     useUI.setState({ googleCalendarId: id });
   });
-  if (ok) await pushTasks();
+  if (ok) await pushTasks(true); // just found or made
 }
 
 /** Stops sending. The calendar and what's on it stay in Google until they delete it. */

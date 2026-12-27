@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SendError, deleteCalendar, eventBody, findOrMakeCalendar, planSend, sendTasks, signature, wantedEvents, type Line, type Wanted } from '../src/lib/calendarSend.ts';
+import { SendError, checkListed, deleteCalendar, eventBody, findOrMakeCalendar, planSend, sendTasks, signature, wantedEvents, type Line, type Wanted } from '../src/lib/calendarSend.ts';
 
 const at = (d: number, h = 9) => new Date(2026, 11, d, h).getTime();
 const task = (id: string, o: object = {}) => ({ id, title: `Task ${id}`, done: false, due: at(26) as number | null, listId: 'l', ...o });
@@ -9,22 +9,30 @@ const w = (t: string, due = at(26), title = `Task ${t}`): Wanted => ({ task: t, 
 /** A small stand-in for Google Calendar that keeps calendars and events. */
 function fakeGoogle() {
   const cals = new Map<string, Map<string, Record<string, unknown>>>();
+  const list = new Map<string, { hidden?: boolean; selected?: boolean }>(); // what the person sees in Google Calendar
   const log: string[] = [];
   const fail: number[] = []; // statuses to answer with first
   let n = 0;
   const answer = (status: number, body: unknown = null) => new Response(status === 204 ? null : JSON.stringify(body), { status });
   const go = async (url: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(url));
+    const entry = u.pathname.match(/\/users\/me\/calendarList\/(.+)$/)?.[1];
     const [, cal, , id] = u.pathname.replace('/calendar/v3/calendars', '').split('/').map(decodeURIComponent);
     const m = init?.method ?? 'GET';
-    log.push(`${m}${id ? ' event' : u.pathname.endsWith('/events') ? ' events' : ' calendar'}`);
+    log.push(entry ? `${m} list` : `${m}${id ? ' event' : u.pathname.endsWith('/events') ? ' events' : ' calendar'}`);
     const s = fail.shift();
     if (s) return answer(s, { error: { errors: [{ reason: s === 403 ? 'rateLimitExceeded' : 'x' }] } });
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
-    if (!cal) { const c = `cal${++n}`; cals.set(c, new Map()); return answer(200, { id: c }); }
+    if (entry) {
+      const e = list.get(decodeURIComponent(entry));
+      if (!e) return answer(404);
+      if (m === 'PATCH') Object.assign(e, body);
+      return answer(200, { id: entry, ...e });
+    }
+    if (!cal) { const c = `cal${++n}`; cals.set(c, new Map()); list.set(c, { selected: true }); return answer(200, { id: c }); }
     const events = cals.get(cal);
     if (!events) return answer(404);
-    if (!u.pathname.includes('/events')) { if (m === 'DELETE') { cals.delete(cal); return answer(204); } return answer(200, { id: cal }); }
+    if (!u.pathname.includes('/events')) { if (m === 'DELETE') { cals.delete(cal); list.delete(cal); return answer(204); } return answer(200, { id: cal }); }
     if (id) {
       if (!events.has(id)) return answer(410);
       if (m === 'DELETE') { events.delete(id); return answer(204); }
@@ -37,7 +45,7 @@ function fakeGoogle() {
   };
   const line: Line = { token: 't', fetch: go as typeof fetch, stopped: () => false, wait: async () => {} };
   const titles = (cal: string) => [...cals.get(cal)!.values()].map((e) => e.summary).sort();
-  return { cals, log, fail, line, titles };
+  return { cals, list, log, fail, line, titles };
 }
 const why = (x: string) => (e: unknown) => e instanceof SendError && e.why === x;
 
@@ -101,6 +109,27 @@ test('a second device uses the calendar the first one made; a deleted one is rep
   await deleteCalendar(g.line, cal);
   await deleteCalendar(g.line, cal); // already gone is fine
   assert.notEqual(await findOrMakeCalendar(g.line, [cal, cal]), cal);
+});
+
+test('a calendar removed from their list is replaced, though it still exists', async () => {
+  const g = fakeGoogle();
+  const cal = await findOrMakeCalendar(g.line, []);
+  g.list.delete(cal);
+  await sendTasks(g.line, cal, [w('a')]); // Google takes the event, but nobody can see it
+  await assert.rejects(checkListed(g.line, cal), why('gone'));
+  const next = await findOrMakeCalendar(g.line, [cal]);
+  assert.notEqual(next, cal);
+  await checkListed(g.line, next);
+});
+
+test('a hidden calendar is shown again when they ask for sending, and a check leaves it as they had it', async () => {
+  const g = fakeGoogle();
+  const cal = await findOrMakeCalendar(g.line, []);
+  g.list.set(cal, { hidden: true });
+  await checkListed(g.line, cal);
+  assert.equal(g.list.get(cal)!.hidden, true);
+  assert.equal(await findOrMakeCalendar(g.line, [cal]), cal);
+  assert.deepEqual(g.list.get(cal), { hidden: false, selected: true });
 });
 
 test('waits and tries again when Google asks for a pause, then gives up kindly', async () => {
