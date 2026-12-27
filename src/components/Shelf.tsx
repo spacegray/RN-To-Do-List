@@ -14,6 +14,7 @@ import { useLists, selectCurrent, type TaskList } from '../store/lists';
 import { dropTarget, useDrag } from './drag';
 import { useTasks } from '../store/tasks';
 import { useUI, type ShelfLook } from '../store/ui';
+import { play } from '../lib/sounds';
 import {
   activeLists, canAddActive, drawers, fullMessage, LIST_COLORS, LIST_KINDS, listCounts, MAX_ACTIVE, savedLists,
   type ListColor, type ListKind,
@@ -60,7 +61,7 @@ function useShelfActions(onPicked?: () => void) {
     open: (id: string) => { select(id); useUI.getState().closeCalendar(); onPicked?.(); },
     takeOut: (id: string) => { const r = restore(id); if (!r.ok) toast(r.reason); else { useUI.getState().closeCalendar(); onPicked?.(); } },
     useAgain: (id: string) => { const r = duplicate(id, true); if (!r.ok) toast(r.reason); else { toast('Fresh copy made, all unchecked.'); useUI.getState().closeCalendar(); onPicked?.(); } },
-    remove: (id: string) => { const r = remove(id); if (!r.ok) toast(r.reason); else toast('List deleted', { label: 'Undo', run: undoRemove }); },
+    remove: (id: string) => { const r = remove(id); if (!r.ok) toast(r.reason); else { play('remove'); toast('List deleted', { label: 'Undo', run: undoRemove }); } },
     add: newList,
   };
 }

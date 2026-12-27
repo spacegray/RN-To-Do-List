@@ -40,6 +40,11 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
       body: 'Switch themes here (on a phone, they are behind the ··· button). The first time you open the app, it follows your device setting.',
       tech: 'Colors come from design tokens. The Theme button recolors the buttons, keys and headings too, and text switches between dark and light to stay readable. The switch plays a circular reveal on the UI thread with Reanimated, then swaps the palette.',
     },
+    {
+      target: 'theme', title: 'Sounds',
+      body: 'Finishing a task, adding one and calculator keys make small sounds, and reminders ring. Open Site Themes to pick the alert or turn sounds off.',
+      tech: 'Nothing is downloaded: each sound is a few notes (lib/soundNotes.ts, unit tested) played with the Web Audio API.',
+    },
   ],
   tasks: [
     {

@@ -12,6 +12,7 @@ import { useNow } from '../lib/useNow';
 import { useLists } from '../store/lists';
 import { useTasks, visibleTasks, type Task } from '../store/tasks';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 
 /*
  * "Plan for me": pick a finish date, correct the time guesses, and get a suggested day for each task on a list that has
@@ -85,6 +86,7 @@ function PlanSheet({ listId, now }: { listId: string; now: number }) {
     const undo = schedule(at);
     const start = Math.min(...Object.values(at));
     closePlan();
+    play('add');
     useUI.getState().openCalendar('week', start, null);
     useUI.getState().showToast({ message: `Added ${count} ${count === 1 ? 'task' : 'tasks'} to your calendar`, stay: true, action: { label: 'Undo', run: undo } });
   };

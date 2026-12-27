@@ -18,6 +18,7 @@ import { isLedger } from '../theme/look';
 import { useTasks, type Task } from '../store/tasks';
 import { useLists, selectCurrent } from '../store/lists';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 import { addDays, addMonths, byDay, dayKey, dueOnDay, monthGrid, startOfDay, weekDays } from '../lib/calendar';
 import { commaPieces, formatDue, splitTasks } from '../lib/parseTask';
 import { useNow } from '../lib/useNow';
@@ -271,6 +272,7 @@ function DayBar({ day, tasks, events, color, onOpen }: { day: number; tasks: Tas
     // read times and words like "5pm" against that day; anything without a time is due at 9 am
     const made = useTasks.getState().addMany(pieces, current.id, { now: new Date(startOfDay(day)), due: (p) => p ?? dueOnDay(day, null, false) });
     if (!made.length) return;
+    play('add');
     setText('');
     useUI.getState().showToast({ message: `Added ${made.length === 1 ? `"${made[0].title}"` : `${made.length} tasks`} to ${current.name}, due ${dayName(day)}` });
   };

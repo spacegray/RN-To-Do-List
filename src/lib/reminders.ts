@@ -36,4 +36,4 @@ export async function cancelReminder(id: string) {
 }
 
 /** Native builds rely on the scheduled notification, so the in-app check only shows a banner. */
-export function notifyNow(_title: string, _body: string) {}
+export function notifyNow(_title: string, _body: string, _silent = false) {}

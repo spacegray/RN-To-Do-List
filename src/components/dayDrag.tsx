@@ -10,6 +10,7 @@ import { formatDue } from '../lib/parseTask';
 import { swiping } from '../lib/swipeGuard';
 import { useTasks, type Task } from '../store/tasks';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 import { hardShadow, themed } from '../theme/styles';
 import { font, listSwatch, stroke } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -70,6 +71,7 @@ export function moveToDay(task: Task, day: number) {
   const landed = dayKey(day);
   useDayDrag.setState({ landed });
   setTimeout(() => { if (useDayDrag.getState().landed === landed) useDayDrag.setState({ landed: null }); }, 900);
+  play('drop');
   useUI.getState().showToast({ message: `“${task.title}” moved to ${formatDue(due)}`, action: { label: 'Undo', run: undo } });
 }
 

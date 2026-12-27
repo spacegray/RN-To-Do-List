@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import Animated, { FadeInDown, FadeInUp, LinearTransition } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +15,7 @@ import { useNotes } from '../store/notes';
 import { useRates } from '../store/rates';
 import { CurrencyDisplay, ModeSwitch, useConversion } from '../components/Currency';
 import { useUI, selectLanding } from '../store/ui';
+import { play } from '../lib/sounds';
 import { layerOpen } from '../lib/useEscape';
 import { displayValue, liveTotal, pendingExpr, type CalcAction, type Op } from '../lib/calc';
 
@@ -49,7 +50,8 @@ const keyMap: Record<string, CalcAction> = {
 export function CalcScreen() {
   const c = useTheme();
   const state = useCalc(useShallow((s) => ({ tokens: s.tokens, entry: s.entry, tape: s.tape, error: s.error, justEvaluated: s.justEvaluated, past: s.past })));
-  const dispatch = useCalc((s) => s.dispatch);
+  const send = useCalc((s) => s.dispatch);
+  const dispatch = useCallback((a: CalcAction) => { send(a); play(a.type === 'equals' ? 'equals' : a.type === 'undo' ? 'undo' : 'tap'); }, [send]);
   const createNote = useNotes((s) => s.create);
   const setTab = useUI((s) => s.setTab);
   const showToast = useUI((s) => s.showToast);

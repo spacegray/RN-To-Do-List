@@ -71,6 +71,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Full screen.** Tasks and notes can fill the whole window. In a list, tap any empty line to write and press Enter for the next one. Esc goes back.
 - **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
+- **Sounds.** Small effects for adding, finishing, moving and deleting tasks and for calculator keys, and a choice of three reminder alerts (Chime, Bell, Marimba). Made with Web Audio, so there are no sound files. Turn either off in Site Themes. Web only; phone apps use the phone's own notification sound.
 - **Templates.** Start a note as a trip budget, basic expenses, home expenses, a split bill or a trip itinerary. Labeled boxes, totals as you type (sums in whole cents, so a split bill always adds up), and the same note as readable text for search, exports and older versions of the app.
 - **Folders.** Keep notes under Finance, Travel or Personal. Templates start in the one that fits, and a new note goes in the folder that's open.
 - **Split a bill.** Type the total, then tap 50/50, 60/40, 70/30 or Just tip, and swap who pays which part. Sales tax starts at the US average; "Use my location" fills in the exact city rate in California and the state average elsewhere in the US, through a small Vercel function (`api/tax-rate.mjs`). Pick how to pay (Venmo, PayPal, Apple Pay, Zelle, Apple Cash, cash or an IOU); Venmo and PayPal usernames become links.
@@ -173,7 +174,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-243 unit tests cover sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+254 unit tests cover sounds, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

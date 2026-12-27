@@ -60,9 +60,9 @@ export function ThemeButton({ short }: { short?: boolean }) {
   const c = useTheme();
   const { width } = useWindowDimensions();
   const open = () => { useUI.getState().setTools(false); useUI.getState().setHeroPanel(true); };
-  if (short || width < 900) return <IconButton label="Site Themes: style and colors" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
+  if (short || width < 900) return <IconButton label="Site Themes: style, colors and sounds" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
   return (
-    <Bouncy accessibilityRole="button" accessibilityLabel="Site Themes: style and colors" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
+    <Bouncy accessibilityRole="button" accessibilityLabel="Site Themes: style, colors and sounds" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
       <Palette size={20} color={c.ink} />
       <Text style={[styles.actionText, { color: c.ink }]}>Theme</Text>
     </Bouncy>

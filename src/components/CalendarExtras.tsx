@@ -22,6 +22,7 @@ import { selectCurrent, useLists } from '../store/lists';
 import { allSent, pushTasks, removeCalendar, startSending, stopSending, useWaiting, waitingCount } from '../store/calendarSend';
 import { useTasks } from '../store/tasks';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 import { findPlaces, placeHere, useWeather } from '../store/weather';
 
 /*
@@ -269,6 +270,7 @@ function EventSheet({ e }: { e: GoogleEvent }) {
   const make = () => {
     if (!list) return;
     const [t] = useTasks.getState().addMany([e.title], list.id, { asTyped: true, due: () => eventDue(e) });
+    if (t) play('add');
     if (t) useUI.getState().showToast({ message: `Added "${t.title}" to ${list.name}`, action: { label: 'Undo', run: () => useTasks.getState().removeMany([t.id]) } });
     close();
   };

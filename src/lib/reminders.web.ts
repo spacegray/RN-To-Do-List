@@ -13,8 +13,9 @@ export async function scheduleReminder(_opts: { title: string; body: string; at:
 
 export async function cancelReminder(_id: string) {}
 
-export function notifyNow(title: string, body: string) {
+/** `silent`: the app is making the sound itself (or the person turned it off). */
+export function notifyNow(title: string, body: string, silent = false) {
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    try { new Notification(title, { body }); } catch { /* some browsers require a service worker */ }
+    try { new Notification(title, { body, silent }); } catch { /* some browsers require a service worker */ }
   }
 }

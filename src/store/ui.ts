@@ -4,6 +4,7 @@ import { uid } from './storage';
 import { persisted } from './persist';
 import { LEDGER_FILL } from '../theme/tokens';
 import type { Look } from '../theme/look';
+import type { AlertSound } from '../lib/soundNotes';
 
 export type Tab = 'tasks' | 'calc' | 'notes' | 'docs';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -63,6 +64,9 @@ type UIState = {
   setSaver: (on: boolean) => void;
   /** back to the landing, with everything on top of the app closed */
   lock: () => void;
+  /** sounds, saved for this device only: a phone can be silent while the computer isn't. Signing out leaves them alone */
+  effects: boolean;
+  alertSound: AlertSound;
   /** landing hero colors: 2-4 gradient stops and a direction, picked in the hero color panel */
   heroFill: string[];
   heroDir: HeroDir;
@@ -146,6 +150,8 @@ export const useUI = create<UIState>()(
       saver: false,
       setSaver: (saver) => set({ saver, toolsOpen: false }),
       lock: () => set({ home: true, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      effects: true,
+      alertSound: 'chime',
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -208,8 +214,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
-        ({ tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
+      partialize: ({ effects, alertSound, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
+        ({ effects, alertSound, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
     }),
   ),
 );

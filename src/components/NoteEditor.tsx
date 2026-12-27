@@ -19,6 +19,7 @@ import { font, radius, stroke, type } from '../theme/tokens';
 import { brandKey, themed } from '../theme/styles';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 import { edit, lockNow, passwordFor, removeLock, useVault } from '../store/vault';
 import { canLock } from '../lib/noteLock';
 import { useEscape } from '../lib/useEscape';
@@ -125,7 +126,7 @@ export function NoteEditor({ id }: { id: string }) {
             </Bouncy>
   );
 
-  const erase = () => { remove(id); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); };
+  const erase = () => { remove(id); play('remove'); showToast({ message: 'Note deleted', action: { label: 'Undo', run: undoRemove } }); };
   // three icons of one size: they share the row on phones, and sit together at the left elsewhere
   const act = (label: string, press: () => void, icon: ReactNode, fill: string, on?: boolean, alone = !phone) => (
     <Bouncy key={label} onPress={press} accessibilityRole="button" accessibilityLabel={label} aria-pressed={on}

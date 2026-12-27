@@ -34,6 +34,7 @@ import { font, listSwatch, motion, palette, radius, stroke, type } from '../them
 import { brandKey, hardShadow, themed } from '../theme/styles';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
+import { play } from '../lib/sounds';
 import { commaPieces, formatDue, isItemList, parseTask, splitTasks } from '../lib/parseTask';
 import { finishTime } from '../lib/times';
 import { useNow } from "../lib/useNow";
@@ -256,6 +257,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     const stay = full || !!o.stay;
     const made = addMany(parts, listId, { ...(mode === 'manual' ? { position: stay ? Math.max(0, ...mine.map((t) => t.position)) + 1 : topPosition(mine) - parts.length } : {}), asTyped: o.asTyped });
     if (!made.length) return made;
+    play('add');
     if (stay) setWritten((w) => [...w, ...made.map((t) => t.id)]);
     if (filter !== 'all') setFilter('all');
     setFresh(made.map((t) => t.id));
@@ -362,9 +364,11 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     if (target) {
       const name = useLists.getState().lists.find((l) => l.id === target)?.name ?? 'that list';
       useTasks.getState().moveTo([d.id], target);
+      play('drop');
       showToast({ message: `Moved to ${name}`, action: { label: 'Undo', run: () => useTasks.getState().moveTo([d.id], listId) } });
       return;
     }
+    play('drop');
     reorder(d.id, d.to);
   }, [listId, reorder, showToast, ty]);
 
@@ -380,8 +384,18 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     useLists.getState().setSortMode(listId, next);
   };
 
+  const onToggle = useCallback((id: string) => {
+    const { tasks: all } = useTasks.getState();
+    const t = all.find((x) => x.id === id);
+    toggle(id);
+    if (!t) return;
+    const left = all.some((x) => x.listId === t.listId && x.id !== id && !x.done);
+    play(t.done ? 'undo' : left ? 'done' : 'allDone');
+  }, [toggle]);
+
   const onDelete = useCallback((id: string) => {
     remove(id);
+    play('remove');
     showToast({ message: 'Task deleted', action: { label: 'Undo', run: undoRemove } });
   }, [remove, showToast, undoRemove]);
 
@@ -404,6 +418,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     } },
     { label: wide ? 'Delete list' : 'Delete', danger: true, run: () => {
       const r = useLists.getState().remove(current.id);
+      if (r.ok) play('remove');
       showToast(r.ok ? { message: `Deleted "${current.name}" and its ${total === 1 ? 'task' : 'tasks'}`, action: { label: 'Undo', run: useLists.getState().undoRemove } } : { message: r.reason });
     } },
   ] : [];
@@ -609,6 +624,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <TextLink color={palette.coral} onPress={() => {
               if (!picked.length) return;
               removeMany(picked);
+              play('remove');
               showToast({ message: `Deleted ${picked.length} ${picked.length === 1 ? 'task' : 'tasks'}`, action: { label: 'Undo', run: undoBatch } });
               endSelect();
             }}>Delete</TextLink>
@@ -640,7 +656,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             ))}
           </View>}
           {filter === 'done' && done > 0 ? (
-            <Bouncy onPress={() => { const n = clearDone(listId); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); }}
+            <Bouncy onPress={() => { const n = clearDone(listId); play('remove'); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); }}
               accessibilityRole="button" style={[styles.chip, { borderColor: c.edge, marginLeft: 'auto' }]}>
               <Text style={[styles.chipText, { color: c.danger }]}>Clear</Text>
             </Bouncy>
@@ -689,7 +705,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
                   <DragRow dragging={dragging?.id === t.id} ty={ty}>
                     {selecting ? null : <DragHandle task={t} onStart={onDragStart} onMove={onDragMove} onEnd={onDragEnd} onStep={onStep} ty={ty} />}
                     <View style={{ flex: 1 }}>
-                      <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={toggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
+                      <TaskItem now={now} tourRef={i === 0 ? firstRef : undefined} task={t} onToggle={onToggle} onDelete={onDelete} onRename={rename} onPriority={cyclePriority}
                         selecting={selecting} selected={picked.includes(t.id)} onSelect={onSelect} onOpen={onOpen} active={t.id === detailId || fresh.includes(t.id)}
                         tapEdits={full} compact={!wide} expanded={expanded === t.id} onExpand={setExpanded} onMove={onMoveTask} />
                     </View>
@@ -813,6 +829,7 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
         </Bouncy>
         <Bouncy accessibilityRole="button" onPress={() => {
           useTasks.getState().remove(task.id);
+          play('remove');
           showToast({ message: 'Task deleted', action: { label: 'Undo', run: useTasks.getState().undoRemove } });
         }} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
           <Text style={[styles.chipText, { color: c.danger }]}>Delete</Text>

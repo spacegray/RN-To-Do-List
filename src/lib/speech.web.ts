@@ -1,5 +1,6 @@
 import type { SpeechHandlers, SpeechProblem } from './speech';
 import { readResults } from './speechText';
+import { quiet } from './sounds';
 
 /**
  * Voice to text with the browser's own speech recognition (Chrome, Edge, Safari). The browser may send the audio to its
@@ -40,6 +41,7 @@ export function listen({ onText, onEnd }: SpeechHandlers): { stop: () => void } 
     if (over) return;
     over = true;
     if (current === self) current = null;
+    quiet(!!current);
     onEnd(problem);
   };
   r.onresult = (e) => { if (!over) onText(readResults(Array.from(e.results, (x) => ({ final: x.isFinal, text: x[0].transcript })))); };
@@ -47,6 +49,7 @@ export function listen({ onText, onEnd }: SpeechHandlers): { stop: () => void } 
   r.onend = end;
   const self = { stop: () => { r.stop(); setTimeout(end, 1200); }, drop: () => { end(); r.abort(); } }; // some browsers never report the end
   current = self;
+  quiet(true);
   try { r.start(); } catch { problem = 'failed'; setTimeout(end, 0); }
   return self;
 }

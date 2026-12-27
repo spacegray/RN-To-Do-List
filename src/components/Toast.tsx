@@ -7,6 +7,7 @@ import { font, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { selectLanding, useUI } from "../store/ui";
 import { useNotes } from "../store/notes";
+import { play } from "../lib/sounds";
 
 /** One toast at a time, above the tab bar. Undo toasts stay a little longer. */
 export function Toast({ bottom }: { bottom: number }) {
@@ -40,7 +41,7 @@ export function Toast({ bottom }: { bottom: number }) {
       >
         <Text style={[styles.text, { color: reminder ? c.onLime : c.inverseInk }]}>{toast.message}</Text>
         {toast.action ? (
-          <Bouncy onPress={() => { toast.action!.run(); hide(toast.id); }} accessibilityRole="button" hitSlop={8} style={[styles.btn, { backgroundColor: c.coral }]}>
+          <Bouncy onPress={() => { toast.action!.run(); hide(toast.id); if (toast.action!.label === 'Undo') play('undo'); }} accessibilityRole="button" hitSlop={8} style={[styles.btn, { backgroundColor: c.coral }]}>
             <Text style={[styles.btnText, { color: c.onCoral }]}>{toast.action.label}</Text>
           </Bouncy>
         ) : (

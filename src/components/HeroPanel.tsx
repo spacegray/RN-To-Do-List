@@ -12,9 +12,11 @@ import { useTheme } from '../theme/useTheme';
 import { lum } from '../theme/accents';
 import { HERO_CUSTOM_MAX, HERO_DEFAULT, selectFill, useUI, type HeroDir } from '../store/ui';
 import { usePersistentState } from '../store/drafts';
+import { ALERT_NAMES, soundSummary } from '../lib/soundNotes';
+import { hasSounds, play, ring } from '../lib/sounds';
 
-/* Site Themes: the same small panel on the landing and in the app. Style and light or dark on top, then colors in three
-   folding sections, one open at a time, so it never takes more than about half the screen's height. */
+/* Site Themes: the same small panel on the landing and in the app. Style and light or dark on top, then sounds and
+   colors in folding sections, one open at a time, so it never takes more than about half the screen's height. */
 
 const INK = palette.ink;
 const PAPER = '#FFFDF6';
@@ -133,7 +135,7 @@ function Tray({ fill, slot, melt, onPick, onAdd }: { fill: string[]; slot: numbe
 
 const FULL_MSG = 'Custom is full. Delete a mix there to make room';
 
-/** Two choices side by side. */
+/** A few choices side by side. */
 function Pair<K extends string>({ label, value, options, onPick }: { label: string; value: K; options: readonly (readonly [K, string, string])[]; onPick: (k: K) => void }) {
   return (
     <View style={styles.pair} accessibilityRole="radiogroup" accessibilityLabel={label}>
@@ -159,7 +161,29 @@ function Fold({ name, open, onPress, aside, children }: { name: string; open: bo
     </View>
   );
 }
-type Section = 'presets' | 'custom' | 'build' | 'none';
+
+/** Sound effects on or off, and the sound reminders make. Picking one plays it. */
+function Sounds() {
+  const effects = useUI((s) => s.effects);
+  const alert = useUI((s) => s.alertSound);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={styles.soundName}>Sound effects</Text>
+      <View style={styles.soundRow}>
+        <Pair label="Sound effects" value={effects ? 'on' : 'off'} onPick={(k) => { useUI.setState({ effects: k === 'on' }); play('done'); }}
+          options={[['on', 'On', 'Sound effects on'], ['off', 'Off', 'Sound effects off']] as const} />
+      </View>
+      <Text style={styles.soundName}>Reminder alert</Text>
+      <View style={styles.soundRow}>
+        <Pair label="Reminder alert" value={alert} onPick={(k) => { useUI.setState({ alertSound: k }); if (k !== 'off') ring(k); }}
+          options={ALERT_NAMES.map((a) => [a.key, a.label, a.key === 'off' ? 'No reminder alert' : `${a.label} alert`] as const)} />
+      </View>
+      <Text style={[styles.hint, { marginBottom: 0 }]}>Alerts play while Plan & Figure is open. Saved on this device.</Text>
+    </View>
+  );
+}
+
+type Section = 'sounds' | 'presets' | 'custom' | 'build' | 'none';
 
 /**
  * The Site Themes panel. On the landing it brings its own launcher (a labelled pill);
@@ -191,6 +215,8 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const [savedSlot, setSlot] = usePersistentState('hero.slot', 0);
   const slot = Math.min(savedSlot, fill.length - 1);
   const [section, setSection] = usePersistentState<Section>('themes.section', 'presets');
+  const effects = useUI((s) => s.effects);
+  const alert = useUI((s) => s.alertSound);
   const flip = (s: Section) => { setMsg(null); setSection(section === s ? 'none' : s); };
   const [draft, setDraft] = useState<string | null>(null); // hex being typed; null shows the stop's color
   const hex = draft ?? fill[slot];
@@ -278,6 +304,12 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
               <Pair label="Light or dark" value={mode} onPick={(k) => useUI.getState().setTheme(k)} options={[['light', 'Light', 'Light'], ['dark', 'Dark', 'Dark']] as const} />
             </View>
             {launcher ? <Text style={styles.hint}>Style and light or dark show inside.</Text> : null}
+
+            {hasSounds ? (
+              <Fold name="Sounds" open={section === 'sounds'} onPress={() => flip('sounds')} aside={<Text style={styles.aside}>{soundSummary(effects, alert)}</Text>}>
+                <Sounds />
+              </Fold>
+            ) : null}
 
             <Fold name="Presets" open={section === 'presets'} onPress={() => flip('presets')} aside={<Text style={styles.aside}>{presets.find((p) => sameFill(p.fill, fill))?.name ?? 'Your mix'}</Text>}>
               <View style={styles.presets}>
@@ -408,5 +440,7 @@ const styles = themed({
   hexRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, borderColor: INK, borderRadius: 18, paddingHorizontal: 6, height: 36, backgroundColor: '#fff' },
   hexDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: INK },
   hex: { flex: 1, fontFamily: font.monoBold, fontSize: 16, color: INK },
+  soundName: { fontFamily: font.bold, fontSize: 12, color: INK },
+  soundRow: { flexDirection: 'row', marginBottom: 4 },
   dirOn: { backgroundColor: INK },
 });
