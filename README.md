@@ -36,7 +36,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 
 ### Home
 
-- **"What would you like to do?"** The first page after the landing: Tasks, Calc, Notes and Docs, plus shortcuts to plan a trip, write a list or split a bill. On a computer your shelf and your week sit on either side; on a phone they open from two buttons. The logo brings you back from anywhere.
+- **"What would you like to do?"** The first page after the landing: Tasks, Calendar, Calc, Notes and Docs, plus shortcuts to plan a trip, write a list or split a bill. On a computer your shelf and your week sit on either side; on a phone they open from two buttons. The logo brings you back from anywhere.
 - **Docs.** Your saved template sheets, such as trip plans and budgets, in one place.
 
 ### Tasks

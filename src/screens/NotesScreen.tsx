@@ -6,7 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { Lock } from '../components/Icons';
-import { pickNewNote } from '../components/NewNote';
+import { pickNewNote, TemplateStack } from '../components/NewNote';
 import { ExportButton } from '../components/ExportSheet';
 import { PhotoThumb } from '../components/NotePhotos';
 import { useTourTarget } from '../components/tour';
@@ -31,7 +31,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
   const words = note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={thumb ? 2 : 3}>{thumb ? note.body.replace(/\n\s*\n/g, '\n') : note.body}</Text> : null;
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(180)} layout={LinearTransition.springify().damping(20)}>
-      <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open ${note.locked ? 'locked ' : ''}note ${note.title || 'Untitled'}`}
+      <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open ${note.locked ? 'locked note' : form ? 'doc' : 'note'} ${note.title || 'Untitled'}`}
         style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }]}>
         <View style={styles.withThumb}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -72,12 +72,17 @@ export function NotesScreen() {
   const c = useTheme();
   const onFooterScroll = useFooterScroll();
   const { all, open } = useNotes(useShallow((s) => ({ all: s.notes, open: s.open })));
-  const [q, setQ] = usePersistentState('notes.search', '');
-  const [folder, setFolder] = usePersistentState('notes.folder', '');
-  const docs = useUI((s) => s.docs);
-  const notes = useMemo(() => (docs ? all.filter(isSheet) : all), [all, docs]);
+  // Docs is this screen with only the template sheets, and Notes has everything else
+  const docs = useUI((s) => s.tab) === 'docs';
+  const at = docs ? 'docs' : 'notes';
+  const [q, setQ] = usePersistentState(`${at}.search`, '');
+  const [folder, setFolder] = usePersistentState(`${at}.folder`, '');
+  const notes = useMemo(() => all.filter((n) => isSheet(n) === docs), [all, docs]);
   const counts = useMemo(() => folderCounts(notes), [notes]);
-  const firstRef = useTourTarget("notes.first");
+  const searchRef = useTourTarget(`${at}.search`);
+  const newRef = useTourTarget(`${at}.new`);
+  const listRef = useTourTarget(`${at}.list`);
+  const firstRef = useTourTarget(`${at}.first`);
 
   const list = useMemo(() => {
     const sorted = sortedNotes(folder ? notes.filter((n) => n.folder === folder) : notes);
@@ -89,11 +94,11 @@ export function NotesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" onScroll={onFooterScroll} scrollEventThrottle={32}>
-        {docs ? <Header label={`Docs · ${notes.length}`} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
-        <View style={styles.pad}>
+        {docs ? <Header label={notes.length ? `Docs · ${notes.length}` : 'Docs'} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
+        {docs && !notes.length ? <View style={styles.pad}><TemplateStack /></View> : <View style={styles.pad}>
           <View style={styles.toolbar}>
             <TextInput
-              ref={useTourTarget('notes.search')}
+              ref={searchRef}
               value={q}
               onChangeText={setQ}
               placeholder={docs ? 'Search docs' : 'Search notes'}
@@ -104,7 +109,7 @@ export function NotesScreen() {
             {notes.length && !docs ? (
               <ExportButton what="note" id={null} label="Export all notes" size={48} />
             ) : null}
-            <Bouncy ref={useTourTarget('notes.new')} onPress={() => pickNewNote(folder || null)} accessibilityRole="button" accessibilityLabel="New note"
+            <Bouncy ref={newRef} onPress={() => pickNewNote(folder || null, docs)} accessibilityRole="button" accessibilityLabel={docs ? 'New doc' : 'New note'}
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
               <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
             </Bouncy>
@@ -116,7 +121,7 @@ export function NotesScreen() {
               const on = folder === id;
               const n = id ? counts[id] ?? 0 : notes.length;
               return (
-                <Bouncy key={id} onPress={() => setFolder(id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${name}, ${n} ${n === 1 ? 'note' : 'notes'}`}
+                <Bouncy key={id} onPress={() => setFolder(id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${name}, ${n} ${docs ? 'doc' : 'note'}${n === 1 ? '' : 's'}`}
                   style={[styles.folder, { borderColor: c.edge, backgroundColor: on ? c.tab : c.card }]}>
                   <Text style={[styles.folderText, { color: on ? c.onTab : c.ink }]}>{name} {n}</Text>
                 </Bouncy>
@@ -124,20 +129,20 @@ export function NotesScreen() {
             })}
           </ScrollView>
 
-          <View ref={useTourTarget('notes.list')} style={{ minHeight: 80 }}>
+          <View ref={listRef} style={{ minHeight: 80 }}>
             {list.map((n, i) => (
               <NoteCard key={n.id} tourRef={i === 0 ? firstRef : undefined} note={n} onOpen={() => open(n.id)} />
             ))}
             {list.length === 0 ? (
               <View style={[styles.empty, { borderColor: c.muted }]}>
-                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : docs ? 'No docs yet' : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
+                <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
                 <Text style={[type.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>
-                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : docs ? 'Tap + New and pick a template, like a trip budget or a split bill.' : 'Write one, or save a calculation from Calc.'}
+                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : 'Write one, or save a calculation from Calc.'}
                 </Text>
               </View>
             ) : null}
           </View>
-        </View>
+        </View>}
       </ScrollView>
     </View>
   );

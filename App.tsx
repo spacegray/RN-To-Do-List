@@ -66,7 +66,7 @@ import { syncAcrossTabs } from './src/store/persist';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const order: Tab[] = ['tasks', 'calc', 'notes'];
+const order: Tab[] = ['tasks', 'calc', 'notes', 'docs'];
 const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates, useWeather, useGoogleCalendar];
 
 function useHydrated() {
@@ -127,7 +127,7 @@ function Shell() {
     }
   }, [c, landing]);
 
-  const Screen = home ? Home : tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen;
+  const Screen = home ? Home : tab === 'tasks' ? TasksScreen : tab === 'calc' ? CalcScreen : NotesScreen; // Docs is NotesScreen too, showing only sheets
   const footerOpen = useUI((s) => s.footerOpen);
   const barHidden = useUI((s) => s.barHidden);
   const fullPad = useUI((s) => s.fullPad) && tab === 'tasks' && !home;

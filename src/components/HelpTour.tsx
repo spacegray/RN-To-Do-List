@@ -32,7 +32,7 @@ export function HelpTour() {
     let alive = true;
     let last = '';
     const place = async () => {
-      const r = await measureTarget(step.target);
+      const r = await measureTarget(step.target) ?? (step.or ? await measureTarget(step.or) : null);
       if (!alive) return;
       const key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}` : 'none';
       if (key === last) return;
@@ -48,7 +48,7 @@ export function HelpTour() {
     // target was mid-animation (seen when the tour opens at the same moment as the screen)
     const timers = [40, 350, 900].map((ms) => setTimeout(place, ms));
     return () => { alive = false; timers.forEach(clearTimeout); };
-  }, [tourOpen, step.target, width, height, rx, ry, rw, rh, ro]);
+  }, [tourOpen, step.target, step.or, width, height, rx, ry, rw, rh, ro]);
 
   // keyboard focus goes to Next: otherwise it stays on the "?" button behind the tour, and Enter restarts the tour
   const nextBtn = useRef<{ focus?: () => void } | null>(null);

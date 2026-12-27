@@ -12,8 +12,11 @@ const tabs: { key: Tab; label: string }[] = [
   { key: 'tasks', label: 'Tasks' },
   { key: 'calc', label: 'Calc' },
   { key: 'notes', label: 'Notes' },
+  { key: 'docs', label: 'Docs' },
 ];
 
+/** The middle of the bar, in tabs: with four it falls between the second and third. */
+const MID = (tabs.length - 1) / 2;
 const PAD = 4;
 // long ease-out: the bar glides open and settles without a bounce
 const intro = { duration: 1800, easing: Easing.bezier(0.16, 1, 0.3, 1) };
@@ -47,7 +50,7 @@ export function TabBar() {
     return { left: (shellW - w) / 2 };
   });
   // the indicator starts in the centre slot and springs out to the current tab
-  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: interpolate(open.value, [0, 1], [seg, x.value]) }] }));
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: interpolate(open.value, [0, 1], [MID * seg, x.value]) }] }));
 
   return (
     <View ref={useTourTarget('tabs')} accessibilityRole="tablist" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={styles.track}>
@@ -56,7 +59,7 @@ export function TabBar() {
           <Animated.View style={[styles.inner, { width: w - 2 * edge }, inner]}>
             <Animated.View style={[styles.pill, { width: seg, backgroundColor: c.tab }, pill]} />
             {tabs.map((t, i) => (
-              <TabButton key={t.key} label={t.label} on={t.key === tab} offset={(1 - i) * seg} open={open} onPress={() => setTab(t.key)} />
+              <TabButton key={t.key} label={t.label} on={t.key === tab} offset={(MID - i) * seg} open={open} onPress={() => setTab(t.key)} />
             ))}
           </Animated.View>
         </Animated.View>
@@ -68,13 +71,14 @@ export function TabBar() {
 /** One tab. During the intro every tab sits in the centre slot (`offset` from its own) and slides out as `open` → 1. */
 function TabButton({ label, on, offset, open, onPress }: { label: string; on: boolean; offset: number; open: SharedValue<number>; onPress: () => void }) {
   const c = useTheme();
+  const target = useTourTarget(`tabs.${label.toLowerCase()}`);
   // the current tab starts in the centre; the others start stacked behind it, hidden
   const slide = useAnimatedStyle(() => ({
     opacity: on ? 1 : interpolate(open.value, [0.25, 0.9], [0, 1], 'clamp'),
     transform: [{ translateX: offset * (1 - open.value) }],
   }));
   return (
-    <Animated.View style={[styles.item, slide]}>
+    <Animated.View ref={target} style={[styles.item, slide]}>
       <Bouncy accessibilityRole="tab" aria-selected={on} accessibilityLabel={label} onPress={onPress} still={on} style={[styles.hit, { backgroundColor: 'transparent' }]}>
         <Text style={[styles.text, { color: on ? c.onTab : c.ink }]}>{label}</Text>
       </Bouncy>

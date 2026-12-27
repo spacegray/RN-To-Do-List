@@ -25,13 +25,14 @@ export function measureTarget(key: string): Promise<Rect | null> {
   });
 }
 
-export type TourStep = { target: string; title: string; body: string; tech: string };
+/** `or` is pointed at instead when the first target isn't on the screen. */
+export type TourStep = { target: string; or?: string; title: string; body: string; tech: string };
 
 export const tourSteps: Record<Tab | 'global', TourStep[]> = {
   global: [
     {
-      target: 'tabs', title: 'Three tools, one pad',
-      body: 'Tasks, Calc and Notes share one place, so a sum or a to-do can become a note in a tap.',
+      target: 'tabs', title: 'Four tools, one place',
+      body: 'Tasks, Calc, Notes and Docs sit side by side, so a sum can become a note in a tap.',
       tech: 'Each tool has its own Zustand store, saved to the device with AsyncStorage (localStorage on the web). Everything works offline.',
     },
     {
@@ -92,7 +93,7 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
   notes: [
     {
       target: 'notes.new', title: 'Notes and reminders',
-      body: 'Write a note, or start from a template, like a trip budget or a split bill. Pinned notes stay at the top.',
+      body: 'Write a note on ruled paper. Pinned notes stay at the top. Templates, like a trip budget, are kept in Docs.',
       tech: 'Notes are sorted by pin, then by last edit. An empty new note is discarded when you close it.',
     },
     {
@@ -106,6 +107,35 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
       tech: 'On a phone, reminders are local notifications. On the web, the app shows a banner and a browser notification while the tab is open.',
     },
   ],
+  docs: [
+    {
+      target: 'docs.stack', or: 'docs.new', title: 'Start from a template',
+      body: 'A doc is a sheet with the boxes already set up. Pick a template and fill in what you know. The money ones add up the totals for you.',
+      tech: 'Totals are pure functions (lib/noteForm.ts, unit tested) that add up whole cents, so there are no rounding surprises.',
+    },
+    {
+      target: 'docs.trip', or: 'docs.new', title: 'Going somewhere?',
+      body: 'Make a Trip itinerary for the plan, day by day. Then add a Trip budget to compare what you planned with what you spent.',
+      tech: 'Both start in the Travel folder. An itinerary groups its lines by day, and a budget works out what is left to spend.',
+    },
+    {
+      target: 'docs.money', or: 'docs.new', title: 'Keeping track of money?',
+      body: 'Split a bill works out who owes what, with tax and tip. Basic expenses suits a project or a work trip. Home expenses covers income, bills and savings for the month.',
+      tech: 'These start in the Finance folder. Bills can be split evenly, by percentage or by what each person ordered.',
+    },
+    {
+      target: 'docs.list', or: 'docs.stack', title: 'Find it again here',
+      body: 'Docs you make are saved in this tab. Give each one a title, choose its folder, add photos, or export it as a PDF.',
+      tech: 'A locked doc moves to Notes until you unlock it, because what kind of doc it is gets encrypted too.',
+    },
+  ],
 };
 
-export const stepsFor = (tab: Tab) => [...tourSteps[tab], ...tourSteps.global];
+/** The other tabs' walkthroughs say what Docs is for; its own goes through it properly. */
+const aboutDocs: TourStep = {
+  target: 'tabs.docs', title: 'Make a doc',
+  body: 'Docs has ready-made templates. Planning a trip? Try a Trip itinerary and a Trip budget. Sharing dinner? Split a bill. For the month, try Home expenses.',
+  tech: 'Docs and Notes share one store. A doc is a note that carries a filled-in template, so photos, folders, locks and sync work the same way.',
+};
+
+export const stepsFor = (tab: Tab) => [...tourSteps[tab], ...(tab === 'docs' ? [] : [aboutDocs]), ...tourSteps.global];

@@ -5,7 +5,7 @@ import { persisted } from './persist';
 import { LEDGER_FILL } from '../theme/tokens';
 import type { Look } from '../theme/look';
 
-export type Tab = 'tasks' | 'calc' | 'notes';
+export type Tab = 'tasks' | 'calc' | 'notes' | 'docs';
 export type ThemePref = 'system' | 'light' | 'dark';
 export type HeroDir = 'down' | 'diag' | 'across';
 export type ShelfLook = 'list' | 'books' | 'cabinet';
@@ -31,9 +31,6 @@ type UIState = {
   /** phones and tablets: Your week, opened from the home page (not saved) */
   weekOpen: boolean;
   setWeekOpen: (open: boolean) => void;
-  /** Notes is showing only template sheets, opened as Docs from the home page (not saved) */
-  docs: boolean;
-  openDocs: () => void;
   /** Playful or Ledger, and Ledger's own colors: it starts in black and gray whatever was picked before (saved) */
   look: Look;
   ledgerFill: string[];
@@ -124,11 +121,9 @@ export const useUI = create<UIState>()(
     (set, get) => ({
       tab: 'tasks',
       home: true,
-      goHome: () => set({ home: true, docs: false, fullPad: false, toolsOpen: false, calendar: null, calendarDay: null, footerOpen: false, footerPinned: false }),
+      goHome: () => set({ home: true, fullPad: false, toolsOpen: false, calendar: null, calendarDay: null, footerOpen: false, footerPinned: false }),
       weekOpen: false,
       setWeekOpen: (weekOpen) => set({ weekOpen }),
-      docs: false,
-      openDocs: () => { get().setTab('notes'); set({ docs: true }); },
       look: 'playful',
       ledgerFill: LEDGER_FILL,
       setLook: (look) => set({ look }),
@@ -150,7 +145,7 @@ export const useUI = create<UIState>()(
       setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
       saver: false,
       setSaver: (saver) => set({ saver, toolsOpen: false }),
-      lock: () => set({ home: true, weekOpen: false, docs: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      lock: () => set({ home: true, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -181,7 +176,7 @@ export const useUI = create<UIState>()(
       focusTask: null,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       // the calendar covers Tasks, so picking a tab always shows that tab itself
-      setTab: (tab) => set({ tab, calendar: null, calendarDay: null, home: false, weekOpen: false, docs: false, tourStep: 0, fullPad: false, toolsOpen: false }),
+      setTab: (tab) => set({ tab, calendar: null, calendarDay: null, home: false, weekOpen: false, tourStep: 0, fullPad: false, toolsOpen: false }),
       setTheme: (theme) => set({ theme }),
       openTour: () => set({ home: false, tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),
@@ -229,6 +224,6 @@ export const selectFill = (s: UIState) => (inLedger(s) ? s.ledgerFill : s.heroFi
 
 /** What the interface goes back to when the device is emptied. */
 export const resetPersonal = () => ({
-  tab: 'tasks' as Tab, home: true, weekOpen: false, docs: false, look: 'playful' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
+  tab: 'tasks' as Tab, home: true, weekOpen: false, look: 'playful' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
   shelfLook: 'list' as ShelfLook, googleCalendarId: '', shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
 });

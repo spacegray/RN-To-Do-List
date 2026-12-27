@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useNotes } from '../store/notes';
 import { useTasks } from '../store/tasks';
+import { isSheet } from '../lib/noteForm';
 import { useUI } from '../store/ui';
 import { notifyNow } from '../lib/reminders';
 
@@ -31,7 +32,7 @@ export function ReminderWatcher() {
       if (note) {
         notes.markFired(note.id);
         if (!told.delete(note.id)) notifyNow(note.title || 'Note reminder', note.body.slice(0, 120));
-        showToast({ message: `Reminder: ${note.title || 'a note'}`, tone: 'reminder', action: { label: 'Open', run: () => { setTab('notes'); notes.open(note.id); } } });
+        showToast({ message: `Reminder: ${note.title || 'a note'}`, tone: 'reminder', action: { label: 'Open', run: () => { setTab(isSheet(note) ? 'docs' : 'notes'); notes.open(note.id); } } });
         return;
       }
       const task = tasks.tasks.find(dueTask);

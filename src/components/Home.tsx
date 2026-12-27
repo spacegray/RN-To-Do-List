@@ -76,8 +76,8 @@ export function Home() {
           {row('Tasks', due ? `${due} due this week` : '', <ListCheck size={22} color={c.ink} />, openTasks)}
           {row('Calendar', events ? `${events} ${events === 1 ? 'event' : 'events'} today` : '', <CalendarIcon size={22} color={c.ink} />, () => useUI.getState().openCalendar('month', Date.now(), null))}
           {row('Calc', '', <Calc size={22} color={c.ink} />, () => useUI.getState().setTab('calc'))}
-          {row('Notes', notes.length ? String(notes.length) : '', <Page size={22} color={c.ink} />, () => useUI.getState().setTab('notes'))}
-          {row('Docs', docs ? String(docs) : '', <Folder size={22} color={c.ink} />, () => useUI.getState().openDocs())}
+          {row('Notes', notes.length > docs ? String(notes.length - docs) : '', <Page size={22} color={c.ink} />, () => useUI.getState().setTab('notes'))}
+          {row('Docs', docs ? String(docs) : '', <Folder size={22} color={c.ink} />, () => useUI.getState().setTab('docs'))}
         </View>
         <View style={styles.quicks}>
           {quick('Plan a trip', () => makeNote('itinerary'))}
