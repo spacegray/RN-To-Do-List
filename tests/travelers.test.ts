@@ -5,7 +5,7 @@ import { addDay, billFrom, costsOf, costSum, EMAIL, flipSplit, formText, INCLUDE
 import { arrange, movePhoto, photosWithDay, photosWithoutDay, readPhotos, type Photo, type Spot } from '../src/lib/photos.ts';
 
 const flight = { ...newTravel(), no: '214', way: 'San Diego to San José', at: 'Feb 20, 8:15 am', code: 'QX7PLM' };
-const group = (): Who => setPerson(setPerson(setPerson(addPerson(setMode(alone(), 'group')), 0, 'n', 'Ayla'), 1, 'n', 'Riley'), 1, 'e', 'riley@example.com');
+const group = (): Who => setPerson(setPerson(setPerson(addPerson(setMode(alone(), 'group')), 0, 'n', 'Jordan'), 1, 'n', 'Riley'), 1, 'e', 'riley@example.com');
 const trip = (): NoteForm => {
   let f = setWho(newForm('itinerary').form, setTravel(group(), [0, 1], flight));
   f = setCell(setCell(setCell(f, 0, 0, PLAN.plan, 'Park walk'), 0, 0, PLAN.cost, '30'), 0, 0, PLAN.link, 'https://example.com/park');
@@ -34,7 +34,7 @@ test('travel reads well, and private details stay out of the text', () => {
   assert.equal(travelText({ ...newTravel(), w: 'Train', no: 'Coast line' }), 'Coast line (train)');
   assert.equal(travelText({ ...newTravel(), w: 'Car' }), 'Car');
   const text = formText(trip());
-  assert.match(text, /^Who's going: Ayla, Riley, Traveler 3\n- Ayla: Flight 214/m);
+  assert.match(text, /^Who's going: Jordan, Riley, Traveler 3\n- Jordan: Flight 214/m);
   assert.doesNotMatch(text, /QX7PLM|riley@/);
   assert.deepEqual(whoLines(alone()), []);
   const bill = billFrom('Trip', payers(trip()), []);
@@ -70,7 +70,7 @@ test('a trip becomes a bill that adds up, with emails kept', () => {
   assert.deepEqual(costsOf(f).map((c) => [c.id, c.name, c.cents]), [['0.0', 'Park walk', 3000], ['1.0', 'Boat', 7001]]);
   assert.equal(costSum(f), 10001);
   const b = billFrom('Costa Rica', payers(f), costsOf(f));
-  assert.deepEqual(b.g[0], [['Ayla', '33.34', ''], ['Riley', '33.34', 'riley@example.com'], ['Traveler 3', '33.33', '']]);
+  assert.deepEqual(b.g[0], [['Jordan', '33.34', ''], ['Riley', '33.34', 'riley@example.com'], ['Traveler 3', '33.33', '']]);
   assert.deepEqual([b.a[SPLIT.total], b.a[SPLIT.tax], b.a[SPLIT.place], splitHow(b)?.how], ['100.01', '0', INCLUDED, '50']);
   assert.equal(b.notes, 'From Costa Rica:\n- Park walk: $30\n- Boat: $70.01');
   assert.equal(totals(b)!.pairs.at(-1)![1], '$100.01');
