@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-289_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-294_passing-1E7A5E)
 
 </div>
 
@@ -54,15 +54,17 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 
 ### Calculator
 
-- **Running tape.** Every "=" adds a line to the tape, so you can see how you reached an answer.
+- **Running tape.** Every "=" adds a line to the tape. Open it to use an earlier answer in the sum you're typing.
+- **The answer as you type.** `120 × 3` already says `= 360` before you press "=".
+- **Tip and split.** Pick a tip and the number of people, then keep the answer on the tape or turn it into a Split a bill doc.
 - **Correct maths.** Operator precedence (`2 + 3 × 4 = 14`), floating point noise removed (`0.1 + 0.2 = 0.3`), desk-calculator percent (`200 + 10 % = 220`), divide by zero handled, thousands grouped.
 - **Undo, step by step.** Undo rewinds one key press at a time (60 steps), even after "=". Long-press ⌫ clears.
-- **Save to a note.** "Save result" saves the last line and "Save tape" saves every step. Either one opens a new note with the cursor ready under the calculation.
+- **Save to a note.** "Save result" saves the last line and "Save tape to a note", in the tape, saves every step. Either one opens a new note with the cursor ready under the calculation.
 - **Voice typing.** Tap the microphone and speak a task or a note. It uses the browser's own speech recognition (Chrome, Edge and Safari) and hides where there isn't one.
 - **Export.** Any list or note, or all of them, as a PDF notepad sheet (boxes to tick, spare lines to type on, a link back to the app), a version written for AI assistants, or plain text. Made on the device. PDFs come phone-sized with large text, or as a full page to print.
 - **Email reminders.** "Email me" on a task with a due date sends a branded email when it's due, or an hour or a day before. A Postgres schedule claims each reminder once and a Supabase Edge Function sends it, with retries and daily limits.
 - **Currency converter.** Switch to Currency, pick two of 52 currencies and type an amount or a sum (`120 × 3`). Rates come from [Frankfurter](https://frankfurter.dev), show their date, and are saved for offline use. Save a conversion to a note or carry it into the calculator.
-- **Keyboard support on the web.** Numbers, `+ − * /`, Enter, Backspace, Esc and Cmd or Ctrl + Z.
+- **Keyboard support on the web.** Numbers, `+ − * /`, Enter, Backspace, Esc, Cmd or Ctrl + Z, and pasting a number such as `$1,250.00`.
 
 ### Notes and reminders
 
@@ -177,7 +179,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-289 unit tests cover sounds, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+294 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

@@ -8,16 +8,17 @@ import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
-import { font, radius, stroke, type } from '../theme/tokens';
+import { font, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { useCalc } from '../store/calc';
 import { useNotes } from '../store/notes';
 import { useRates } from '../store/rates';
+import { saveTape, useCalcSheet } from '../components/CalcSheets';
 import { CurrencyDisplay, ModeSwitch, useConversion } from '../components/Currency';
 import { useUI, selectLanding } from '../store/ui';
 import { play } from '../lib/sounds';
 import { layerOpen } from '../lib/useEscape';
-import { displayValue, liveTotal, pendingExpr, type CalcAction, type Op } from '../lib/calc';
+import { displayValue, exprString, formatNumber, liveTotal, normalize, readNumber, type CalcAction, type Op } from '../lib/calc';
 
 type Key = { label: string; action: CalcAction; kind?: 'op' | 'eq' | 'fn'; a11y?: string };
 
@@ -63,8 +64,11 @@ export function CalcScreen() {
   const tiny = win.width < 350;
 
   const value = displayValue({ ...state, past: [] });
-  const expr = pendingExpr({ ...state, past: [] });
-  const last = state.tape[state.tape.length - 1];
+  // the whole sum with its answer so far: 120 × 3 already says = 360
+  const total = liveTotal(state);
+  const typing = state.tokens.length > 0 && state.entry !== '';
+  const expr = `${exprString(state.tokens)}${typing ? ` ${formatNumber(state.entry)}` : ''}`;
+  const soFar = typing && total !== null ? `= ${formatNumber(normalize(total))}` : '';
 
   // physical keyboard on the web
   useEffect(() => {
@@ -80,12 +84,20 @@ export function CalcScreen() {
       const a: CalcAction | undefined = /^\d$/.test(e.key) ? { type: 'digit', digit: e.key } : keyMap[e.key];
       if (a) { e.preventDefault(); dispatch(a); }
     };
+    const onPaste = (e: ClipboardEvent) => {
+      if (layerOpen() || selectLanding(useUI.getState()) || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
+      const n = readNumber(e.clipboardData?.getData('text') ?? '');
+      e.preventDefault();
+      if (n === null) showToast({ message: "That isn't a number the calculator can use" });
+      else dispatch({ type: 'use', value: n });
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, tourOpen]);
+    window.addEventListener('paste', onPaste);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
+  }, [dispatch, tourOpen, showToast]);
 
   const money = useRates((s) => s.on);
-  const conversion = useConversion(liveTotal(state));
+  const conversion = useConversion(total);
 
   const saveConversion = () => {
     if (!conversion) return showToast({ message: 'No rate for this yet. Try again when you are online.' });
@@ -100,12 +112,9 @@ export function CalcScreen() {
     useRates.getState().setOn(false);
   };
 
-  const save = (all: boolean) => {
-    if (!state.tape.length) return showToast({ message: 'Press = first. Saved results come from the tape.' });
-    const lines = all ? state.tape : [last];
-    createNote({ title: all ? 'Calculation' : `= ${last.result}`, calc: lines });
-    setTab('notes');
-    showToast({ message: all ? `Saved ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} to a new note` : 'Saved the result to a new note' });
+  const tip = () => {
+    if (total === null || total < 0.01 || total > 1e9) return showToast({ message: 'Type the bill first, then tap Tip & split.' });
+    useCalcSheet.setState({ open: 'tip' });
   };
 
   const copy = async () => {
@@ -123,8 +132,8 @@ export function CalcScreen() {
       { label: tiny ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
       { label: tiny ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
     ] : [
-      { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => save(false), primary: true, ref: 'calc.save', grow: 1.35 },
-      { label: tiny ? 'Tape' : 'Save tape', a11y: 'Save tape', onPress: () => save(true) },
+      { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => saveTape(false), primary: true, ref: 'calc.save', grow: 1.35 },
+      { label: tiny ? 'Tip' : 'Tip & split', a11y: 'Tip and split', onPress: tip, ref: 'calc.tip', grow: 1.15 },
     ]),
     { label: 'Undo', onPress: () => dispatch({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
     { label: 'Copy', onPress: copy },
@@ -132,6 +141,7 @@ export function CalcScreen() {
 
   const saveRef = useTourTarget('calc.save');
   const undoRef = useTourTarget('calc.undo');
+  const tipRef = useTourTarget('calc.tip');
 
   return (
     <View style={{ flex: 1 }}>
@@ -148,7 +158,10 @@ export function CalcScreen() {
               </Animated.Text>
             ))}
           </ScrollView>
-          <Text style={[styles.expr, { color: c.violet }]} numberOfLines={1}>{expr || ' '}</Text>
+          <View style={[styles.exprRow, short && state.tape.length > 0 && { paddingLeft: 84 }]}>
+            <Text style={[styles.expr, { color: c.violet, flexShrink: 1 }]} numberOfLines={1}>{expr || ' '}</Text>
+            {soFar ? <Text style={[styles.expr, { color: c.ink }]} numberOfLines={1}> {soFar}</Text> : null}
+          </View>
           <Animated.Text
             key={value}
             entering={FadeInDown.duration(140)}
@@ -161,8 +174,9 @@ export function CalcScreen() {
             {value}
           </Animated.Text>
           {state.tape.length > 0 ? (
-            <Bouncy onPress={() => dispatch({ type: 'clearTape' })} accessibilityRole="button" accessibilityLabel="Clear tape" style={styles.clearTape} hitSlop={8}>
-              <Text style={[type.label, { color: c.muted }]}>Clear tape</Text>
+            <Bouncy {...noFocus} onPress={() => useCalcSheet.setState({ open: 'tape' })} accessibilityRole="button" accessibilityLabel={`Open the tape, ${state.tape.length} ${state.tape.length === 1 ? 'line' : 'lines'}`} hitSlop={8}
+              style={[styles.tapeBtn, short && { top: 6 }, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
+              <Text style={[styles.actionText, { color: c.ink }]}>Tape {state.tape.length}</Text>
             </Bouncy>
           ) : null}
           </>)}
@@ -173,7 +187,7 @@ export function CalcScreen() {
             <Bouncy
               key={a.label}
               {...noFocus}
-              ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : undefined}
+              ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : a.ref === 'calc.tip' ? tipRef : undefined}
               onPress={a.onPress}
               disabled={a.disabled}
               accessibilityRole="button"
@@ -232,10 +246,11 @@ const styles = themed({
   tapeLine: { fontFamily: font.mono, fontSize: 13, lineHeight: 20, textAlign: 'right' },
   expr: { fontFamily: font.monoBold, fontSize: 14, textAlign: 'right', marginTop: 4, minHeight: 18 },
   value: { fontFamily: font.black, textAlign: 'right', letterSpacing: -1.5, marginTop: 2 },
-  clearTape: { position: 'absolute', left: 16, top: 12, minHeight: 24, justifyContent: 'center' },
+  tapeBtn: { position: 'absolute', left: 12, top: 12, minHeight: 32, paddingHorizontal: 12, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
+  exprRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   actions: { flexDirection: "row", gap: 6, marginVertical: 10 },
   action: { flexGrow: 1, flexBasis: 0, minHeight: 44, borderWidth: stroke, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  actionText: { fontFamily: font.bold, fontSize: 12 },
+  actionText: { fontFamily: font.bold, fontSize: 13 },
   // minHeight: when even the smallest keys don't fit (a phone on its side), the screen scrolls
   keys: { flex: 1, gap: 9, maxHeight: 420, minHeight: 266 },
   keysShort: { gap: 5, minHeight: 180 },

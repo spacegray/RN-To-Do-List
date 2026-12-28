@@ -34,6 +34,7 @@ export type CalcAction =
   | { type: 'clear' }
   | { type: 'clearTape' }
   | { type: 'load'; value: number; line?: TapeLine }
+  | { type: 'use'; value: number }
   | { type: 'undo' };
 
 const MAX_UNDO = 60;
@@ -214,6 +215,9 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
     case 'load':
       // a number from elsewhere (the currency converter): behaves like a result, ready to calculate with
       return withHistory(s, { ...base, tokens: [], entry: normalize(a.value), tape: a.line ? [...base.tape, a.line] : base.tape, justEvaluated: true });
+    case 'use':
+      // an earlier answer or a pasted number: it takes the place of the number being typed, and the sum before it stays
+      return withHistory(s, { ...base, entry: normalize(a.value), justEvaluated: false, computed: true });
     case 'clearTape':
       return withHistory(s, { ...base, tape: [] });
   }
@@ -222,6 +226,14 @@ export function calcReducer(s: CalcState, a: CalcAction): CalcState {
 function trimEntry(e: string): string {
   if (e === '-' || e === '-0') return '0';
   return e.endsWith('.') ? e.slice(0, -1) : e;
+}
+
+/** The number in an answer or in something pasted ("$1,250.00", "2,300 MXN"). Null when it isn't one plain number. */
+export function readNumber(text: string): number | null {
+  const v = text.trim().replace(/\u2212/g, '-').replace(/^(-?)\s*[$€£¥]\s*/, '$1').replace(/\s*([$€£¥]|[A-Z]{3})$/, '');
+  if (!/^-?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?(e[+-]?\d{1,2})?$/.test(v) || !/^-?[\d.]/.test(v)) return null;
+  const n = Number(v.replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
 }
 
 /** Text for a note: the last line, or the whole tape. */

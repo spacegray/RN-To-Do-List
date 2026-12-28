@@ -80,9 +80,10 @@ export const tourSteps: Record<TourPlace, TourStep[]> = {
   ],
   calc: [
     { target: 'calc.mode', title: 'Calculator or currency', body: 'Switch to Currency to convert money with daily rates.' },
-    { target: 'calc.display', title: 'Check your steps', body: 'Each answer stays above the display.' },
+    { target: 'calc.display', title: 'Check your steps', body: 'Answers stay above the display. Open Tape to use one again.' },
     { target: 'calc.money', title: 'Convert money', body: 'Pick two currencies, then type an amount or a sum like 120 × 3.' },
     { target: 'calc.save', title: 'Keep the answer', body: 'Save it to a new note.' },
+    { target: 'calc.tip', title: 'Tip and split', body: 'Add a tip, divide it up, or turn it into a bill to share.' },
     { target: 'calc.undo', title: 'Undo', body: 'Take back one key at a time, even after =.' },
     aboutDocs,
   ],

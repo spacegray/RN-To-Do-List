@@ -40,6 +40,7 @@ import { SplitCostsHost } from './src/components/SplitCosts';
 import { InviteSheetHost } from './src/components/InviteSheet';
 import { GuestPage, useInvitation } from './src/components/GuestPage';
 import { NewNoteHost } from './src/components/NewNote';
+import { CalcSheetsHost } from './src/components/CalcSheets';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
@@ -175,6 +176,7 @@ function Shell() {
       <InviteSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
+      <CalcSheetsHost />
       <DueSheetHost />
       {/* the Site Themes panel, opened from the toolbar's Theme button (the landing brings its own) */}
       {landing ? null : (

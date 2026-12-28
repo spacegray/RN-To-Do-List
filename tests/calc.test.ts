@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcReducer, initialCalc, displayValue, liveTotal, pendingExpr, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
+import { calcReducer, initialCalc, displayValue, liveTotal, pendingExpr, readNumber, tapeToText, type CalcAction, type CalcState } from '../src/lib/calc.ts';
 
 const press = (keys: string, start: CalcState = initialCalc): CalcState =>
   [...keys.replace(/\s/g, '')].reduce<CalcState>((s, k) => {
@@ -129,4 +129,21 @@ test('the running total is known before pressing equals', () => {
   assert.equal(liveTotal(initialCalc), 0);
   assert.equal(liveTotal(press('5/0')), null);
   assert.equal(liveTotal(press('5/0=')), null);
+});
+
+test('an earlier answer takes the place of the number being typed, and the sum before it stays', () => {
+  const use = (s: CalcState, value: number) => calcReducer(s, { type: 'use', value });
+  const s = press('=', use(press('12+3'), 360));
+  assert.equal(displayValue(s), '372');
+  assert.equal(displayValue(press('=', use(press('12+'), 0.5))), '12.5');
+  assert.equal(displayValue(use(press('2+2='), 9)), '9');
+  assert.equal(displayValue(press('7', use(press('5'), 360))), '7'); // the next digit starts a new number
+  assert.equal(displayValue(press('U', use(press('12+3'), 360))), '3');
+  assert.equal(displayValue(use(press('5/0='), 4)), '4');
+});
+
+test('reads the number in an answer or in something pasted, and nothing else', () => {
+  const good: [string, number][] = [['1,500', 1500], ['$1,250.00', 1250], [' 42\n', 42], ['-$3.50', -3.5], ['\u22127', -7], ['2,300.10 MXN', 2300.1], ['.5', 0.5], ['1.5e-10', 1.5e-10], ['12 €', 12]];
+  for (const [text, n] of good) assert.equal(readNumber(text), n, text);
+  for (const text of ['', '-', '$', 'hello', '1,50', '1.2.3', '12 34', '555-0100', 'e5', 'USD']) assert.equal(readNumber(text), null, text);
 });
