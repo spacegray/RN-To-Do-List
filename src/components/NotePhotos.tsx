@@ -7,15 +7,18 @@ import { Close, PhotoIcon, Trash } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, PHONE, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
-import { FRAMES, maskRatio, MAX_CAPTION, photoName, type Photo } from '../lib/photos';
+import { FRAMES, maskRatio, MAX_CAPTION, photoName, type Photo, type Spot } from '../lib/photos';
 import { useEscape } from '../lib/useEscape';
 import { useNotes } from '../store/notes';
 import { addPhotos, canPhoto, needLinks, removePhoto, retryLink, usePhotos } from '../store/photos';
 
 /* Photos in a note: framed and masked on the page, whole when tapped. */
 
+/** The browser would drag the picture file itself; in a section, its frame is what moves. */
+const NO_DRAG = (Platform.OS === 'web' ? { draggable: false } : {}) as object;
+
 /** The picture, or why it isn't there. */
-function Picture({ photo, name, whole, small }: { photo: Photo; name: string; whole?: boolean; /** too little room for words */ small?: boolean }) {
+export function Picture({ photo, name, whole, small }: { photo: Photo; name: string; whole?: boolean; /** too little room for words */ small?: boolean }) {
   const c = useTheme();
   const link = usePhotos((s) => s.links[photo.id]);
   const [failed, setFailed] = useState<string | null>(null);
@@ -37,7 +40,7 @@ function Picture({ photo, name, whole, small }: { photo: Photo; name: string; wh
     );
   }
   return link
-    ? <Image source={{ uri: link }} accessibilityLabel={name} onError={() => setFailed(link)} resizeMode={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} />
+    ? <Image source={{ uri: link }} accessibilityLabel={name} {...NO_DRAG} onError={() => setFailed(link)} resizeMode={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} />
     : <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: c.cardAlt }]}><ActivityIndicator color={c.muted} /></View>;
 }
 
@@ -109,7 +112,9 @@ export function usePhotoDrop(note: string, on: boolean) {
     const drop = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return;
       e.preventDefault(); e.stopPropagation(); // otherwise the browser leaves the app to show the file
-      void addPhotos(note, pictures(e.dataTransfer));
+      // dropped on a section of an itinerary or a bill, it belongs to that section
+      const spot = (e.target as Element | null)?.closest?.('[data-spot]')?.getAttribute('data-spot') as Spot | null | undefined;
+      void addPhotos(note, pictures(e.dataTransfer), spot ?? undefined);
     };
     const paste = (e: ClipboardEvent) => {
       const files = pictures(e.clipboardData);
@@ -125,7 +130,7 @@ export function usePhotoDrop(note: string, on: boolean) {
   }, [note, on]);
 }
 
-function Viewer({ note, photo, index }: { note: string; photo: Photo; index: number }) {
+function Viewer({ note, photo, index, plain }: { note: string; photo: Photo; index: number; /** its place decides how it's framed */ plain: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -148,7 +153,7 @@ function Viewer({ note, photo, index }: { note: string; photo: Photo; index: num
           <TextInput value={photo.caption ?? ''} onChangeText={(caption) => change({ caption })} maxLength={MAX_CAPTION} placeholder="Add a caption" placeholderTextColor={c.muted}
             accessibilityLabel="Caption" returnKeyType="done" onSubmitEditing={close}
             style={[styles.input, { color: c.ink, borderColor: c.edge, backgroundColor: c.paper }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
-          <View style={styles.frames} accessibilityRole="radiogroup" accessibilityLabel="Frame">
+          {plain ? null : <View style={styles.frames} accessibilityRole="radiogroup" accessibilityLabel="Frame">
             {FRAMES.map(([id, label]) => {
               const on = photo.frame === id;
               return (
@@ -157,7 +162,7 @@ function Viewer({ note, photo, index }: { note: string; photo: Photo; index: num
                 </Bouncy>
               );
             })}
-          </View>
+          </View>}
           <View style={styles.frames}>
             <Bouncy onPress={() => { close(); removePhoto(note, photo); }} accessibilityRole="button" accessibilityLabel="Remove photo" style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
               <Trash size={16} color={c.danger} /><Text style={[styles.pillText, { color: c.ink }]}>Remove</Text>
@@ -177,8 +182,9 @@ function Viewer({ note, photo, index }: { note: string; photo: Photo; index: num
 export function PhotoViewerHost() {
   const viewing = usePhotos((s) => s.viewing);
   const photos = useNotes((s) => (viewing ? s.notes.find((n) => n.id === viewing.note)?.photos : null));
+  const plain = useNotes((s) => ['itinerary', 'split'].includes((viewing && s.notes.find((n) => n.id === viewing.note)?.form?.k) || ''));
   const at = photos?.findIndex((p) => p.id === viewing?.id) ?? -1;
-  return viewing && photos && at >= 0 ? <Viewer key={viewing.id} note={viewing.note} photo={photos[at]} index={at} /> : null;
+  return viewing && photos && at >= 0 ? <Viewer key={viewing.id} note={viewing.note} photo={photos[at]} index={at} plain={plain} /> : null;
 }
 
 const styles = themed({

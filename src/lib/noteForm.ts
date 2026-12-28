@@ -13,15 +13,17 @@ import { payLink, payWay } from './payWays.ts';
 import { US_AVERAGE } from './salesTax.ts';
 import type { FolderId } from './folders.ts';
 import { fingerprint, type FormatLine, type NoteFormat } from './noteFormat.ts';
+import { linksIn } from './links.ts';
+import { clean, going, personName, readWho, whoLines, whole, type Who } from './travelers.ts';
 
 export const KINDS = ['trip', 'basic', 'home', 'split', 'itinerary'] as const;
 export type Kind = (typeof KINDS)[number];
 /** A line of boxes. A tick box holds 'x' or nothing. */
 export type Row = string[];
 /** `a`: the boxes at the top. `g`: groups of lines, one per day for an itinerary and just one otherwise. */
-export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string };
+export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who };
 
-type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean };
+type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean; /** the most characters it takes */ max?: number };
 export type Column = Box & { check?: boolean };
 type Template = {
   name: string; say: string; /** where a new one goes */ folder: FolderId; title: (now: Date) => string;
@@ -55,22 +57,28 @@ export const TEMPLATES: Record<Kind, Template> = {
       { label: 'Total ($)', money: true }, { label: 'Sales tax (%)', money: true, first: String(US_AVERAGE) }, { label: 'Tip (%)', money: true },
       { label: 'Split', hidden: true }, { label: 'Tax place', hidden: true, first: 'US average' }, { label: 'Pay with', hidden: true }, { label: 'Pay to', hidden: true },
     ],
-    cols: [{ label: 'Name' }, { label: 'Their items', money: true }],
-    start: [['Me', ''], ['', '']], line: 'a person',
+    cols: [{ label: 'Name' }, { label: 'Their items', money: true }, { label: 'Email', hidden: true, max: 120 }],
+    start: [['Me', '', ''], ['', '', '']], line: 'a person',
   },
   itinerary: {
     name: 'Trip itinerary', say: 'Each day, hour by hour', folder: 'travel', title: () => 'Trip itinerary',
     about: [{ label: 'Where' }, { label: 'Dates' }],
-    cols: [{ label: 'Time' }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }],
-    start: [['', '', '']], line: 'a plan',
+    // in the order of PLAN
+    cols: [{ label: 'Time', max: 60 }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }, { label: 'Cost', money: true, hidden: true, max: 20 }, { label: 'Link', hidden: true, max: 380 }],
+    start: [['', '', '', '', '']], line: 'a plan',
   },
 };
 
 /** Where a split bill keeps things in `a`. */
 export const SPLIT = { total: 0, tax: 1, tip: 2, how: 3, place: 4, pay: 5, to: 6 } as const;
+/** Where a person's email is in a split bill's line. */
+export const EMAIL = 2;
+/** Where a plan keeps things in its line. */
+export const PLAN = { time: 0, plan: 1, note: 2, cost: 3, link: 4 } as const;
+/** The tax place when the total has tax in it already. */
+export const INCLUDED = 'included';
 
 export const MAX_LINES = 100; // with the limits below, the text always fits in a synced note
-const MAX_FIELD = 200;
 const MAX_NOTES = 5000;
 
 // ---- Amounts -----------------------------------------------------------------------------------------------------
@@ -123,7 +131,7 @@ export function share(total: number, parts: number[]): number[] {
 export type Totals = { label: string; value: string; over: boolean; bar: number | null; pairs: [string, string][]; hint: string; /** a line goes above this pair */ line?: number };
 
 /** Lines with something typed in them (a tick alone doesn't count). */
-const filled = (f: NoteForm, rows: Row[]) => rows.filter((r) => r.some((v, i) => !TEMPLATES[f.k].cols[i].check && v.trim()));
+const filled = (f: NoteForm, rows: Row[]) => rows.filter((r) => r.some((v, i) => { const c = TEMPLATES[f.k].cols[i]; return !c.check && !(f.k === 'split' && c.hidden) && v.trim(); }));
 const sum = (rows: Row[], col: number) => rows.reduce((s, r) => s + cents(r[col]), 0);
 const part = (a: number, b: number) => (b > 0 ? Math.min(1, Math.max(0, a / b)) : 0);
 
@@ -191,7 +199,7 @@ function refill(f: NoteForm): NoteForm {
   if (!s || !rows?.length) return f;
   const total = Math.max(0, cents(f.a[SPLIT.total]));
   const each = share(total, weights(s.how, s.flipped, rows.length));
-  return { ...f, g: [rows.map((r, i) => [r[0], total ? typed(each[i]) : ''])] };
+  return { ...f, g: [rows.map((r, i) => [r[0], total ? typed(each[i]) : '', ...r.slice(EMAIL)])] };
 }
 /** Splits the total one of the common ways. Without a total, what's typed for each person is added up first. */
 export function splitBy(f: NoteForm, how: How): NoteForm {
@@ -204,7 +212,7 @@ export function flipSplit(f: NoteForm): NoteForm {
   const s = splitHow(f);
   if (s) return refill(put(f, SPLIT.how, s.flipped ? s.how : `r${s.how}`));
   const amounts = f.g[0].map((r) => r[1]).reverse();
-  return { ...f, g: [f.g[0].map((r, i) => [r[0], amounts[i]])] };
+  return { ...f, g: [f.g[0].map((r, i) => [r[0], amounts[i], ...r.slice(EMAIL)])] };
 }
 export const setTax = (f: NoteForm, rate: string, place: string): NoteForm => put(put(f, SPLIT.tax, rate), SPLIT.place, place);
 /** A username for one app isn't one for another, so it only stays when the next way to pay asks for the same thing. */
@@ -248,6 +256,31 @@ function splitTotals(f: NoteForm): Totals {
   };
 }
 
+// ---- What a trip costs ---------------------------------------------------------------------------------------------
+
+export type Cost = { /** its day and line, as a key */ id: string; name: string; cents: number };
+/** The plans with a cost, in order. */
+export const costsOf = (f: NoteForm): Cost[] => (f.k !== 'itinerary' ? [] : f.g.flatMap((rows, g) => rows.flatMap((r, i) => {
+  const c = cents(r[PLAN.cost] ?? '');
+  return c > 0 ? [{ id: `${g}.${i}`, name: r[PLAN.plan].trim() || r[PLAN.note].trim() || `Day ${g + 1}`, cents: c }] : [];
+})));
+export const costSum = (f: NoteForm) => costsOf(f).reduce((s, c) => s + c.cents, 0);
+
+/** The people a bill from this trip would start with. */
+export const payers = (f: NoteForm): { name: string; email: string }[] => (f.who ? going(f.who).map((p, i) => ({ name: personName(p, i), email: p.e })) : [{ name: 'Me', email: '' }]);
+
+/** A split bill made from a trip: the people, the total shared evenly, and what it was for in the notes. */
+export function billFrom(trip: string, people: { name: string; email: string }[], costs: { name: string; cents: number }[]): NoteForm {
+  const f = newForm('split').form;
+  const rows: Row[] = people.map((p) => [clean(p.name), '', clean(p.email, 120)]);
+  while (rows.length < 2) rows.push(blank('split'));
+  const total = costs.reduce((s, c) => s + c.cents, 0);
+  // what a plan cost usually has its tax in it
+  const start = setTax({ ...f, g: [rows.slice(0, MAX_LINES)] }, '0', INCLUDED);
+  const notes = costs.length ? [`From ${trip.trim() || 'your trip'}:`, ...costs.map((c) => `- ${c.name}: ${money(c.cents)}`)].join('\n') : '';
+  return setNotes(total > 0 ? splitBy(setAbout(start, SPLIT.total, typed(total)), '50') : start, notes);
+}
+
 // ---- As text -----------------------------------------------------------------------------------------------------
 
 function lineText(f: NoteForm, r: Row): string {
@@ -259,7 +292,11 @@ function lineText(f: NoteForm, r: Row): string {
     case 'basic': return join([v[0], v[1]].filter(Boolean).join(', ') || 'Other', amount(v[2]));
     case 'home': return `- [${v[0] ? 'x' : ' '}] ${[[v[1] || 'Bill', v[2] && `due ${v[2]}`].filter(Boolean).join(', '), amount(v[3])].filter(Boolean).join(': ')}`;
     case 'split': return join(v[0] || 'Someone', v[1] && `had ${amount(v[1])}`);
-    case 'itinerary': return `${join(v[0], v[1])}${!v[2] ? '' : v[0] || v[1] ? ` (${v[2]})` : v[2]}`;
+    case 'itinerary': {
+      const what = `${join(v[0], v[1])}${!v[2] ? '' : v[0] || v[1] ? ` (${v[2]})` : v[2]}`;
+      // the link goes last, with nothing after it that could be taken for a part of it
+      return `${what}${v[3] ? `${what === '- ' ? '' : ', '}${amount(v[3])}` : ''}${v[4] ? `${what === '- ' && !v[3] ? '' : ' '}${v[4]}` : ''}`;
+    }
   }
 }
 
@@ -280,10 +317,12 @@ export function formText(f: NoteForm): string {
   }
   // a split bill's are with the totals already
   if (f.k !== 'split') blocks.push(t.about.map((b, i) => (f.a[i].trim() ? `${b.label.replace(' (optional)', '')}: ${f.a[i].trim()}` : '')).filter(Boolean));
+  if (f.k === 'itinerary') blocks.push(whoLines(f.who));
   f.g.forEach((rows, d) => {
     const lines = filled(f, rows).map((r) => lineText(f, r));
     if (lines.length) blocks.push(f.k === 'itinerary' ? [`Day ${d + 1}`, ...lines] : lines);
   });
+  if (costsOf(f).length) blocks.push([`Costs so far: ${money(costSum(f))}`]);
   blocks.push(f.notes.trim() ? [f.notes.trim()] : []);
   return blocks.filter((b) => b.length).map((b) => b.join('\n')).join('\n\n');
 }
@@ -305,7 +344,16 @@ export const setAbout = (f: NoteForm, i: number, v: string): NoteForm => {
   return i === SPLIT.tax ? setTax(f, v, '') : i === SPLIT.total ? refill(put(f, i, v)) : put(f, i, v);
 };
 export const setCell = (f: NoteForm, g: number, r: number, c: number, v: string): NoteForm =>
-  ({ ...(f.k === 'split' && c === 1 ? put(f, SPLIT.how, '') : f), g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v) : x)) : row)) : rows)) });
+  ({ ...(f.k === 'split' && c === 1 ? put(f, SPLIT.how, '') : f), g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v, TEMPLATES[f.k].cols[c].max) : x)) : row)) : rows)) });
+export const setWho = (f: NoteForm, who: Who): NoteForm => ({ ...f, who });
+/** What a plan's link opens, once it is one. A bare "example.com/menu" counts too. */
+export const linkOf = (typed: string): string | null => {
+  const v = typed.trim();
+  if (!v || /\s/.test(v)) return null;
+  return linksIn(v)[0] ?? (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#]|$)/i.test(v) ? linksIn(`https://${v}`)[0] ?? null : null);
+};
+/** Longer than a link box holds: cut short, it would open the wrong page. */
+export const linkTooLong = (v: string) => v.length > (TEMPLATES.itinerary.cols[PLAN.link].max ?? 0);
 export const setNotes = (f: NoteForm, v: string): NoteForm => ({ ...f, notes: cleanNotes(v) });
 /** Adds a line; the form comes back unchanged when it's full. */
 export const addLine = (f: NoteForm, g: number): NoteForm =>
@@ -316,14 +364,11 @@ export const removeDay = (f: NoteForm, g: number): NoteForm => (f.g.length > 1 ?
 
 // ---- Reading saved ones ------------------------------------------------------------------------------------------
 
-// the database refuses half an emoji (cut by a limit) and control characters
-const whole = (s: string) => s.replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, '').replace(/(^|[^\ud800-\udbff])[\udc00-\udfff]/g, '$1');
-const clean = (s: string) => whole(s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').slice(0, MAX_FIELD));
 const cleanNotes = (s: string) => whole(s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').slice(0, MAX_NOTES));
 
 const rec = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const text = (v: unknown) => (typeof v === 'string' ? clean(v) : '');
+const text = (v: unknown, max?: number) => (typeof v === 'string' ? clean(v, max) : '');
 
 /** A saved form, checked: the right boxes for its kind, within the limits. Null when there's none or it isn't for this text. */
 export function readForm(raw: unknown, body: string): NoteForm | null {
@@ -333,18 +378,19 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
   const { about, cols } = TEMPLATES[k];
   let room = MAX_LINES;
   const groups = (k === 'itinerary' ? list(r.g).slice(0, MAX_LINES) : [list(r.g)[0]]).map((rows) => {
-    const got = list(rows).slice(0, room).map((row) => cols.map((c, i) => (c.check ? (list(row)[i] ? 'x' : '') : text(list(row)[i]))));
+    const got = list(rows).slice(0, room).map((row) => cols.map((c, i) => (c.check ? (list(row)[i] ? 'x' : '') : text(list(row)[i], c.max))));
     room -= got.length;
     return got;
   });
   const a = list(r.a);
-  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '' };
+  const who = k === 'itinerary' ? readWho(r.who) : null;
+  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null) };
 }
 
-/** Puts a removed line back where it was (or as near as it can). */
 /** A note that is (still) a template sheet: these are what Docs shows. */
 export const isSheet = (n: { form?: unknown; body: string }) => !!n.form && readForm(n.form, n.body) != null;
 
+/** Puts a removed line back where it was (or as near as it can). */
 export const insertLine = (f: NoteForm, g: number, r: number, row: Row): NoteForm => {
   if (lineCount(f) >= MAX_LINES) return f;
   const at = Math.min(g, f.g.length - 1);

@@ -36,6 +36,7 @@ import { CalendarExtrasHost, closeCalendarExtras } from './src/components/Calend
 import { ExportSheetHost } from './src/components/ExportSheet';
 import { LockSheetHost } from './src/components/NoteLock';
 import { PhotoViewerHost } from './src/components/NotePhotos';
+import { SplitCostsHost } from './src/components/SplitCosts';
 import { NewNoteHost } from './src/components/NewNote';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
@@ -168,6 +169,7 @@ function Shell() {
       <CalendarExtrasHost />
       <PhotoViewerHost />
       <LockSheetHost />
+      <SplitCostsHost />
       <NewNoteHost />
       <CurrencyPickerHost />
       <DueSheetHost />

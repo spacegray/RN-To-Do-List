@@ -26,7 +26,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
   const c = useTheme();
   const form = useMemo(() => readForm(note.form, note.body), [note.form, note.body]);
   const when = new Date(note.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const thumb = note.locked ? null : note.photos?.[0];
+  const thumb = note.locked ? null : note.photos?.find((p) => p.at === 'top') ?? note.photos?.[0];
   // beside a photo the words share its height, two lines of them
   const words = note.body ? <Text style={[type.small, { color: c.ink, fontSize: 16, lineHeight: 23 }]} numberOfLines={thumb ? 2 : 3}>{thumb ? note.body.replace(/\n\s*\n/g, '\n') : note.body}</Text> : null;
   return (

@@ -413,3 +413,11 @@ export function SkyIcon({ sky, size = 16, color }: P & { sky: keyof typeof SKY }
     </Svg>
   );
 }
+
+export function Arrow({ size = 18, color, dir }: P & { dir: 'up' | 'down' }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={dir === 'up' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
+    </Svg>
+  );
+}

@@ -125,8 +125,8 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
     },
     {
       target: 'docs.trip', or: 'docs.new', title: 'Going somewhere?',
-      body: 'Make a Trip itinerary for the plan, day by day. Then add a Trip budget to compare what you planned with what you spent.',
-      tech: 'Both start in the Travel folder. An itinerary groups its lines by day, and a budget works out what is left to spend.',
+      body: "Make a Trip itinerary: who's going, how they get there, and the plan for each day with costs, links and photos. Split trip costs turns it into a bill, and a Trip budget compares planned with spent.",
+      tech: 'Each section holds one photo and the rest go to a gallery. Emails and booking codes stay out of exports.',
     },
     {
       target: 'docs.money', or: 'docs.new', title: 'Keeping track of money?',

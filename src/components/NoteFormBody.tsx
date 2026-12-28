@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { Bouncy } from './Bouncy';
-import { Close, Swap } from './Icons';
+import { Bill, Close, Swap } from './Icons';
 import { PayBox, SplitChips, TaxPlace } from './SplitBill';
+import { linkProps } from './Links';
+import { PhotoRow } from './NotePhotos';
+import { Gallery, PhotoSpot, type Places } from './PhotoSpots';
+import { splitCosts } from './SplitCosts';
+import { Travelers } from './Travelers';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
 import {
-  addDay, addLine, flipSplit, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+  addDay, addLine, costsOf, costSum, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, linkOf, linkTooLong, MAX_LINES, money, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
+import { siteName } from '../lib/links';
+import { arrange, photosWithDay, photosWithoutDay, type Photo, type Spot } from '../lib/photos';
+import { useNotes } from '../store/notes';
 import { readTime, suggestTimes } from '../lib/times';
 import { useUI } from '../store/ui';
 
@@ -37,8 +45,8 @@ function TotalsBox({ t }: { t: Totals }) {
   );
 }
 
-export function NoteFormBody({ form, photos, onChange, phone, beside }: {
-  /** the note's photos, above the boxes */ photos?: ReactNode;
+export function NoteFormBody({ note, title, folder, form, photos, locked, onChange, phone, beside }: {
+  note: string; title: string; folder: string | null; photos: Photo[] | null | undefined; /** a locked note has no photos */ locked: boolean;
   form: NoteForm; onChange: (f: NoteForm) => void; phone: boolean; /** room for the totals beside the boxes */ beside: boolean;
 }) {
   const c = useTheme();
@@ -50,6 +58,8 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
   const tight = useWindowDimensions().width < 360 && form.k === 'home';
   const full = lineCount(form) >= MAX_LINES;
   const bad = [form.a.some((v, i) => t.about[i].money && isBad(v)), form.g.some((rows) => rows.some((r) => r.some((v, i) => t.cols[i].money && isBad(v))))].some(Boolean);
+  // the boxes every line has; a plan's cost and link, and a friend's email, come under them
+  const cols = t.cols.filter((x) => !x.hidden);
 
   // Undo happens later, so it works on the boxes as they are by then
   const latest = useRef(form);
@@ -57,6 +67,14 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
 
   const split = form.k === 'split';
   const change = (to: (f: NoteForm) => NoteForm) => onChange(to(latest.current));
+
+  // an itinerary and a bill have places for photos; the other sheets show them in a row
+  const spots: Spot[] = trip ? ['top', ...form.g.map((_, g): Spot => `d${g}`), 'g'] : ['top', 'people', 'g'];
+  const places: Places | null = (trip || split) && !locked ? { note, photos, spots } : null;
+  const photosNow = () => useNotes.getState().notes.find((n) => n.id === note)?.photos ?? [];
+
+  // which plans show an empty cost or link box, asked for with "+ Cost" or "+ Link"
+  const [asked, setAsked] = useState<string[]>([]);
 
   const boxes = useRef(new Map<string, TextInputInstance>());
   const [goTo, setGoTo] = useState<string | null>(null);
@@ -66,8 +84,10 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
   /** Return goes to the next box, and starts a new line after the last one. */
   const next = (g: number, r: number, col: number) => {
     const rows = form.g[g];
-    const key = col + 1 < t.cols.length ? `${g}.${r}.${col + 1}` : `${g}.${r + 1}.${first}`;
-    if (col + 1 < t.cols.length || r + 1 < rows.length) { boxes.current.get(key)?.focus(); return; }
+    // a cost, a link or an email is the end of its line
+    if (col >= cols.length) col = cols.length - 1;
+    const key = col + 1 < cols.length ? `${g}.${r}.${col + 1}` : `${g}.${r + 1}.${first}`;
+    if (col + 1 < cols.length || r + 1 < rows.length) { boxes.current.get(key)?.focus(); return; }
     if (full || !rows[r].some((v, i) => !t.cols[i].check && v.trim())) return;
     onChange(addLine(form, g));
     setGoTo(key);
@@ -77,13 +97,22 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     const row = form.g[g][r];
     onChange(removeLine(form, g, r));
     setGoTo(null);
+    setAsked([]);
     if (row.some((v) => v.trim())) showToast({ message: 'Line removed', action: { label: 'Undo', run: () => onChange(insertLine(latest.current, g, r, row)) } });
   };
   const dropDay = (g: number) => {
     const rows = form.g[g];
+    const had = places ? arrange(photos, spots).find((p) => p.at === `d${g}`)?.id : undefined;
     onChange(removeDay(form, g));
+    if (photos?.length) useNotes.getState().setPhotos(note, photosWithoutDay(arrange(photos, spots), g));
     setGoTo(null);
-    if (rows.some((r) => r.some((v) => v.trim()))) showToast({ message: `Day ${g + 1} removed`, action: { label: 'Undo', run: () => onChange(insertDay(latest.current, g, rows)) } });
+    setAsked([]);
+    if (had || rows.some((r) => r.some((v) => v.trim()))) showToast({ message: `Day ${g + 1} removed`, action: { label: 'Undo', run: () => {
+      const back = insertDay(latest.current, g, rows);
+      if (back === latest.current) return;
+      onChange(back);
+      if (photosNow().length) useNotes.getState().setPhotos(note, photosWithDay(photosNow(), g, had));
+    } } });
   };
 
   // the time box being typed in, and which of its suggestions the arrow keys are on
@@ -106,6 +135,48 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     if (col.label === 'Time') return { width: phone ? 92 : 120 };
     if (col.label === 'Date' || col.label === 'Due') return { width: phone ? 78 : 110 };
     return { flex: 1, minWidth: 0 };
+  };
+  /** A box that isn't in the row itself: a plan's cost or link, a friend's email. */
+  const under = (g: number, r: number, i: number, hint: string) => {
+    const col = t.cols[i];
+    const v = form.g[g][r][i];
+    const wrong = !!col.money && isBad(v);
+    const key = `${g}.${r}.${i}`;
+    const plain = i === EMAIL && split;
+    return (
+      <TextInput
+        ref={(n) => { if (n) boxes.current.set(key, n); else boxes.current.delete(key); }}
+        value={v}
+        onChangeText={(x) => { if (trip && i === PLAN.link && linkTooLong(x)) { showToast({ message: "That link is too long to keep. Try the site's Share button for a shorter one." }); return; } onChange(setCell(form, g, r, i, x)); }}
+        onSubmitEditing={() => next(g, r, i)}
+        submitBehavior="submit" returnKeyType="next" autoComplete="off" autoCapitalize={col.money ? undefined : 'none'} autoCorrect={false} spellCheck={false}
+        inputMode={col.money ? 'decimal' : plain ? 'email' : 'url'}
+        placeholder={hint} placeholderTextColor={c.muted} accessibilityLabel={`${col.label}, ${where(g, r)}`} aria-invalid={wrong}
+        style={[styles.input, styles.slim, col.money ? [styles.amount, { width: 104 }] : { flex: 1, minWidth: 0 }, { color: c.ink, borderColor: wrong ? c.danger : c.edge, backgroundColor: c.card }, web]}
+      />
+    );
+  };
+  /** A plan's cost and link: small words until there's something to show. */
+  const extras = (g: number, r: number) => {
+    const shown = (i: number) => !!form.g[g][r][i] || asked.includes(`${g}.${r}.${i}`);
+    const ask = (i: number, label: string, name: string) => (
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name} to ${where(g, r)}`} onPress={() => { setAsked((s) => [...s, `${g}.${r}.${i}`]); setGoTo(`${g}.${r}.${i}`); }} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{label}</Text></Pressable>
+    );
+    const link = linkOf(form.g[g][r][PLAN.link]);
+    const cost = shown(PLAN.cost);
+    const url = shown(PLAN.link);
+    return (
+      <View style={styles.extras}>
+        {cost ? <View style={styles.extra}><Text style={[styles.label, { color: c.muted }]}>Cost $</Text>{under(g, r, PLAN.cost, '0')}</View> : null}
+        {url ? (
+          <View style={[styles.extra, { flexGrow: 1, flexBasis: 200 }]}>
+            {under(g, r, PLAN.link, 'Paste a link')}
+            {link ? <Text {...linkProps(link)} accessibilityLabel={`Open ${siteName(link)}`} style={[styles.open, { color: c.onLime, borderColor: c.edge, backgroundColor: c.lime }]}>Open ↗</Text> : null}
+          </View>
+        ) : null}
+        {cost && url ? null : <View style={styles.extra}>{cost ? null : ask(PLAN.cost, '+ Cost', 'Add a cost')}{url ? null : ask(PLAN.link, '+ Link', 'Add a link')}</View>}
+      </View>
+    );
   };
   const where = (g: number, r: number) => (trip ? `day ${g + 1}, line ${r + 1}` : `line ${r + 1}`);
   const cell = (col: Column, g: number, r: number, i: number) => {
@@ -193,6 +264,7 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
     <View key={r} style={{ marginBottom: 10, zIndex: inLine(g, r) ? 5 : 0 }}>
       <View style={[styles.line, { zIndex: 5 }]}>{cell(t.cols[0], g, r, 0)}{cell(t.cols[1], g, r, 1)}{remove(g, r)}</View>
       <View style={[styles.line, { marginBottom: 0 }]}><View style={size(t.cols[0])} />{cell(t.cols[2], g, r, 2)}<View style={styles.x} /></View>
+      <View style={[styles.line, { marginBottom: 0, marginTop: 5 }]}>{phone ? null : <View style={size(t.cols[0])} />}{extras(g, r)}<View style={styles.x} /></View>
     </View>
   ) : tight ? (
     <View key={r} style={{ marginBottom: 6 }}>
@@ -200,8 +272,15 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
       <View style={[styles.line, { marginBottom: 0 }]}><View style={size(t.cols[0])} />{cell(t.cols[2], g, r, 2)}<View style={{ flex: 1 }} />{cell(t.cols[3], g, r, 3)}<View style={styles.x} /></View>
     </View>
   ) : (
-    <View key={r} style={styles.line}>{t.cols.map((col, i) => cell(col, g, r, i))}{remove(g, r)}</View>
+    <View key={r} style={split ? { marginBottom: 6 } : null}>
+      <View style={[styles.line, split && { marginBottom: 5 }]}>{cols.map((col, i) => cell(col, g, r, i))}{remove(g, r)}</View>
+      {/* the first person is you */}
+      {split && r > 0 ? <View style={[styles.line, { marginBottom: 0 }]}>{under(g, r, EMAIL, 'Email (optional)')}<View style={styles.x} /></View> : null}
+    </View>
   )));
+  const costs = costsOf(form);
+  const goSplit = () => splitCosts({ note, title, folder, form });
+  const people = form.who && form.who.m !== 'me';
   const table = trip ? (<>
     {form.g.map((rows, g) => (
       <View key={g} style={[styles.day, { borderColor: c.edge, backgroundColor: c.bg, zIndex: timeAt?.startsWith(`${g}.`) ? 5 : 0 }]}>
@@ -209,21 +288,32 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
           <Text accessibilityRole="header" style={[styles.dayTitle, { color: c.ink }]}>Day {g + 1}</Text>
           {form.g.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`Remove day ${g + 1}`} onPress={() => dropDay(g)} style={styles.dayX}><Text style={[styles.label, { color: c.muted }]}>Remove</Text></Pressable> : null}
         </View>
+        {places ? <PhotoSpot places={places} spot={`d${g}`} /> : null}
         {lines(g)}
         {full ? null : dashed('+ Add a plan', () => add(g), `Add a plan to day ${g + 1}`)}
       </View>
     ))}
     {full ? null : dashed('+ Add a day', () => { onChange(addDay(form)); setGoTo(`${form.g.length}.0.0`); })}
+    {costs.length ? (
+      <View style={[styles.costs, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.label, { color: c.muted }]}>Costs so far</Text>
+          <Text style={[styles.dayTitle, { color: c.ink }]}>{money(costSum(form))}</Text>
+        </View>
+        <Bouncy accessibilityRole="button" accessibilityLabel="Split these costs" onPress={goSplit} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.lime }]}><Text style={[styles.addText, { color: c.onLime }]}>Split costs</Text></Bouncy>
+      </View>
+    ) : null}
   </>) : (<>
     {split ? <SplitChips form={form} onChange={change} /> : null}
     {tight ? null : <View style={[styles.line, { marginBottom: 2 }]}>
-      {t.cols.map((col) => <Text key={col.label} numberOfLines={1} style={[styles.label, size(col), { color: c.muted }, col.money && { textAlign: 'right', paddingRight: 4 }]}>{col.label}</Text>)}
+      {cols.map((col) => <Text key={col.label} numberOfLines={1} style={[styles.label, size(col), { color: c.muted }, col.money && { textAlign: 'right', paddingRight: 4 }]}>{col.label}</Text>)}
       {split && form.g[0].length > 1 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Swap their items" onPress={() => { setGoTo(null); change(flipSplit); }} style={styles.swap}><View style={[styles.swapDot, { borderColor: c.edge, backgroundColor: c.card }]}><Swap size={15} color={c.ink} /></View></Pressable>
       ) : <View style={{ width: 28 }} />}
     </View>}
     {lines(0)}
     {full ? null : dashed(`+ Add ${t.line}`, () => add(0))}
+    {split && places ? <View style={{ marginTop: 10 }}><PhotoSpot places={places} spot="people" /></View> : null}
     {split ? <PayBox form={form} onChange={change} /> : null}
   </>);
   const notes = (
@@ -242,13 +332,17 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
 
   return (
     <ScrollView style={[{ flex: 1 }, liftRoom.out]} contentContainerStyle={[liftRoom.in, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
-      {photos}
+      {places ? <PhotoSpot places={places} spot="top" ratio={trip ? (phone ? 1.6 : 2.4) : 2} /> : locked ? null : <PhotoRow note={note} photos={photos} />}
       {beside && sums ? (
         <View style={styles.beside}>
-          <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}</View>
           <View style={{ width: 260 }}><TotalsBox t={sums} />{notes}</View>
         </View>
-      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{warnings}{table}{notes}</>}
+      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <Travelers form={form} onChange={change} /> : null}
+        {trip && people ? (
+          <Pressable accessibilityRole="button" onPress={goSplit} style={styles.toBill}><Bill size={18} color={c.ink} /><Text style={[styles.askText, { color: c.ink }]}>Split trip costs</Text></Pressable>
+        ) : null}
+        {warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}{notes}</>}
     </ScrollView>
   );
 }
@@ -263,6 +357,15 @@ const styles = themed({
   time: { minHeight: minTap, justifyContent: 'center', paddingHorizontal: 9 },
   timeText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
   unseen: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  slim: { height: minTap, fontSize: 16 },
+  extras: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 5 },
+  extra: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  ask: { minHeight: minTap, justifyContent: 'center', paddingRight: 12 },
+  askText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' },
+  open: { fontFamily: font.bold, fontSize: 14, lineHeight: 19, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden' },
+  toBill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: minTap, marginTop: -6, marginBottom: 8, paddingRight: 12 },
+  costs: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 },
+  pill: { minHeight: minTap, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   amount: { textAlign: 'right', fontFamily: font.mono },
   notes: { height: 104, paddingTop: 11, paddingBottom: 11, lineHeight: 22, marginTop: 4, textAlignVertical: 'top' },
   totals: { borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14 },

@@ -140,7 +140,7 @@ test('every split adds up to the whole bill, to the cent', () => {
 });
 
 test('a split bill says how to pay, with a link where there is one', () => {
-  let f = setPay(bill('10', '', '', [['Me', '10']]), 'venmo');
+  let f = setPay(bill('10', '', '', [['Me', '10', '']]), 'venmo');
   f = { ...f, a: f.a.map((v, i) => (i === SPLIT.to ? '@sam-lee' : v)) };
   assert.match(formText(f), /\nPay with Venmo: @sam-lee\nhttps:\/\/venmo\.com\/u\/sam-lee\n/);
   assert.doesNotMatch(formText(setPay(f, 'cash')), /sam-lee/, 'a username stays with its app');
@@ -238,7 +238,7 @@ test('typed text stays within what can be saved', () => {
   assert.equal(f.g[0][0][1], 'x'.repeat(199), 'no half emoji');
   assert.equal(setNotes(f, 'a\r\nb').notes, 'a\nb');
   for (const k of KINDS) {
-    const full = make(k, TEMPLATES[k].about.map(() => 'W'.repeat(200)), [Array.from({ length: MAX_LINES }, () => TEMPLATES[k].cols.map((c) => (c.check ? 'x' : 'W'.repeat(200))))], 'n'.repeat(5000));
+    const full = make(k, TEMPLATES[k].about.map(() => 'W'.repeat(200)), [Array.from({ length: MAX_LINES }, () => TEMPLATES[k].cols.map((c) => (c.check ? 'x' : 'W'.repeat(c.max ?? 200))))], 'n'.repeat(5000));
     assert.ok(formText(full).length < 100000, `${k} fits in a synced note`);
   }
 });

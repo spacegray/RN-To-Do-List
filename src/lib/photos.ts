@@ -2,13 +2,16 @@
 
 export const FRAMES = [['tape', 'Taped print'], ['round', 'Rounded'], ['full', 'Full width']] as const;
 export type Frame = (typeof FRAMES)[number][0];
-export type Photo = { id: string; /** the picture's size in pixels */ w: number; h: number; frame: Frame; caption?: string };
+export type Photo = { id: string; /** the picture's size in pixels */ w: number; h: number; frame: Frame; caption?: string; /** where it sits in an itinerary or a split bill (see `arrange`) */ at?: Spot };
+/** The top of the page, the people, a day (d0 is the first) or the gallery at the end. All but the gallery hold one photo. */
+export type Spot = 'top' | 'people' | 'g' | `d${number}`;
 
 export const MAX_PHOTOS = 10;
 export const MAX_SIDE = 1600;
 export const MAX_CAPTION = 120;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const SPOT = /^(top|people|g|d\d{1,3})$/;
 const side = (v: unknown) => (typeof v === 'number' && v >= 1 && v <= 10000 ? Math.round(v) : 0);
 
 /** Photos as saved or synced, with anything unreadable left out; null when there are none. */
@@ -21,7 +24,7 @@ export function readPhotos(v: unknown): Photo[] | null {
     seen.add(p.id);
     // cut by whole characters: half an emoji would be refused by the database
     const caption = typeof p.caption === 'string' ? [...p.caption].slice(0, MAX_CAPTION).join('') : '';
-    out.push({ id: p.id, w: side(p.w), h: side(p.h), frame: FRAMES.some(([f]) => f === p.frame) ? p.frame! : 'tape', ...(caption.trim() ? { caption } : null) });
+    out.push({ id: p.id, w: side(p.w), h: side(p.h), frame: FRAMES.some(([f]) => f === p.frame) ? p.frame! : 'tape', ...(caption.trim() ? { caption } : null), ...(typeof p.at === 'string' && SPOT.test(p.at) ? { at: p.at } : null) });
     if (out.length === MAX_PHOTOS) break;
   }
   return out.length ? out : null;
@@ -50,3 +53,36 @@ export function photoProblem(why: string): string {
   if (why === 'signin') return 'Sign in again to add photos.';
   return "Couldn't add the photo. Check your connection and try again.";
 }
+
+// ---- Photos in their places ---------------------------------------------------------------------------------------
+
+/**
+ * Every photo with its place, in the order of the page. A place holds one photo, so whatever doesn't fit (or has lost
+ * its place) goes to the gallery. The first photo without a place gets the top: that's how older notes start out.
+ */
+export function arrange(photos: Photo[] | null | undefined, spots: Spot[]): (Photo & { at: Spot })[] {
+  const list = photos ?? [];
+  const taken = new Map<Spot, string>();
+  for (const p of list) if (p.at && p.at !== 'g' && spots.includes(p.at) && !taken.has(p.at)) taken.set(p.at, p.id);
+  const first = list.find((p) => !p.at);
+  if (first && !taken.has('top')) taken.set('top', first.id);
+  const placed = list.map((p) => ({ ...p, at: spots.find((s) => taken.get(s) === p.id) ?? ('g' as Spot) }));
+  return placed.sort((a, b) => spots.indexOf(a.at) - spots.indexOf(b.at));
+}
+
+/** Moves a photo. When the place is taken, the two trade places, so neither is lost. */
+export function movePhoto(photos: Photo[] | null | undefined, spots: Spot[], id: string, to: Spot): Photo[] {
+  const list = arrange(photos, spots);
+  const p = list.find((x) => x.id === id);
+  if (!p || p.at === to || !spots.includes(to)) return list;
+  const other = to === 'g' ? undefined : list.find((x) => x.at === to);
+  return arrange(list.map((x) => (x.id === id ? { ...x, at: to } : x.id === other?.id ? { ...x, at: p.at } : x)), spots);
+}
+
+const day = (at: Spot | undefined) => (at && /^d\d+$/.test(at) ? Number(at.slice(1)) : -1);
+/** A day is taken out: its photo goes to the gallery, and later days move up one. */
+export const photosWithoutDay = (photos: Photo[], g: number): Photo[] =>
+  photos.map((p) => (day(p.at) === g ? { ...p, at: 'g' as Spot } : day(p.at) > g ? { ...p, at: `d${day(p.at) - 1}` as Spot } : p));
+/** The day is put back, with the photo it had. */
+export const photosWithDay = (photos: Photo[], g: number, had?: string): Photo[] =>
+  photos.map((p) => (p.id === had ? { ...p, at: `d${g}` as Spot } : day(p.at) >= g ? { ...p, at: `d${day(p.at) + 1}` as Spot } : p));

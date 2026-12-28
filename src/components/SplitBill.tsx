@@ -6,14 +6,12 @@ import { linkProps } from './Links';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
-import { setAbout, setPay, SPLIT, splitBy, splitHow, SPLITS, setTax, type NoteForm } from '../lib/noteForm';
+import { INCLUDED, setAbout, setPay, SPLIT, splitBy, splitHow, SPLITS, setTax, type NoteForm } from '../lib/noteForm';
 import { PAY_WAYS, payLink, payWay } from '../lib/payWays';
 import { canLocate, localTax } from '../lib/salesTax';
 import { useUI } from '../store/ui';
 
 /* The parts only a split bill has: where the tax rate comes from, the common splits, and how to pay. */
-
-const INCLUDED = 'included';
 
 type Props = { form: NoteForm; /** changes the form as it is by then */ onChange: (to: (f: NoteForm) => NoteForm) => void };
 

@@ -10,7 +10,7 @@ import { ExportButton, SaveButton } from './ExportSheet';
 import { NoteBody, preloadNoteBody } from './NoteBody';
 import { NoteFormBody } from './NoteFormBody';
 import { NoteMeta } from './NoteMeta';
-import { AddingPhotos, PhotoRow, usePhotoDrop } from './NotePhotos';
+import { AddingPhotos, usePhotoDrop } from './NotePhotos';
 import { canPhoto, pickPhotos, usePhotos } from '../store/photos';
 import { readForm, withText } from '../lib/noteForm';
 import type { NoteBodyHandle } from './PlainBody';
@@ -209,7 +209,7 @@ export function NoteEditor({ id }: { id: string }) {
             </View>
           ) : null}
           {shut ? <LockedPanel id={id} title={note.title} /> : form ? (
-            <NoteFormBody form={form} photos={<PhotoRow note={id} photos={note.photos} />} phone={phone} beside={full && width >= 860}
+            <NoteFormBody note={id} title={note.title} folder={note.folder ?? null} form={form} photos={note.photos} locked={!!note.locked} phone={phone} beside={full && width >= 860}
               onChange={(f) => { const patch = { ...withText(f), format: null }; if (note.locked) edit(id, patch); else update(id, patch); }} />
           ) : <NoteBody
             ref={bodyRef}
