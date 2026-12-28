@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
+import { SoundCheck } from './SoundCheck';
 import { useEscape } from '../lib/useEscape';
 import { Chevron, Close, Floppy, Palette, Trash } from './Icons';
 import { faces, font, LEDGER_FILL, palette } from '../theme/tokens';
@@ -178,6 +179,7 @@ function Sounds() {
         <Pair label="Reminder alert" value={alert} onPick={(k) => { useUI.setState({ alertSound: k }); if (k !== 'off') ring(k); }}
           options={ALERT_NAMES.map((a) => [a.key, a.label, a.key === 'off' ? 'No reminder alert' : `${a.label} alert`] as const)} />
       </View>
+      <SoundCheck ink={INK} muted="#5F5E66" on={palette.lime} />
       <Text style={[styles.hint, { marginBottom: 0 }]}>Alerts play while Plan & Figure is open. Saved on this device.</Text>
     </View>
   );
@@ -217,6 +219,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const [section, setSection] = usePersistentState<Section>('themes.section', 'presets');
   const effects = useUI((s) => s.effects);
   const alert = useUI((s) => s.alertSound);
+  const mission = useUI((s) => s.mission);
   const flip = (s: Section) => { setMsg(null); setSection(section === s ? 'none' : s); };
   const [draft, setDraft] = useState<string | null>(null); // hex being typed; null shows the stop's color
   const hex = draft ?? fill[slot];
@@ -302,6 +305,13 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
             <View style={styles.pairs}>
               <Pair label="Style" value={look} onPick={(k) => useUI.getState().setLook(k)} options={[['playful', 'Playful', 'Playful: bold and colorful'], ['ledger', 'Ledger', 'Ledger: quiet and minimal']] as const} />
               <Pair label="Light or dark" value={mode} onPick={(k) => useUI.getState().setTheme(k)} options={[['light', 'Light', 'Light'], ['dark', 'Dark', 'Dark']] as const} />
+            </View>
+            <View style={[styles.row, { marginBottom: 10 }]}>
+              <Text style={[styles.foldName, { flex: 1 }]}>Mission Control</Text>
+              <View style={{ width: 118, flexDirection: 'row' }}>
+                <Pair label="Mission Control" value={mission ? 'on' : 'off'} onPick={(k) => useUI.setState({ mission: k === 'on', missionOpen: false })}
+                  options={[['on', 'Show', 'Show Mission Control'], ['off', 'Hide', 'Hide Mission Control']] as const} />
+              </View>
             </View>
             {launcher ? <Text style={styles.hint}>Style and light or dark show inside.</Text> : null}
 

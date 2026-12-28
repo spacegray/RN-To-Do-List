@@ -28,6 +28,9 @@ const strike = (at: number, f: number, dur: number, peak: number): Tone[] => [
 ];
 const block = (at: number, f: number): Tone[] => [{ at, f, dur: 0.32, peak: 0.27 }, { at, f: f * 4, dur: 0.07, peak: 0.08 }];
 
+/** How much louder alerts are than the notes say; a limiter in the player keeps that from distorting. */
+export const ALERT_GAIN = 2.4;
+
 /** Reminders play longer and louder than effects, so they can be heard from across a room. */
 export const ALERTS: Record<Exclude<AlertSound, 'off'>, Tone[]> = {
   chime: [0, 1.1].flatMap((t): Tone[] => [

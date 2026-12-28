@@ -41,6 +41,7 @@ import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
 import { InstallSheetHost } from './src/components/InstallApp';
+import { MissionControl } from './src/components/MissionControl';
 import { HelpTour } from './src/components/HelpTour';
 import { ThemeReveal } from './src/components/ThemeReveal';
 import { TaskLink } from './src/components/TaskLink';
@@ -158,6 +159,7 @@ function Shell() {
         <View style={(fullPad || home) && styles.gone}><BottomBar wide={wide} /></View>
       </View>
       <View ref={footer} style={(fullPad || home) && styles.gone}><Footer inset={footerInset} /></View>
+      {landing || saver ? null : <MissionControl top={insets.top + 8} bottom={fullPad || home ? insets.bottom + 12 : BAR_H + footerInset} />}
       <NoteEditorHost />
       <WeekSheetHost />
       <ListSheetsHost />

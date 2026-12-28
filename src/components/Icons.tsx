@@ -89,6 +89,25 @@ export function Bell({ size = 16, color }: P) {
   );
 }
 
+/** Music note: sound effects */
+export function Note({ size = 16, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M9 17V5l11-2v12M9 9l11-2" />
+      <Circle cx={6.5} cy={17} r={2.5} />
+      <Circle cx={17.5} cy={15} r={2.5} />
+    </Svg>
+  );
+}
+
+export function Moon({ size = 16, color }: P) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+    </Svg>
+  );
+}
+
 /** A screen with orbs on it: the screen saver */
 export function Saver({ size = 16, color }: P) {
   return (

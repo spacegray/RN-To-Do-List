@@ -67,6 +67,12 @@ type UIState = {
   /** sounds, saved for this device only: a phone can be silent while the computer isn't. Signing out leaves them alone */
   effects: boolean;
   alertSound: AlertSound;
+  /** Mission Control, saved for this device: showing at all, the side it's stuck to, and how far down (0 to 1) */
+  mission: boolean;
+  missionSide: 'left' | 'right';
+  missionAt: number;
+  /** its panel is open (not saved) */
+  missionOpen: boolean;
   /** landing hero colors: 2-4 gradient stops and a direction, picked in the hero color panel */
   heroFill: string[];
   heroDir: HeroDir;
@@ -149,9 +155,13 @@ export const useUI = create<UIState>()(
       setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
       saver: false,
       setSaver: (saver) => set({ saver, toolsOpen: false }),
-      lock: () => set({ home: true, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      lock: () => set({ home: true, missionOpen: false, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       effects: true,
       alertSound: 'chime',
+      mission: true,
+      missionSide: 'right',
+      missionAt: 0.4,
+      missionOpen: false,
       heroFill: HERO_DEFAULT,
       heroDir: 'diag',
       heroCustom: [],
@@ -214,8 +224,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ effects, alertSound, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
-        ({ effects, alertSound, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
+      partialize: ({ effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
+        ({ effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
     }),
   ),
 );

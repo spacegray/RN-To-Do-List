@@ -6,3 +6,5 @@ export function play(_effect: Effect) {}
 /** True when the alert was dealt with here, so a notification shouldn't make a sound of its own. */
 export function ring(_as?: AlertSound): boolean { return false; }
 export function quiet(_on: boolean) {}
+export function soundCheck(_on: boolean) {}
+export function level() { return 0; }

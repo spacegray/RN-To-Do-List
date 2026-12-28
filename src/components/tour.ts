@@ -42,8 +42,13 @@ export const tourSteps: Record<Tab | 'global', TourStep[]> = {
     },
     {
       target: 'theme', title: 'Sounds',
-      body: 'Finishing a task, adding one and calculator keys make small sounds, and reminders ring. Open Site Themes to pick the alert or turn sounds off.',
+      body: 'Finishing a task, adding one and calculator keys make small sounds, and reminders ring. Open Site Themes to pick the alert, run a sound check or turn sounds off.',
       tech: 'Nothing is downloaded: each sound is a few notes (lib/soundNotes.ts, unit tested) played with the Web Audio API.',
+    },
+    {
+      target: 'theme', title: 'Mission Control',
+      body: 'The small glass tab on the side of the screen opens your next task, sound switches and shortcuts. Drag it anywhere: it sticks to the nearer side. To hide it, open Site Themes.',
+      tech: 'The glass is a CSS backdrop filter with a tint over it. Position and drag run on the UI thread, and where it lands is worked out by lib/glance.ts, unit tested.',
     },
   ],
   tasks: [
