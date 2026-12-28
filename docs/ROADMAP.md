@@ -302,6 +302,9 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Feature | Ease | Notes |
 |---|---|---|
+| Travelers, travel details, costs, links and photo places in itineraries; split trip costs into a bill | 🟢 | **Built, not live** (Dec 2026). One photo at the top, one per day, the rest in a gallery. Emails and booking codes stay out of exports |
+| Invite people to view a copy of an itinerary or a bill | 🟡 | Next. A private link to a copy from when it was sent, emailed on request, that can be switched off. Signed-in senders only, with a daily limit; locked docs can't be shared; booking codes and emails are left out. Needs a database change, an email and a privacy page update |
+| Two or more people editing the same doc | 🔴 | After invites. Edits go box by box, so two people in different boxes don't overwrite each other. The owner gets a protected copy when sharing starts, then regular saved versions with who changed what, and can restore any of them. Supabase Realtime |
 | Shared lists with live updates | 🟡 | Plus; Supabase Realtime |
 | Share sheet (Messages, Mail, AirDrop), text and email links | 🟢 | |
 | Print, PDF | 🟢 | PDF **built** on the web (Dec 2026): tickable boxes for tasks, formatted notes. Phone apps still need Expo print |
