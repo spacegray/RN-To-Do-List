@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { Bouncy } from './Bouncy';
 import { Bill, Close, Swap } from './Icons';
+import { InviteButton } from './InviteSheet';
 import { PayBox, SplitChips, TaxPlace } from './SplitBill';
 import { linkProps } from './Links';
 import { PhotoRow } from './NotePhotos';
@@ -360,9 +361,10 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
       {beside && sums ? (
         <View style={styles.beside}>
           <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}</View>
-          <View style={{ width: 260 }}><TotalsBox t={sums} />{notes}</View>
+          <View style={{ width: 260 }}><TotalsBox t={sums} />{split && !locked ? <InviteButton note={note} form={form} /> : null}{notes}</View>
         </View>
       ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <>{hostNote}<Travelers form={form} onChange={change} /><Stays form={form} onChange={change} open={staying} onClose={() => setStaying(false)} />{offers}</> : null}
+        {(trip || split) && !locked ? <InviteButton note={note} form={form} /> : null}
         {/* money comes up only once there's a cost to split */}
         {trip && people && costs.length ? (
           <Pressable accessibilityRole="button" onPress={goSplit} style={styles.toBill}><Bill size={18} color={c.ink} /><Text style={[styles.askText, { color: c.ink }]}>Split trip costs</Text></Pressable>

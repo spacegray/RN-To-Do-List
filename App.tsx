@@ -37,6 +37,8 @@ import { ExportSheetHost } from './src/components/ExportSheet';
 import { LockSheetHost } from './src/components/NoteLock';
 import { PhotoViewerHost } from './src/components/NotePhotos';
 import { SplitCostsHost } from './src/components/SplitCosts';
+import { InviteSheetHost } from './src/components/InviteSheet';
+import { GuestPage, useInvitation } from './src/components/GuestPage';
 import { NewNoteHost } from './src/components/NewNote';
 import { CurrencyPickerHost } from './src/components/Currency';
 import './src/store/sync'; // starts background sync when Supabase is configured
@@ -170,6 +172,7 @@ function Shell() {
       <PhotoViewerHost />
       <LockSheetHost />
       <SplitCostsHost />
+      <InviteSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
       <DueSheetHost />
@@ -203,6 +206,7 @@ export default function App() {
   });
   const hydrated = useHydrated();
   const { shown, settled } = useShownLook();
+  const { guest, leave } = useInvitation();
   const [started, setStarted] = useState(false);
   const ready = started || ((fontsLoaded || !!fontError) && hydrated && settled);
   if (ready && !started) setStarted(true); // later look changes don't blank the app while fonts load
@@ -214,7 +218,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <Animated.View entering={FadeIn.duration(300)} style={{ flex: 1 }}>
-          <Shell key={shown} />
+          {guest ? <GuestPage key={guest.token} token={guest.token} stop={guest.stop} leave={leave} /> : <Shell key={shown} />}
         </Animated.View>
       </SafeAreaProvider>
     </GestureHandlerRootView>
