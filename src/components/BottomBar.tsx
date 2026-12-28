@@ -63,7 +63,7 @@ export function BottomBar({ wide }: { wide: boolean }) {
 }
 
 const styles = themed({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 20, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 20, paddingTop: 4, overflow: 'hidden' },
   wide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   tabs: { flex: 1 },
 });

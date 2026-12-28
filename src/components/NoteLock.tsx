@@ -6,7 +6,7 @@ import { Lock } from './Icons';
 import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke, type, PHONE } from '../theme/tokens';
-import { hardShadow, themed } from '../theme/styles';
+import { hardShadow, liftRoom, themed } from '../theme/styles';
 import { cleanCode, MIN_PASSWORD } from '../lib/noteLock';
 import { saveFile } from '../lib/saveFile';
 import { finishReset, lockNote, lockNow, passwordFor, prepare, prepareReset, unlock, useVault } from '../store/vault';
@@ -190,7 +190,7 @@ export function LockedPanel({ id, title }: { id: string; title: string }) {
     setBusy(false);
   };
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
+    <ScrollView style={[{ flex: 1 }, liftRoom.out]} contentContainerStyle={[styles.panel, { paddingHorizontal: 5 }]} keyboardShouldPersistTaps="handled">
       {forgot ? <Recover id={id} onBack={() => setForgot(false)} onDone={() => {}} action="Open my note" /> : (<>
         <View style={[styles.key, { borderColor: c.edge, backgroundColor: c.soft, boxShadow: hardShadow(4, c.edge) }]}><Lock size={36} color={c.onSoft} /></View>
         <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.ink, marginBottom: 4 }]}>{title.trim() || 'This note'} is locked</Text>

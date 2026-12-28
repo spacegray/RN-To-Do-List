@@ -19,6 +19,11 @@ export const themed = ((styles: Sheet) => {
 
 /** A hard offset shadow, for ones drawn in a color from the theme. Ledger has none. */
 export const hardShadow = (by: number, color: string) => (isLedger() ? undefined : `${by}px ${by}px 0px ${color}`);
+/**
+ * Buttons rise 2px and cast a shadow under the mouse. A scrolling (or clipping) box cuts that off when a button sits
+ * right at its edge, so the box reaches out a little (`out`) and pads its contents back into place (`in`).
+ */
+export const liftRoom = StyleSheet.create({ out: { margin: -5 }, in: { padding: 5 } });
 /** The corners of a round button `size` wide; Ledger squares it off. */
 export const round = (size: number) => (isLedger() ? 6 : size / 2);
 /** The full-screen button stays the logo's lime in Playful, whatever colors are picked. */

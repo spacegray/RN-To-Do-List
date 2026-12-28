@@ -13,7 +13,7 @@ import { CalendarIcon, Chevron, Close } from './Icons';
 import { ListDot } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, motion, radius, stroke, type } from '../theme/tokens';
-import { round, themed } from '../theme/styles';
+import { liftRoom, round, themed } from '../theme/styles';
 import { isLedger } from '../theme/look';
 import { useTasks, type Task } from '../store/tasks';
 import { useLists, selectCurrent } from '../store/lists';
@@ -185,7 +185,7 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
       {folded ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<View style={[styles.row, { gap: 6, marginLeft: 'auto' }]}><CalendarSyncButton iconOnly /></View></View> : null}
 
       <View ref={dayArea('view')} collapsable={false} style={{ flex: 1, marginTop: 12 }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+      <ScrollView style={[{ flex: 1 }, liftRoom.out]} contentContainerStyle={[liftRoom.in, { paddingBottom: 12 }]}>
         <LongEvents from={shown[0]} to={addDays(shown[shown.length - 1], 1)} />
         {view === 'month' ? (
           <View>
@@ -364,7 +364,7 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
   ));
   return (
     <View ref={dayArea('week')} collapsable={false} style={{ flexShrink: 1 }}>
-    <ScrollView showsVerticalScrollIndicator={false}>
+    <ScrollView style={liftRoom.out} contentContainerStyle={liftRoom.in} showsVerticalScrollIndicator={false}>
       <CalendarConnect />
       {overdue.length ? (
         <View style={[styles.agendaSlot, { borderWidth: 1.5, borderColor: c.danger }]}>

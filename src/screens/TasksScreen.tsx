@@ -31,7 +31,7 @@ import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
 import { useLook } from '../theme/look';
 import { font, listSwatch, motion, palette, radius, stroke, type } from '../theme/tokens';
-import { brandKey, hardShadow, themed } from '../theme/styles';
+import { liftRoom, brandKey, hardShadow, themed } from '../theme/styles';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { play } from '../lib/sounds';
@@ -923,7 +923,7 @@ function Panes() {
                 <Chevron dir="left" size={14} color={c.ink} />
               </Bouncy>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView style={liftRoom.out} contentContainerStyle={liftRoom.in} showsVerticalScrollIndicator={false}>
               <ShelfBody />
               <MiniCalendar />
             </ScrollView>

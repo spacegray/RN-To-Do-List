@@ -116,7 +116,7 @@ export function NotesScreen() {
           </View>
 
           {/* folders: they scroll sideways when they don't fit */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6, padding: 5 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
             {[['', 'All'] as const, ...FOLDERS].map(([id, name]) => {
               const on = folder === id;
               const n = id ? counts[id] ?? 0 : notes.length;
@@ -154,7 +154,7 @@ const styles = themed({
   search: { flex: 1, minWidth: 0, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   newBtn: { height: 48, paddingHorizontal: 18, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   newText: { fontFamily: font.black, fontSize: 15 },
-  folders: { flexGrow: 0, marginBottom: 14, marginRight: -20 },
+  folders: { flexGrow: 0, margin: -5, marginBottom: 9, marginRight: -20 },
   folder: { minHeight: 44, justifyContent: 'center', borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12 },
   folderText: { fontFamily: font.bold, fontSize: 14, lineHeight: 19 },
   card: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginBottom: 12 },

@@ -223,7 +223,7 @@ export function NoteEditor({ id }: { id: string }) {
           />}
 
           {shut || full || (phone && !remind) ? null : <View style={[styles.reminders, { borderColor: c.rule }]}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips} accessibilityLabel="Reminder">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginVertical: -5 }} contentContainerStyle={styles.chips} accessibilityLabel="Reminder">
               {note.reminder ? (
                 <Bouncy onPress={() => setReminder(id, null)} accessibilityRole="button" accessibilityLabel={`Reminder ${formatDue(note.reminder)}. Clear it`}
                   style={[styles.chip, { borderColor: c.edge, backgroundColor: c.lime }]}>
@@ -267,7 +267,7 @@ const styles = themed({
   calcHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   calcLine: { fontFamily: font.mono, fontSize: 14, lineHeight: 22 },
   reminders: { borderTopWidth: 1.5, marginHorizontal: -18, paddingTop: 8 },
-  chips: { gap: 8, paddingHorizontal: 18, alignItems: 'center' },
+  chips: { gap: 8, paddingHorizontal: 18, paddingVertical: 5, alignItems: 'center' },
   chip: { minHeight: 44, paddingHorizontal: 14, borderWidth: stroke, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6 },
   bell: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
 });

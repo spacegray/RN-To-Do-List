@@ -5,7 +5,7 @@ import { Close, Swap } from './Icons';
 import { PayBox, SplitChips, TaxPlace } from './SplitBill';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
-import { themed } from '../theme/styles';
+import { liftRoom, themed } from '../theme/styles';
 import {
   addDay, addLine, flipSplit, insertDay, insertLine, isBad, lineCount, MAX_LINES, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
@@ -241,7 +241,7 @@ export function NoteFormBody({ form, photos, onChange, phone, beside }: {
   </>);
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={[{ flex: 1 }, liftRoom.out]} contentContainerStyle={[liftRoom.in, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
       {photos}
       {beside && sums ? (
         <View style={styles.beside}>

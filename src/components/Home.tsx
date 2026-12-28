@@ -15,7 +15,7 @@ import { useNotes } from '../store/notes';
 import { useTasks } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { isLedger } from '../theme/look';
-import { themed } from '../theme/styles';
+import { liftRoom, themed } from '../theme/styles';
 import { font, PHONE, radius, stroke, type } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
@@ -100,7 +100,7 @@ export function Home() {
       <Header label={date} />
       {wide ? (
         <View style={styles.panes}>
-          {pane('Your shelf', 'left', <ScrollView showsVerticalScrollIndicator={false}><ShelfBody onPicked={openTasks} /></ScrollView>)}
+          {pane('Your shelf', 'left', <ScrollView style={liftRoom.out} contentContainerStyle={liftRoom.in} showsVerticalScrollIndicator={false}><ShelfBody onPicked={openTasks} /></ScrollView>)}
           {middle}
           {pane('Your week', 'right', <WeekAgenda onOpen={openTask} />)}
         </View>

@@ -9,7 +9,7 @@ import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, radius, line, stroke, type } from '../theme/tokens';
-import { themed } from '../theme/styles';
+import { liftRoom, themed } from '../theme/styles';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
 import { dropTarget, useDrag } from './drag';
 import { useTasks } from '../store/tasks';
@@ -335,7 +335,7 @@ export function SheetFrame({ onClose, title, children, wide, tall, footer, page 
               <Close size={16} color={c.ink} />
             </Bouncy>
           </View>
-          <ScrollView key={page} style={{ maxHeight: tall ? undefined : 560, flexShrink: 1 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <ScrollView key={page} style={[liftRoom.out, { maxHeight: tall ? undefined : 570, flexShrink: 1 }]} contentContainerStyle={liftRoom.in} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           {footer}
         </Animated.View>
       </KeyboardAvoidingView>
