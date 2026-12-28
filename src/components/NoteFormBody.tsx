@@ -339,7 +339,8 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
           <View style={{ width: 260 }}><TotalsBox t={sums} />{notes}</View>
         </View>
       ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <Travelers form={form} onChange={change} /> : null}
-        {trip && people ? (
+        {/* money comes up only once there's a cost to split */}
+        {trip && people && costs.length ? (
           <Pressable accessibilityRole="button" onPress={goSplit} style={styles.toBill}><Bill size={18} color={c.ink} /><Text style={[styles.askText, { color: c.ink }]}>Split trip costs</Text></Pressable>
         ) : null}
         {warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}{notes}</>}

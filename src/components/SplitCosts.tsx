@@ -52,7 +52,6 @@ function Sheet({ trip }: { trip: Trip }) {
             placeholder="0" placeholderTextColor={c.muted} style={[styles.amount, { color: c.ink, opacity: x.on ? 1 : 0.45, borderColor: isBad(x.amount) ? c.danger : c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         </View>
       ))}
-      {costs.length ? null : <Text style={[styles.say, { color: c.muted }]}>No costs yet. Tap + Cost under a plan to add one, or start the bill now and type the total there.</Text>}
       <View style={[styles.total, { borderColor: c.edge, backgroundColor: c.card }]}>
         <Text style={[styles.totalText, { color: c.ink, flex: 1 }]}>{bad ? 'Check the amount in red' : who.length > 1 && total ? `About ${money(Math.round(total / who.length))} each` : 'Total'}</Text>
         <Text style={[styles.totalText, { color: c.ink }]}>{money(total)}</Text>
