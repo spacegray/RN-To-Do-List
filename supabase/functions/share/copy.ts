@@ -2,8 +2,8 @@
  * What an invited person gets: a copy of an itinerary or a split bill, without anyone's email or booking code. The app
  * makes it and the server checks it again before keeping it. No imports, so both can use this file.
  */
-export type CopyPlan = { id: string; time: string; plan: string; note: string; cost: string; link: string };
-export type CopyStay = { id: string; name: string; type: string; address: string; link: string; image: string; at: [number, number] | null; near: boolean };
+export type CopyPlan = { id: string; time: string; plan: string; note: string; cost: string; link: string; page: string; image: string };
+export type CopyStay = { id: string; name: string; type: string; address: string; link: string; image: string; at: [number, number] | null; near: boolean; photo: string };
 export type CopyBill = { rows: { name: string; pays: string }[]; sums: [string, string][]; way: string; to: string; link: string };
 export type Copy = {
   v: 1; kind: 'trip' | 'bill'; title: string; host: string; where: string; dates: string; say: string;
@@ -27,6 +27,7 @@ export const webLink = (v: unknown, max = 1000): string => {
   if (typeof v !== 'string' || v.length > max) return '';
   try { const u = new URL(v); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; } catch { return ''; }
 };
+const picture = (v: unknown) => { const u = webLink(v); return u.startsWith('https:') ? u : ''; };
 const photo = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v : '');
 export const isSpot = (v: unknown): v is string => typeof v === 'string' && /^(all|say|d\d{1,3}|[ps]-[a-z0-9-]{1,40})$/.test(v);
 
@@ -42,12 +43,11 @@ export function readCopy(raw: unknown): Copy | null {
     stays: list(r.stays, 8).map(rec).map((x) => {
       const at = list(x.at, 2);
       const ok = at.length === 2 && at.every((n) => typeof n === 'number' && Number.isFinite(n)) && Math.abs(at[0] as number) <= 85 && Math.abs(at[1] as number) <= 180;
-      const image = webLink(x.image);
-      return { id: isSpot(x.id) ? x.id : 's-0', name: words(x.name, 120), type: words(x.type, 30), address: words(x.address, 200), link: webLink(x.link), image: image.startsWith('https:') ? image : '', at: ok ? (at as [number, number]) : null, near: !!x.near };
+      return { id: isSpot(x.id) ? x.id : 's-0', name: words(x.name, 120), type: words(x.type, 30), address: words(x.address, 200), link: webLink(x.link), image: picture(x.image), at: ok ? (at as [number, number]) : null, near: !!x.near, photo: photo(x.photo) };
     }),
     days: list(r.days, 100).map(rec).map((d) => ({
       photo: photo(d.photo),
-      plans: list(d.plans, 100).map(rec).filter(() => room-- > 0).map((x) => ({ id: isSpot(x.id) ? x.id : 'p-0', time: words(x.time, 60), plan: words(x.plan, 200), note: words(x.note, 200), cost: words(x.cost, 24), link: webLink(x.link) })),
+      plans: list(d.plans, 100).map(rec).filter(() => room-- > 0).map((x) => ({ id: isSpot(x.id) ? x.id : 'p-0', time: words(x.time, 60), plan: words(x.plan, 200), note: words(x.note, 200), cost: words(x.cost, 24), link: webLink(x.link), page: words(x.page, 120), image: picture(x.image) })),
     })),
     total: words(r.total, 24), photo: photo(r.photo), gallery: list(r.gallery, 10).map(photo).filter(Boolean),
     bill: trip ? null : {
@@ -58,7 +58,7 @@ export function readCopy(raw: unknown): Copy | null {
   };
 }
 /** Every photo in a copy, for making links to them. */
-export const photosIn = (c: Copy): string[] => [...new Set([c.photo, ...c.days.map((d) => d.photo), ...c.gallery].filter(Boolean))];
+export const photosIn = (c: Copy): string[] => [...new Set([c.photo, ...c.stays.map((s) => s.photo), ...c.days.map((d) => d.photo), ...c.gallery].filter(Boolean))];
 
 const EMAIL = /^[^\s@,;<>"]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 export const isEmail = (v: unknown): v is string => typeof v === 'string' && v.length <= 120 && EMAIL.test(v);

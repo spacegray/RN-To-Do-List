@@ -114,8 +114,9 @@ export function GuestPage({ token, stop, leave }: { token: string; stop: boolean
         {head('Where to stay')}
         {copy.stays.map((s, i) => (
           <View key={s.id} style={[{ gap: 8 }, i > 0 && { borderTopWidth: 1, borderColor: c.rule, paddingTop: 12 }]}>
+            {picture(s.photo, s.name)}
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <StayPicture url={s.image} />
+              {doc.links[s.photo] ? null : <StayPicture url={s.image} />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.bold, { color: c.ink }]}>{s.name}</Text>
                 {s.address ? <Text style={[styles.say, { color: c.muted }]}>{s.address}</Text> : null}
@@ -146,14 +147,14 @@ export function GuestPage({ token, stop, leave }: { token: string; stop: boolean
                 </View>
                 {p.cost ? <Text style={[styles.bold, { color: c.ink }]}>{p.cost}</Text> : null}
               </View>
-              {p.link ? link(p.link, siteName(p.link), `Open ${siteName(p.link)}`) : null}
+              {p.link ? <View style={{ flexDirection: 'row', gap: 10, marginTop: p.image ? 8 : 0 }}><StayPicture url={p.image} /><View style={{ flex: 1, minWidth: 0 }}>{p.page && p.page !== name ? <Text style={[styles.say, { color: c.ink }]}>{p.page}</Text> : null}{link(p.link, siteName(p.link), `Open ${p.page || name} on ${siteName(p.link)}`)}</View></View> : null}
               {thread(p.id, name)}
             </View>
           );
         })}
         <View style={{ borderTopWidth: 1, borderColor: c.rule, marginTop: 2 }}>{thread(`d${g}`, `Day ${g + 1}`)}</View>
       </>) : null))}
-      {copy.total ? <Text style={[styles.bold, { color: c.ink, marginBottom: 14 }]}>{`Costs so far: ${copy.total}`}</Text> : null}
+      {copy.total ? <Text style={[styles.bold, { color: c.ink, marginBottom: 14 }]}>{`Trip total: ${copy.total}`}</Text> : null}
       {copy.gallery.length ? <View style={styles.gallery}>{copy.gallery.map((id, i) => <View key={id} style={{ width: '48%' }}>{picture(id, `Photo ${i + 1}`, 1.2)}</View>)}</View> : null}
       {card('all', <>{head(copy.kind === 'trip' ? 'The whole trip' : 'Questions about the bill?')}{thread('all', copy.kind === 'trip' ? 'the whole trip' : 'the bill')}</>)}
       <Text style={[styles.say, { color: c.muted }]}>{`This is ${host}'s plan as of ${new Date(doc.updatedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. Your link is just for you: ${host} and everyone invited can see your name and what you write here.`}</Text>

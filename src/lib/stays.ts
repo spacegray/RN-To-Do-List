@@ -71,28 +71,90 @@ export function parseStay(typed: string): Stay | null {
 
 export const stayName = (s: Stay) => s.n.trim() || s.a.trim().split(',')[0] || companyOf(s.l) || s.t;
 
-/** What to ask the map for, the most exact first. `where` is the trip's own "Where", which tells two towns of one name apart. */
-export function mapQueries(s: Stay, where: string): { q: string; near: boolean }[] {
-  const at = where.trim();
-  const plus = (x: string) => (at && !x.toLowerCase().includes(at.toLowerCase()) ? `${x}, ${at}` : x);
-  const out: { q: string; near: boolean }[] = [];
-  const add = (q: string, near: boolean) => { const v = tidy(q).slice(0, 200); if (v.length > 2 && !out.some((x) => x.q === v)) out.push({ q: v, near }); };
+/** One question for the map. `near`: it can only find the area. `like`: a list of places, to pick the closest name from. */
+export type Query = { q: string; near: boolean; like?: string };
+const LISTS: Partial<Record<StayType, string>> = { Hotel: 'hotel', 'Inn or B&B': 'hotel', 'Place to stay': 'hotel', Hostel: 'hostel', Campground: 'camp site' };
+// "Pavilion Hotel Avalon CA", typed without a comma
+const RUN_ON = /^(\S.*?\s(?:hotel|motel|inn|lodge|resort|hostel|campground))\s+((?!(?:and|by|at|in|near|on|of|the|express|suites?|club|spa|collection|residences?)\b)[a-z].{2,})$/i;
+
+/** What to ask, the most exact first. `where` is the trip's own "Where", which tells two towns of one name apart. */
+export function mapQueries(s: Stay, where: string): Query[] {
+  const trip = where.trim();
+  const plus = (x: string) => (trip && !x.toLowerCase().includes(trip.toLowerCase()) ? `${x}, ${trip}` : x);
+  const out: Query[] = [];
+  const add = (q: string, near: boolean, like?: string) => { const v = tidy(q).slice(0, 200); if (v.length > 2 && !out.some((x) => x.q === v)) out.push({ q: v, near, ...(like ? { like } : null) }); };
+  const run = s.a ? null : RUN_ON.exec(s.n);
+  const [n, a] = run ? [run[1], run[2]] : [s.n === companyOf(s.l) ? '' : s.n, s.a];
+  const area = /\b(?:in|at|near|by)\s+(.{3,})$/i.exec(n)?.[1];
   // a street number makes an address exact; "Avalon, CA" is only the area
-  if (s.a) { const exact = /\d/.test(s.a.split(',')[0]); add(s.a, !exact); add(plus(s.a), !exact); if (s.n) add(`${s.n}, ${s.a}`, false); }
-  const area = /\b(?:in|at|near|by)\s+(.{3,})$/i.exec(s.n)?.[1];
+  const exact = /\d/.test(a.split(',')[0]);
+  if (exact) { add(a, false); add(plus(a), false); }
+  if (n && !(area && !a)) {
+    const around = a || trip;
+    add(around ? `${n}, ${around}` : n, false);
+    // spelled another way on the map: look through the places there
+    const list = LISTS[s.t];
+    const town = exact ? tidy(a.slice(a.indexOf(',') + 1)) : around;
+    if (list && town && !(exact && !a.includes(','))) add(`${list} in ${town}`, false, n);
+  }
   if (area) { add(plus(area), true); add(area, true); }
-  else if (s.n && s.n !== companyOf(s.l)) add(plus(s.n), false);
-  return out.slice(0, 3);
+  if (a && !exact) { add(a, true); add(plus(a), true); }
+  return out.slice(0, 5);
 }
-export const mapUrl = (q: string) => `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: 'jsonv2', limit: '1', 'accept-language': 'en' })}`;
+export const mapUrl = ({ q, like }: Query) => `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: 'jsonv2', limit: like ? '40' : '1', addressdetails: '1', 'accept-language': 'en' })}`;
+
+const COMMON = /\b(the|a|an|and|hotels?|motel|inn|resort|lodge|spa|suites?|hostel|campground|camp|site)\b/g;
+const core = (s: string) => { const v = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' '); return (v.replace(COMMON, ' ').trim() || v.trim()).split(/\s+/); };
+function apart(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/** How alike two names are, 0 to 1: "Pavilion Hotel" and "The Pavillion" are close. */
+export function alike(want: string, got: string): number {
+  const [w, g] = [core(want), core(got)];
+  if (!w[0] || !g[0]) return 0;
+  const near = (x: string, y: string) => 1 - apart(x, y) / Math.max(x.length, y.length);
+  const words = w.reduce((s, x) => s + Math.max(...g.map((y) => near(x, y))), 0) / w.length;
+  // words the other name has and this one doesn't count against it a little
+  return Math.max(near(w.join(''), g.join('')), words - 0.06 * Math.max(0, g.length - w.length));
+}
 
 const OSM: Record<string, StayType> = { hotel: 'Hotel', motel: 'Hotel', guest_house: 'Inn or B&B', hostel: 'Hostel', camp_site: 'Campground', caravan_site: 'Campground', apartment: 'Apartment', apartments: 'Apartment', chalet: 'Cabin', cabin: 'Cabin', house: 'House', detached: 'House', houseboat: 'Boat' };
-/** OpenStreetMap's best answer. `near` when it found a town or a region, not a building. */
-export function readSpot(raw: unknown): { p: [number, number]; t: StayType | null; near: boolean } | null {
-  const r = (Array.isArray(raw) ? raw[0] : null) as Record<string, unknown> | null;
-  const [lat, lng] = [Number(r?.lat), Number(r?.lon)];
-  if (!r || r.lat == null || r.lon == null || !(Math.abs(lat) <= 85) || !(Math.abs(lng) <= 180)) return null;
-  return { p: [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5], t: OSM[String(r.type)] ?? null, near: r.category === 'place' && r.type !== 'house' || r.category === 'boundary' || r.category === 'natural' };
+const field = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** "513 Crescent Avenue, Avalon, CA 90704", when the map knows the street. */
+function addressOf(raw: unknown): string {
+  const a = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (!field(a.road)) return '';
+  const state = /^US-([A-Z]{2})$/.exec(field(a['ISO3166-2-lvl4']))?.[1] ?? '';
+  const town = field(a.city) || field(a.town) || field(a.village) || field(a.hamlet) || field(a.county);
+  return clean([[field(a.house_number), field(a.road)].filter(Boolean).join(' '), town, state ? `${state} ${field(a.postcode)}`.trim() : field(a.country)].filter(Boolean).join(', '), MAX.a);
+}
+export type Spot = { p: [number, number]; t: StayType | null; near: boolean; a: string };
+/** OpenStreetMap's best answer, or with `like` the one whose name is closest. `near` when it found a town or a region, not a building. */
+export function readSpot(raw: unknown, like?: string): Spot | null {
+  const list = (Array.isArray(raw) ? raw : []) as Record<string, unknown>[];
+  const at = (r: Record<string, unknown> | undefined): [number, number] | null => {
+    const [lat, lng] = [Number(r?.lat), Number(r?.lon)];
+    return !r || r.lat == null || r.lon == null || !(Math.abs(lat) <= 85) || !(Math.abs(lng) <= 180) ? null : [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5];
+  };
+  let r = list[0];
+  if (like) {
+    // the list can wander to a town of the same name far away
+    const home = at(list[0]);
+    const best = list.filter((x) => { const p = at(x); return p && home && Math.abs(p[0] - home[0]) < 1 && Math.abs(p[1] - home[1]) < 1; })
+      .map((x) => ({ x, how: alike(like, field(x.name)) })).sort((a, b) => b.how - a.how)[0];
+    if (!best || best.how < 0.75) return null;
+    r = best.x;
+  }
+  const p = at(r);
+  if (!p) return null;
+  const near = (r.category === 'place' && r.type !== 'house') || r.category === 'boundary' || r.category === 'natural';
+  return { p, t: OSM[String(r.type)] ?? null, near, a: near ? '' : addressOf(r.address) };
 }
 
 /** The map pictures that fill a box of this size with the place in the middle. */

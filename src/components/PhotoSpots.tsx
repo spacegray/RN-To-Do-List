@@ -17,7 +17,7 @@ import { useUI } from '../store/ui';
  */
 
 export type Places = { note: string; photos: Photo[] | null | undefined; spots: Spot[] };
-export const spotName = (s: Spot) => (s === 'top' ? 'the top' : s === 'people' ? 'the people section' : s === 'g' ? 'the gallery' : `day ${Number(s.slice(1)) + 1}`);
+export const spotName = (s: Spot) => (s === 'top' ? 'the top' : s === 'people' ? 'the people section' : s === 'g' ? 'the gallery' : s[0] === 's' ? `place to stay ${Number(s.slice(1)) + 1}` : `day ${Number(s.slice(1)) + 1}`);
 
 /** The photo being dragged; a drag stays within its note. */
 let dragging: { note: string; id: string } | null = null;

@@ -20,20 +20,34 @@ async function ask(url: string): Promise<unknown> {
 
 /** The place with its pin, or without one when the map doesn't know it. */
 export async function findStay(s: Stay, where: string): Promise<Stay> {
-  for (const { q, near } of mapQueries(s, where)) {
-    const spot = readSpot(await ask(mapUrl(q)));
-    if (spot) return { ...s, p: spot.p, near: near || spot.near, t: s.t === 'Place to stay' && spot.t && !near ? spot.t : s.t };
+  for (const q of mapQueries(s, where)) {
+    const spot = readSpot(await ask(mapUrl(q)), q.like);
+    if (!spot || (spot.near && !q.near)) continue;
+    const near = q.near || spot.near;
+    // the street, when only the town was typed
+    const a = !near && spot.a && !/\d/.test(s.a.split(',')[0]) ? spot.a : s.a;
+    return { ...s, a, p: spot.p, near, t: s.t === 'Place to stay' && spot.t && !near ? spot.t : s.t };
   }
   return { ...s, p: null, near: false };
 }
 
-/** What a booking page says about itself. Our server reads it, since a browser may not. Unchanged when it can't. */
-export async function readBooking(s: Stay): Promise<Stay> {
-  if (!s.l || !supabase || !useAuth.getState().session) return s;
-  const { data, error } = await supabase.functions.invoke('share', { body: { do: 'look', url: s.l } });
-  if (error || !data) return s;
-  const d = data as { name?: string; address?: string; image?: string; at?: [number, number] | null };
-  const n = clean(d.name ?? '', 120) || s.n;
-  const t = typeOf(n);
-  return { ...s, n, a: s.a || clean(d.address ?? '', 200), i: isPicture(d.image ?? '') ? d.image! : '', t: t === 'Place to stay' ? s.t : t, p: d.at ?? s.p, near: false };
+export type Page = { name: string; address: string; image: string; at: [number, number] | null };
+/** What a page says about itself. Our server reads it, since a browser may not. Null when the site won't say. */
+export async function readLink(url: string): Promise<Page | null> {
+  if (!supabase || !useAuth.getState().session) return null;
+  const { data, error } = await supabase.functions.invoke('share', { body: { do: 'look', url } });
+  if (error) return null;
+  const d = (data ?? {}) as Partial<Page>;
+  const name = clean(d.name ?? '', 120);
+  return name ? { name, address: clean(d.address ?? '', 200), image: isPicture(d.image ?? '') ? d.image! : '', at: d.at ?? null } : null;
+}
+/** Why a link has only its name: said once, after trying. */
+export const noDetails = () => (!useAuth.getState().session ? 'Sign in to add the name and photo from a link.' : "That site doesn't share its details, so add the name yourself.");
+
+/** A place with what its booking page says. Null when the page says nothing. */
+export async function readBooking(s: Stay): Promise<Stay | null> {
+  const d = s.l ? await readLink(s.l) : null;
+  if (!d) return null;
+  const t = typeOf(d.name);
+  return { ...s, n: d.name, a: s.a || d.address, i: d.image, t: s.t !== 'Place to stay' || t === 'Place to stay' ? s.t : t, p: d.at ?? s.p, near: d.at ? false : s.near };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { directions, mapQueries, nameInLink, parseStay, readSpot, readStays, stayLines, tiles, typeOf } from '../src/lib/stays.ts';
-import { newForm, readForm, setAbout, setSay, setStays, withText } from '../src/lib/noteForm.ts';
+import { alike, directions, mapQueries, nameInLink, parseStay, readSpot, readStays, stayLines, tiles, typeOf } from '../src/lib/stays.ts';
+import { costSum, newForm, PLAN, readForm, seenOf, setAbout, setCell, setNoSum, setSay, setSeen, setStays, tripTotal, withText } from '../src/lib/noteForm.ts';
 import { shelfDocs, tripDates, untilTrip } from '../src/lib/tripDates.ts';
 
 test('a hotel with its address is taken apart', () => {
@@ -26,7 +26,7 @@ test('booking links give a name when they have one', () => {
   assert.equal(parseStay('  , '), null);
 });
 test('the map answer, and the pictures around it', () => {
-  assert.deepEqual(readSpot([{ lat: '33.3428', lon: '-118.3273', category: 'tourism', type: 'hotel' }]), { p: [33.3428, -118.3273], t: 'Hotel', near: false });
+  assert.deepEqual(readSpot([{ lat: '33.3428', lon: '-118.3273', category: 'tourism', type: 'hotel' }]), { p: [33.3428, -118.3273], t: 'Hotel', near: false, a: '' });
   assert.equal(readSpot([{ lat: '33.4', lon: '-118.5', category: 'place', type: 'village' }])!.near, true);
   assert.equal(readSpot([]), null);
   assert.equal(readSpot([{ lat: null, lon: null }]), null);
@@ -71,4 +71,32 @@ test('the shelf shows trips to come first, then other docs', () => {
   assert.deepEqual(recent.map((x) => x.doc.id), ['bill', 'old']);
   assert.equal(untilTrip({ start: day(2027, 1, 2), end: day(2027, 1, 4) }, now), 'In 5 days');
   assert.equal(untilTrip({ start: day(2026, 12, 27), end: day(2026, 12, 30) }, now), 'Now');
+});
+
+test('a hotel is found by its name and town, however it is spelled', () => {
+  const asks = (x: string, where = '') => mapQueries(parseStay(x)!, where).map((q) => [q.q, q.near, q.like ?? '']);
+  assert.deepEqual(asks('Pavillion Hotel, Avalon, CA').slice(0, 3), [['Pavillion Hotel, Avalon, CA', false, ''], ['hotel in Avalon, CA', false, 'Pavillion Hotel'], ['Avalon, CA', true, '']]);
+  assert.deepEqual(asks('Pavilion Hotel Avalon CA')[1], ['hotel in Avalon CA', false, 'Pavilion Hotel']);
+  assert.deepEqual(asks('Pavilion Hotel', 'Avalon')[1], ['hotel in Avalon', false, 'Pavilion Hotel']);
+  assert.deepEqual(asks('Holiday Inn Express', 'Avalon')[0], ['Holiday Inn Express, Avalon', false, '']);
+  for (const [a, b] of [['Pavilion Hotel', 'Pavillon Hotel'], ['Pavillion', 'The Pavilion Hotel'], ['Hotel St Lauren', 'Hotel St. Lauren'], ['Glenmore Hotel', 'Glenmore Plaza Hotel']]) assert.ok(alike(a, b) >= 0.75, `${a} / ${b}`);
+  for (const [a, b] of [['Pavilion Hotel', 'Avalon Hotel'], ['Pavilion Hotel', 'Hotel Metropole'], ['Blue Door Inn', 'Seaport Village Inn']]) assert.ok(alike(a, b) < 0.75, `${a} / ${b}`);
+  const at = (name: string, lat: string, more = {}) => ({ name, lat, lon: '-118.3', category: 'tourism', type: 'hotel', ...more });
+  const found = readSpot([at('Hotel Atwater', '33.34'), at('Pavillon Hotel', '33.35', { address: { house_number: '513', road: 'Crescent Avenue', town: 'Avalon', 'ISO3166-2-lvl4': 'US-CA', postcode: '90704' } }), at('Pavilion Hotel', '52.1')], 'Pavilion Hotel')!;
+  assert.deepEqual([found.p[0], found.a], [33.35, '513 Crescent Avenue, Avalon, CA 90704']); // not the one far away
+  assert.equal(readSpot([at('Hotel Atwater', '33.34')], 'Pavilion Hotel'), null);
+});
+test('costs stay on their plans, and only ticked ones are in the total', () => {
+  let f = newForm('itinerary').form!;
+  f = { ...f, g: [[['', 'Ferry', '', '60', 'https://example.com/ferry', ''], ['', 'Dinner', '', '40', '', '']]] };
+  assert.equal(tripTotal(f), '$100');
+  f = setCell(f, 0, 1, PLAN.out, 'x');
+  assert.deepEqual([costSum(f), f.g[0][1][PLAN.cost]], [6000, '40']);
+  f = setSeen(f, { l: 'https://example.com/ferry', n: 'Ferry times', i: 'https://example.com/a.jpg' });
+  const saved = withText(setNoSum(f, true));
+  assert.ok(!saved.body.includes('Trip total')); assert.match(saved.body, /Dinner, \$40/);
+  const back = readForm(JSON.parse(JSON.stringify(saved.form)), saved.body)!;
+  assert.deepEqual([tripTotal(back), tripTotal(setNoSum(back, false)), back.g[0][1][PLAN.out], seenOf(back, 'https://example.com/ferry')?.n], ['', '$60', 'x', 'Ferry times']);
+  // a page no plan links to any more is forgotten
+  assert.equal(setSeen(setCell(back, 0, 0, PLAN.link, 'https://example.com/b'), { l: 'https://example.com/b', n: 'B', i: '' }).seen!.length, 1);
 });

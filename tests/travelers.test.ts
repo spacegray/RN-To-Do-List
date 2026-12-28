@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addPerson, alone, going, MAX_PEOPLE, newTravel, readWho, removePerson, setMode, setPerson, setTravel, travelText, whoLines, type Who } from '../src/lib/travelers.ts';
 import { addDay, billFrom, costsOf, costSum, EMAIL, flipSplit, formText, INCLUDED, linkOf, linkTooLong, MAX_LINES, newForm, payers, PLAN, readForm, setCell, setWho, SPLIT, splitHow, TEMPLATES, totals, withText, type NoteForm } from '../src/lib/noteForm.ts';
-import { arrange, movePhoto, photosWithDay, photosWithoutDay, readPhotos, type Photo, type Spot } from '../src/lib/photos.ts';
+import { arrange, movePhoto, photosWith, photosWithout, readPhotos, type Photo, type Spot } from '../src/lib/photos.ts';
 
 const flight = { ...newTravel(), no: '214', way: 'San Diego to San José', at: 'Feb 20, 8:15 am', code: 'QX7PLM' };
 const group = (): Who => setPerson(setPerson(setPerson(addPerson(setMode(alone(), 'group')), 0, 'n', 'Jordan'), 1, 'n', 'Riley'), 1, 'e', 'riley@example.com');
@@ -45,7 +45,7 @@ test('an itinerary with people, costs and links saves and reads back the same', 
   const { form, body } = withText(trip());
   assert.deepEqual(readForm(JSON.parse(JSON.stringify(form)), body), form);
   assert.match(body, /- Park walk, \$30 https:\/\/example\.com\/park\n/);
-  assert.match(body, /Costs so far: \$100\.01$/);
+  assert.match(body, /Trip total: \$100\.01$/);
   assert.equal(readWho({ m: 'nope', p: [] }), null);
   assert.deepEqual(readWho({ m: 'two', p: [{ n: 5, t: { w: 'Rocket' } }] }), { m: 'two', p: [{ n: '', e: '', t: null }, { n: '', e: '', t: null }] });
 });
@@ -112,9 +112,9 @@ test('photos move, and trade places when the spot is taken', () => {
 
 test('photos follow their day when a day is removed and put back', () => {
   const all = [pic(1, 'd0'), pic(2, 'd1'), pic(3, 'd2')];
-  const less = photosWithoutDay(all, 1);
+  const less = photosWithout(all, 'd', 1);
   assert.equal(where(less), '1:d0 2:g 3:d1');
-  assert.deepEqual(photosWithDay(less, 1, id(2)), all);
+  assert.deepEqual(photosWith(less, 'd', 1, id(2)), all);
 });
 
 test('a place is saved with its photo, and a made-up one is not', () => {

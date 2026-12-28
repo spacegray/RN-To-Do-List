@@ -14,7 +14,7 @@ import { US_AVERAGE } from './salesTax.ts';
 import type { FolderId } from './folders.ts';
 import { fingerprint, type FormatLine, type NoteFormat } from './noteFormat.ts';
 import { linksIn } from './links.ts';
-import { readStays, stayLines, type Stay } from './stays.ts';
+import { isPicture, readStays, stayLines, type Stay } from './stays.ts';
 import { clean, going, personName, readWho, whoLines, whole, type Who } from './travelers.ts';
 
 export const KINDS = ['trip', 'basic', 'home', 'split', 'itinerary'] as const;
@@ -22,7 +22,9 @@ export type Kind = (typeof KINDS)[number];
 /** A line of boxes. A tick box holds 'x' or nothing. */
 export type Row = string[];
 /** `a`: the boxes at the top. `g`: groups of lines, one per day for an itinerary and just one otherwise. */
-export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who; /** its places to stay */ stay?: Stay[]; /** the host's note to the group */ say?: string };
+export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who; /** its places to stay */ stay?: Stay[]; /** the host's note to the group */ say?: string; /** what the pages behind its links are called */ seen?: Seen[]; /** the trip total isn't shown */ nosum?: true };
+/** A link's page: its name and picture. */
+export type Seen = { l: string; n: string; i: string };
 
 type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean; /** the most characters it takes */ max?: number };
 export type Column = Box & { check?: boolean };
@@ -65,8 +67,8 @@ export const TEMPLATES: Record<Kind, Template> = {
     name: 'Trip itinerary', say: 'Each day, hour by hour', folder: 'travel', title: () => 'Trip itinerary',
     about: [{ label: 'Where' }, { label: 'Dates' }],
     // in the order of PLAN
-    cols: [{ label: 'Time', max: 60 }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }, { label: 'Cost', money: true, hidden: true, max: 20 }, { label: 'Link', hidden: true, max: 380 }],
-    start: [['', '', '', '', '']], line: 'a plan',
+    cols: [{ label: 'Time', max: 60 }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }, { label: 'Cost', money: true, hidden: true, max: 20 }, { label: 'Link', hidden: true, max: 380 }, { label: 'Left out of the total', check: true, hidden: true }],
+    start: [['', '', '', '', '', '']], line: 'a plan',
   },
 };
 
@@ -75,7 +77,7 @@ export const SPLIT = { total: 0, tax: 1, tip: 2, how: 3, place: 4, pay: 5, to: 6
 /** Where a person's email is in a split bill's line. */
 export const EMAIL = 2;
 /** Where a plan keeps things in its line. */
-export const PLAN = { time: 0, plan: 1, note: 2, cost: 3, link: 4 } as const;
+export const PLAN = { time: 0, plan: 1, note: 2, cost: 3, link: 4, out: 5 } as const;
 /** The tax place when the total has tax in it already. */
 export const INCLUDED = 'included';
 
@@ -267,13 +269,15 @@ export function billShares(f: NoteForm): { name: string; email: string; pays: st
 
 // ---- What a trip costs ---------------------------------------------------------------------------------------------
 
-export type Cost = { /** its day and line, as a key */ id: string; name: string; cents: number };
+export type Cost = { /** its day and line, as a key */ id: string; name: string; cents: number; /** counted in the total */ on: boolean };
 /** The plans with a cost, in order. */
 export const costsOf = (f: NoteForm): Cost[] => (f.k !== 'itinerary' ? [] : f.g.flatMap((rows, g) => rows.flatMap((r, i) => {
   const c = cents(r[PLAN.cost] ?? '');
-  return c > 0 ? [{ id: `${g}.${i}`, name: r[PLAN.plan].trim() || r[PLAN.note].trim() || `Day ${g + 1}`, cents: c }] : [];
+  return c > 0 ? [{ id: `${g}.${i}`, name: r[PLAN.plan].trim() || r[PLAN.note].trim() || `Day ${g + 1}`, cents: c, on: !r[PLAN.out] }] : [];
 })));
-export const costSum = (f: NoteForm) => costsOf(f).reduce((s, c) => s + c.cents, 0);
+export const costSum = (f: NoteForm) => costsOf(f).reduce((s, c) => s + (c.on ? c.cents : 0), 0);
+/** The trip's total as shown, or empty when it's turned off or nothing is in it. */
+export const tripTotal = (f: NoteForm) => (f.nosum || !costsOf(f).some((c) => c.on) ? '' : money(costSum(f)));
 
 /** The people a bill from this trip would start with. */
 export const payers = (f: NoteForm): { name: string; email: string }[] => (f.who ? going(f.who).map((p, i) => ({ name: personName(p, i), email: p.e })) : [{ name: 'Me', email: '' }]);
@@ -331,7 +335,7 @@ export function formText(f: NoteForm): string {
     const lines = filled(f, rows).map((r) => lineText(f, r));
     if (lines.length) blocks.push(f.k === 'itinerary' ? [`Day ${d + 1}`, ...lines] : lines);
   });
-  if (costsOf(f).length) blocks.push([`Costs so far: ${money(costSum(f))}`]);
+  if (tripTotal(f)) blocks.push([`Trip total: ${tripTotal(f)}`]);
   blocks.push(f.notes.trim() ? [f.notes.trim()] : []);
   return blocks.filter((b) => b.length).map((b) => b.join('\n')).join('\n\n');
 }
@@ -356,6 +360,21 @@ export const setCell = (f: NoteForm, g: number, r: number, c: number, v: string)
   ({ ...(f.k === 'split' && c === 1 ? put(f, SPLIT.how, '') : f), g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v, TEMPLATES[f.k].cols[c].max) : x)) : row)) : rows)) });
 export const setWho = (f: NoteForm, who: Who): NoteForm => ({ ...f, who });
 export const setStays = (f: NoteForm, stay: Stay[]): NoteForm => ({ ...f, stay });
+export const setNoSum = (f: NoteForm, off: boolean): NoteForm => { const { nosum: _, ...rest } = f; return off ? { ...rest, nosum: true } : rest; };
+const MAX_SEEN = 60;
+export const seenOf = (f: NoteForm, link: string) => f.seen?.find((x) => x.l === link);
+/** Keeps what a link's page said, and forgets pages no plan links to any more. */
+export const setSeen = (f: NoteForm, s: Seen): NoteForm => {
+  const used = new Set(f.g.flatMap((rows) => rows.map((r) => linkOf(r[PLAN.link] ?? ''))));
+  return { ...f, seen: [...(f.seen ?? []).filter((x) => x.l !== s.l), s].filter((x) => used.has(x.l)).slice(-MAX_SEEN) };
+};
+const readSeen = (raw: unknown): Seen[] => list(raw).slice(0, MAX_SEEN).flatMap((x) => {
+  const r = rec(x);
+  const l = linkOf(String(r?.l ?? ''));
+  const n = clean(String(r?.n ?? ''), 120);
+  const i = String(r?.i ?? '');
+  return l && n ? [{ l, n, i: isPicture(i) ? i : '' }] : [];
+});
 export const MAX_SAY = 600;
 export const setSay = (f: NoteForm, v: string): NoteForm => ({ ...f, say: cleanNotes(v).slice(0, MAX_SAY) });
 /** What a plan's link opens, once it is one. A bare "example.com/menu" counts too. */
@@ -398,7 +417,8 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
   const who = k === 'itinerary' ? readWho(r.who) : null;
   const stay = k === 'itinerary' ? readStays(r.stay) : [];
   const say = k === 'itinerary' && typeof r.say === 'string' ? cleanNotes(r.say).slice(0, MAX_SAY) : '';
-  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null), ...(stay.length ? { stay } : null), ...(say ? { say } : null) };
+  const seen = k === 'itinerary' ? readSeen(r.seen) : [];
+  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null), ...(stay.length ? { stay } : null), ...(say ? { say } : null), ...(seen.length ? { seen } : null), ...(k === 'itinerary' && r.nosum === true ? { nosum: true as const } : null) };
 }
 
 /** A note that is (still) a template sheet: these are what Docs shows. */

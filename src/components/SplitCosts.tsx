@@ -23,7 +23,7 @@ const typed = (cents: number) => (cents % 100 ? (cents / 100).toFixed(2) : Strin
 function Sheet({ trip }: { trip: Trip }) {
   const c = useTheme();
   const [people, setPeople] = useState(() => payers(trip.form).map((p) => ({ ...p, on: true })));
-  const [costs, setCosts] = useState(() => costsOf(trip.form).map((x) => ({ ...x, amount: typed(x.cents), on: true })));
+  const [costs, setCosts] = useState(() => costsOf(trip.form).map((x) => ({ ...x, amount: typed(x.cents) })));
   const chosen = costs.filter((x) => x.on).map((x) => ({ name: x.name, cents: Math.max(0, Math.round((parseAmount(x.amount) ?? 0) * 100)) }));
   const who = people.filter((p) => p.on);
   const total = chosen.reduce((s, x) => s + x.cents, 0);

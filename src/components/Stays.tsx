@@ -3,14 +3,17 @@ import { Image, Platform, Pressable, Text, TextInput, View } from 'react-native'
 import { Bouncy } from './Bouncy';
 import { Close } from './Icons';
 import { linkProps } from './Links';
+import { PhotoSpot, type Places } from './PhotoSpots';
 import { StayMap } from './StayMap';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { siteName } from '../lib/links';
 import { setStays, type NoteForm } from '../lib/noteForm';
+import { arrange, photosWith, photosWithout } from '../lib/photos';
+import { useNotes } from '../store/notes';
 import { directions, mapQueries, MAX_STAYS, parseStay, STAY_TYPES, stayName, tidyStay, type Stay } from '../lib/stays';
-import { findStay, readBooking } from '../store/stays';
+import { findStay, noDetails, readBooking } from '../store/stays';
 import { useUI } from '../store/ui';
 
 /* Where a trip's people sleep: type a place or paste a booking link, and it gets its kind, its name and a small map. */
@@ -34,7 +37,7 @@ function Field({ label, value, onChange, hint, onGo }: { label: string; value: s
   );
 }
 
-export function Stays({ form, onChange, open, onClose }: { form: NoteForm; onChange: (to: (f: NoteForm) => NoteForm) => void; /** the box for a new one, asked for */ open: boolean; onClose: () => void }) {
+export function Stays({ form, onChange, places, open, onClose }: { form: NoteForm; places: Places | null; onChange: (to: (f: NoteForm) => NoteForm) => void; /** the box for a new one, asked for */ open: boolean; onClose: () => void }) {
   const c = useTheme();
   const stays = form.stay ?? [];
   const [typed, setTyped] = useState('');
@@ -53,13 +56,15 @@ export function Stays({ form, onChange, open, onClose }: { form: NoteForm; onCha
     const start = parseStay(typed);
     if (!start) { say(typed.trim() ? "That link is too long to keep. Try the site's Share button for a shorter one." : 'Type a place or paste a booking link first.'); return; }
     setBusy('new');
-    let s = await readBooking(start).catch(() => start);
+    const got = start.l ? await readBooking(start).catch(() => null) : null;
+    let s = got ?? start;
     if (!s.p) s = await findStay(s, where).catch(() => s);
     if (!here.current) return;
     setBusy(null);
     change((all) => (all.length >= MAX_STAYS ? all : [...all, s]));
     setTyped(''); setAdding(false); onClose();
-    if (!s.p) say(mapQueries(s, where).length ? 'Added. The map couldn\'t find it, so try a fuller address.' : 'Added. Type its address to see it on a map.');
+    if (start.l && !got) say(noDetails());
+    else if (!s.p) say(mapQueries(s, where).length ? 'Added. The map couldn\'t find it, so try a fuller address.' : 'Added. Type its address to see it on a map.');
     if (!s.p) { setEditing(stays.length); setKinds(false); }
   };
   const locate = async (i: number) => {
@@ -71,14 +76,31 @@ export function Stays({ form, onChange, open, onClose }: { form: NoteForm; onCha
     if (!found) { say("The map didn't answer. Check your connection and try again."); return; }
     if (!found.p) { say('The map couldn\'t find that. Try a street and town, or just the town.'); return; }
     // typed over or moved meanwhile: leave it alone
-    change((all) => all.map((x) => (x.n === s.n && x.a === s.a && x.l === s.l ? { ...x, p: found.p, near: found.near, t: found.t } : x)));
+    change((all) => all.map((x) => (x.n === s.n && x.a === s.a && x.l === s.l ? { ...x, a: found.a, p: found.p, near: found.near, t: found.t } : x)));
     setEditing(null);
+  };
+  const details = async (i: number) => {
+    const s = stays[i];
+    setBusy(s);
+    const got = await readBooking(s).catch(() => null);
+    const full = got && !got.p ? await findStay(got, where).catch(() => got) : got;
+    if (!here.current) return;
+    setBusy(null);
+    if (!full) { say(noDetails()); return; }
+    change((all) => all.map((x) => (x.l === s.l && x.n === s.n ? full : x)));
   };
   const drop = (i: number) => {
     const s = stays[i];
     setEditing(null);
     change((all) => all.filter((_, n) => n !== i));
-    useUI.getState().showToast({ message: `${stayName(s)} removed`, action: { label: 'Undo', run: () => change((all) => [...all.slice(0, i), s, ...all.slice(i)]) } });
+    // its photo goes to the gallery, and comes back with it
+    const photos = () => (places ? useNotes.getState().notes.find((n) => n.id === places.note)?.photos ?? [] : []);
+    const had = places ? arrange(places.photos, places.spots).find((p) => p.at === `s${i}`)?.id : undefined;
+    if (places && photos().length) useNotes.getState().setPhotos(places.note, photosWithout(arrange(photos(), places.spots), 's', i));
+    useUI.getState().showToast({ message: `${stayName(s)} removed`, action: { label: 'Undo', run: () => {
+      change((all) => [...all.slice(0, i), s, ...all.slice(i)]);
+      if (places && photos().length) useNotes.getState().setPhotos(places.note, photosWith(photos(), 's', i, had));
+    } } });
   };
   const show = open || adding;
   if (!stays.length && !show) return null;
@@ -99,6 +121,7 @@ export function Stays({ form, onChange, open, onClose }: { form: NoteForm; onCha
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${name}`} onPress={() => drop(i)} style={styles.x}><Close size={13} color={c.muted} /></Pressable>
             </View>
+            {places ? <PhotoSpot places={places} spot={`s${i}`} /> : null}
             {s.p ? <StayMap at={s.p} near={s.near} name={name} /> : null}
             {edit ? (
               <View style={{ gap: 6 }}>
@@ -117,6 +140,7 @@ export function Stays({ form, onChange, open, onClose }: { form: NoteForm; onCha
               <View style={styles.links}>
                 {s.p || s.a ? <Text {...linkProps(directions(s))} style={[styles.link, { color: c.ink }]}>Open in Maps</Text> : null}
                 {s.l ? <Text {...linkProps(s.l)} accessibilityLabel={`Open the booking on ${siteName(s.l)}`} style={[styles.link, { color: c.ink }]}>Booking page</Text> : null}
+                {s.l && !s.i ? <Text accessibilityRole="button" aria-disabled={busy === s} onPress={() => { if (!busy) void details(i); }} style={[styles.link, { color: c.ink }]}>{busy === s ? 'Reading the page…' : 'Get details from link'}</Text> : null}
                 <Text accessibilityRole="button" accessibilityLabel={`Edit ${name}`} onPress={() => { setEditing(i); setKinds(false); }} style={[styles.link, { color: c.ink }]}>Edit</Text>
               </View>
             )}

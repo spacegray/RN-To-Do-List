@@ -8,18 +8,19 @@ import { linkProps } from './Links';
 import { PhotoRow } from './NotePhotos';
 import { Gallery, PhotoSpot, type Places } from './PhotoSpots';
 import { splitCosts } from './SplitCosts';
-import { Stays } from './Stays';
-import { Travelers } from './Travelers';
+import { StayPicture, Stays } from './Stays';
+import { Tick, Travelers } from './Travelers';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
 import {
-  addDay, addLine, costsOf, costSum, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, linkOf, linkTooLong, MAX_LINES, MAX_SAY, money, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, setSay, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+  addDay, addLine, costsOf, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, seenOf, setNoSum, setSeen, tripTotal, linkOf, linkTooLong, MAX_LINES, MAX_SAY, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, setSay, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
 import { siteName } from '../lib/links';
-import { arrange, photosWithDay, photosWithoutDay, type Photo, type Spot } from '../lib/photos';
+import { arrange, photosWith, photosWithout, type Photo, type Spot } from '../lib/photos';
 import { useNotes } from '../store/notes';
 import { readTime, suggestTimes } from '../lib/times';
+import { noDetails, readLink } from '../store/stays';
 import { useUI } from '../store/ui';
 
 /* The page of a note made from a template: labeled boxes, with the totals worked out as you type (see lib/noteForm). */
@@ -71,7 +72,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
   const change = (to: (f: NoteForm) => NoteForm) => onChange(to(latest.current));
 
   // an itinerary and a bill have places for photos; the other sheets show them in a row
-  const spots: Spot[] = trip ? ['top', ...form.g.map((_, g): Spot => `d${g}`), 'g'] : ['top', 'people', 'g'];
+  const spots: Spot[] = trip ? ['top', ...(form.stay ?? []).map((_, n): Spot => `s${n}`), ...form.g.map((_, g): Spot => `d${g}`), 'g'] : ['top', 'people', 'g'];
   const places: Places | null = (trip || split) && !locked ? { note, photos, spots } : null;
   const photosNow = () => useNotes.getState().notes.find((n) => n.id === note)?.photos ?? [];
 
@@ -81,6 +82,20 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
   // a place to stay and a note to the group, asked for the same way
   const [staying, setStaying] = useState(false);
   const [telling, setTelling] = useState(false);
+
+  // reading the page behind a plan's link: once by itself, and again when asked
+  const [reading, setReading] = useState<string | null>(null);
+  const tried = useRef(new Set<string>());
+  const readPage = async (typed: string, again = false) => {
+    const link = linkOf(typed);
+    if (!link || reading || seenOf(latest.current, link) || (tried.current.has(link) && !again)) return;
+    tried.current.add(link);
+    setReading(link);
+    const got = await readLink(link).catch(() => null);
+    setReading(null);
+    if (got) change((f) => setSeen(f, { l: link, n: got.name, i: got.image }));
+    else if (again) showToast({ message: noDetails() });
+  };
 
   const boxes = useRef(new Map<string, TextInputInstance>());
   const [goTo, setGoTo] = useState<string | null>(null);
@@ -110,14 +125,14 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
     const rows = form.g[g];
     const had = places ? arrange(photos, spots).find((p) => p.at === `d${g}`)?.id : undefined;
     onChange(removeDay(form, g));
-    if (photos?.length) useNotes.getState().setPhotos(note, photosWithoutDay(arrange(photos, spots), g));
+    if (photos?.length) useNotes.getState().setPhotos(note, photosWithout(arrange(photos, spots), 'd', g));
     setGoTo(null);
     setAsked([]);
     if (had || rows.some((r) => r.some((v) => v.trim()))) showToast({ message: `Day ${g + 1} removed`, action: { label: 'Undo', run: () => {
       const back = insertDay(latest.current, g, rows);
       if (back === latest.current) return;
       onChange(back);
-      if (photosNow().length) useNotes.getState().setPhotos(note, photosWithDay(photosNow(), g, had));
+      if (photosNow().length) useNotes.getState().setPhotos(note, photosWith(photosNow(), 'd', g, had));
     } } });
   };
 
@@ -155,6 +170,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
         value={v}
         onChangeText={(x) => { if (trip && i === PLAN.link && linkTooLong(x)) { showToast({ message: "That link is too long to keep. Try the site's Share button for a shorter one." }); return; } onChange(setCell(form, g, r, i, x)); }}
         onSubmitEditing={() => next(g, r, i)}
+        onBlur={trip && i === PLAN.link ? () => { void readPage(v); } : undefined}
         submitBehavior="submit" returnKeyType="next" autoComplete="off" autoCapitalize={col.money ? undefined : 'none'} autoCorrect={false} spellCheck={false}
         inputMode={col.money ? 'decimal' : plain ? 'email' : 'url'}
         placeholder={hint} placeholderTextColor={c.muted} accessibilityLabel={`${col.label}, ${where(g, r)}`} aria-invalid={wrong}
@@ -166,18 +182,30 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
   const extras = (g: number, r: number) => {
     const shown = (i: number) => !!form.g[g][r][i] || asked.includes(`${g}.${r}.${i}`);
     const ask = (i: number, label: string, name: string) => (
-      <Pressable accessibilityRole="button" accessibilityLabel={`${name} to ${where(g, r)}`} onPress={() => { setAsked((s) => [...s, `${g}.${r}.${i}`]); setGoTo(`${g}.${r}.${i}`); }} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{label}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name} to ${where(g, r)}`} onPress={() => { setAsked((s) => [...s, `${g}.${r}.${i}`]); setGoTo(`${g}.${r}.${i}`); }} style={styles.ask}><View style={[styles.chip, { borderColor: c.edge, backgroundColor: c.card }]}><Text style={[styles.addText, { color: c.ink }]}>{label}</Text></View></Pressable>
     );
     const link = linkOf(form.g[g][r][PLAN.link]);
     const cost = shown(PLAN.cost);
     const url = shown(PLAN.link);
+    const page = link ? seenOf(form, link) : undefined;
+    const counts = !form.g[g][r][PLAN.out];
     return (
       <View style={styles.extras}>
-        {cost ? <View style={styles.extra}><Text style={[styles.label, { color: c.muted }]}>Cost $</Text>{under(g, r, PLAN.cost, '0')}</View> : null}
+        {cost ? <View style={styles.extra}><Text style={[styles.label, { color: c.muted }]}>Cost $</Text>{under(g, r, PLAN.cost, '0')}{form.nosum ? null : <Tick on={counts} label="In total" name={`Count ${form.g[g][r][PLAN.plan].trim() || where(g, r)} in the total`} onPress={() => onChange(setCell(form, g, r, PLAN.out, counts ? 'x' : ''))} />}</View> : null}
         {url ? (
           <View style={[styles.extra, { flexGrow: 1, flexBasis: 200 }]}>
             {under(g, r, PLAN.link, 'Paste a link')}
-            {link ? <Text {...linkProps(link)} accessibilityLabel={`Open ${siteName(link)}`} style={[styles.open, { color: c.onLime, borderColor: c.edge, backgroundColor: c.lime }]}>Open ↗</Text> : null}
+            {link && !page ? <Text {...linkProps(link)} accessibilityLabel={`Open ${siteName(link)}`} style={[styles.open, { color: c.onLime, borderColor: c.edge, backgroundColor: c.lime }]}>Open ↗</Text> : null}
+          </View>
+        ) : null}
+        {link && !page ? <Pressable accessibilityRole="button" onPress={() => { void readPage(link, true); }} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{reading === link ? 'Reading the page…' : 'Get details from link'}</Text></Pressable> : null}
+        {link && page ? (
+          <View style={[styles.page, { borderColor: c.edge, backgroundColor: c.card }]}>
+            <StayPicture key={page.i} url={page.i} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={2} style={[styles.addText, { color: c.ink }]}>{page.n}</Text>
+              <Text {...linkProps(link)} accessibilityLabel={`Open ${page.n} on ${siteName(link)}`} style={[styles.askText, { color: c.ink, paddingVertical: 8 }]}>{siteName(link)} ↗</Text>
+            </View>
           </View>
         ) : null}
         {cost && url ? null : <View style={styles.extra}>{cost ? null : ask(PLAN.cost, '+ Cost', 'Add a cost')}{url ? null : ask(PLAN.link, '+ Link', 'Add a link')}</View>}
@@ -285,6 +313,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
     </View>
   )));
   const costs = costsOf(form);
+  const picked = costs.filter((x) => x.on).length;
   const goSplit = () => splitCosts({ note, title, folder, form });
   const people = form.who && form.who.m !== 'me';
   const table = trip ? (<>
@@ -302,11 +331,14 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
     {full ? null : dashed('+ Add a day', () => { onChange(addDay(form)); setGoTo(`${form.g.length}.0.0`); })}
     {costs.length ? (
       <View style={[styles.costs, { borderColor: c.edge, backgroundColor: c.card }]}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.label, { color: c.muted }]}>Costs so far</Text>
-          <Text style={[styles.dayTitle, { color: c.ink }]}>{money(costSum(form))}</Text>
+        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 130 }}>
+          {form.nosum ? <Text style={[styles.label, { color: c.muted }]}>The trip total is hidden</Text> : (<>
+            <Text style={[styles.label, { color: c.muted }]}>{picked < costs.length ? `Trip total, ${picked} of ${costs.length} costs` : 'Trip total'}</Text>
+            <Text style={[styles.dayTitle, { color: c.ink }]}>{tripTotal(form) || '$0'}</Text>
+          </>)}
+          <Pressable accessibilityRole="button" onPress={() => change((f) => setNoSum(f, !f.nosum))} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{form.nosum ? 'Show the total' : 'Hide the total'}</Text></Pressable>
         </View>
-        <Bouncy accessibilityRole="button" accessibilityLabel="Split these costs" onPress={goSplit} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.lime }]}><Text style={[styles.addText, { color: c.onLime }]}>Split costs</Text></Bouncy>
+        <Bouncy accessibilityRole="button" onPress={goSplit} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.lime }]}><Text style={[styles.addText, { color: c.onLime }]}>{picked && picked < costs.length ? (picked === 1 ? 'Split this cost' : `Split these ${picked}`) : 'Split these costs'}</Text></Bouncy>
       </View>
     ) : null}
   </>) : (<>
@@ -363,7 +395,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
           <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}</View>
           <View style={{ width: 260 }}><TotalsBox t={sums} />{split && !locked ? <InviteButton note={note} form={form} /> : null}{notes}</View>
         </View>
-      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <>{hostNote}<Travelers form={form} onChange={change} /><Stays form={form} onChange={change} open={staying} onClose={() => setStaying(false)} />{offers}</> : null}
+      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <>{hostNote}<Travelers form={form} onChange={change} /><Stays form={form} onChange={change} places={places} open={staying} onClose={() => setStaying(false)} />{offers}</> : null}
         {(trip || split) && !locked ? <InviteButton note={note} form={form} /> : null}
         {/* money comes up only once there's a cost to split */}
         {trip && people && costs.length ? (
@@ -384,6 +416,8 @@ const styles = themed({
   time: { minHeight: minTap, justifyContent: 'center', paddingHorizontal: 9 },
   timeText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
   unseen: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  chip: { minHeight: 34, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center', paddingHorizontal: 13 },
+  page: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, padding: 8 },
   slim: { height: minTap, fontSize: 16 },
   extras: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 5 },
   extra: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
@@ -393,7 +427,7 @@ const styles = themed({
   offers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginTop: -6, marginBottom: 6 },
   say: { borderWidth: stroke, borderRadius: radius.md, padding: 12, marginBottom: 12 },
   toBill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: minTap, marginTop: -6, marginBottom: 8, paddingRight: 12 },
-  costs: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 },
+  costs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 },
   pill: { minHeight: minTap, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   amount: { textAlign: 'right', fontFamily: font.mono },
   notes: { height: 104, paddingTop: 11, paddingBottom: 11, lineHeight: 22, marginTop: 4, textAlignVertical: 'top' },

@@ -3,15 +3,15 @@
 export const FRAMES = [['tape', 'Taped print'], ['round', 'Rounded'], ['full', 'Full width']] as const;
 export type Frame = (typeof FRAMES)[number][0];
 export type Photo = { id: string; /** the picture's size in pixels */ w: number; h: number; frame: Frame; caption?: string; /** where it sits in an itinerary or a split bill (see `arrange`) */ at?: Spot };
-/** The top of the page, the people, a day (d0 is the first) or the gallery at the end. All but the gallery hold one photo. */
-export type Spot = 'top' | 'people' | 'g' | `d${number}`;
+/** The top of the page, the people, a place to stay (s0 is the first), a day (d0) or the gallery at the end. All but the gallery hold one photo. */
+export type Spot = 'top' | 'people' | 'g' | `s${number}` | `d${number}`;
 
 export const MAX_PHOTOS = 10;
 export const MAX_SIDE = 1600;
 export const MAX_CAPTION = 120;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const SPOT = /^(top|people|g|d\d{1,3})$/;
+const SPOT = /^(top|people|g|[sd]\d{1,3})$/;
 const side = (v: unknown) => (typeof v === 'number' && v >= 1 && v <= 10000 ? Math.round(v) : 0);
 
 /** Photos as saved or synced, with anything unreadable left out; null when there are none. */
@@ -79,10 +79,11 @@ export function movePhoto(photos: Photo[] | null | undefined, spots: Spot[], id:
   return arrange(list.map((x) => (x.id === id ? { ...x, at: to } : x.id === other?.id ? { ...x, at: p.at } : x)), spots);
 }
 
-const day = (at: Spot | undefined) => (at && /^d\d+$/.test(at) ? Number(at.slice(1)) : -1);
-/** A day is taken out: its photo goes to the gallery, and later days move up one. */
-export const photosWithoutDay = (photos: Photo[], g: number): Photo[] =>
-  photos.map((p) => (day(p.at) === g ? { ...p, at: 'g' as Spot } : day(p.at) > g ? { ...p, at: `d${day(p.at) - 1}` as Spot } : p));
-/** The day is put back, with the photo it had. */
-export const photosWithDay = (photos: Photo[], g: number, had?: string): Photo[] =>
-  photos.map((p) => (p.id === had ? { ...p, at: `d${g}` as Spot } : day(p.at) >= g ? { ...p, at: `d${day(p.at) + 1}` as Spot } : p));
+type Kind = 'd' | 's';
+const nth = (at: Spot | undefined, k: Kind) => (at?.[0] === k && /^\d+$/.test(at.slice(1)) ? Number(at.slice(1)) : -1);
+/** A day (or a place to stay) is taken out: its photo goes to the gallery, and later ones move up. */
+export const photosWithout = (photos: Photo[], k: Kind, n: number): Photo[] =>
+  photos.map((p) => (nth(p.at, k) === n ? { ...p, at: 'g' as Spot } : nth(p.at, k) > n ? { ...p, at: `${k}${nth(p.at, k) - 1}` as Spot } : p));
+/** It is put back, with the photo it had. */
+export const photosWith = (photos: Photo[], k: Kind, n: number, had?: string): Photo[] =>
+  photos.map((p) => (p.id === had ? { ...p, at: `${k}${n}` as Spot } : nth(p.at, k) >= n ? { ...p, at: `${k}${nth(p.at, k) + 1}` as Spot } : p));
