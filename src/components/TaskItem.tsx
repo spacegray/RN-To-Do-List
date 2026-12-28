@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { sendToStaging } from '../store/social';
 import { Bouncy } from './Bouncy';
 import { AddToGoogle } from './AddToGoogle';
 import { EmailMe } from './EmailMe';
@@ -210,6 +211,11 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                   </Bouncy>
                   <Bouncy accessibilityRole="button" accessibilityLabel={`Delete ${task.title}`} onPress={() => onDelete(task.id)} style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
                     <Text style={[styles.optionText, { color: c.danger }]}>Delete</Text>
+                  </Bouncy>
+                  <Bouncy accessibilityRole="button" accessibilityLabel={`Send ${task.title} to social post staging`}
+                    onPress={() => { save(); sendToStaging([{ id: task.id, title: draft.trim() || task.title }]); }}
+                    style={[styles.option, { borderColor: c.edge, backgroundColor: c.card }]}>
+                    <Text style={[styles.optionText, { color: c.ink }]}>Send to staging</Text>
                   </Bouncy>
                   {task.due && !task.done ? <EmailMe taskId={task.id} /> : null}
                   {task.due && !task.done ? <AddToGoogle id={task.id} title={task.title} due={task.due} /> : null}

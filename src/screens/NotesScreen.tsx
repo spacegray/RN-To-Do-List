@@ -17,12 +17,14 @@ import { themed } from '../theme/styles';
 import { sortedNotes, useNotes, type Note } from '../store/notes';
 import { isSheet, readForm, TEMPLATES } from '../lib/noteForm';
 import { useUI } from '../store/ui';
-import { folderCounts, folderName, FOLDERS } from '../lib/folders';
+import { folderCounts, folderName, FOLDERS, SOCIAL, STAGING } from '../lib/folders';
+import { useTasks } from '../store/tasks';
+import { postId } from '../lib/socialPosts';
 import { formatDue } from '../lib/parseTask';
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; tourRef?: (n: HostInstance | null) => void }) {
+function NoteCard({ note, onOpen, tourRef, planned }: { note: Note; planned?: number | null; onOpen: () => void; tourRef?: (n: HostInstance | null) => void }) {
   const c = useTheme();
   const form = useMemo(() => readForm(note.form, note.body), [note.form, note.body]);
   const when = new Date(note.updatedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -58,6 +60,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
             <Lock size={14} color={c.onSoft} /><Text style={[styles.remText, { color: c.onSoft }]}>Locked</Text>
           </View>
         ) : null}
+        {planned ? <Text style={[type.small, { color: c.violet, marginTop: 8 }]}>Posting time · {formatDue(planned)}</Text> : null}
         {note.reminder ? (
           <View style={[styles.rem, { backgroundColor: note.fired ? c.cardAlt : c.lime, borderColor: c.edge }]}>
             <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>⏰ {formatDue(note.reminder)}</Text>
@@ -77,6 +80,9 @@ export function NotesScreen() {
   const at = docs ? 'docs' : 'notes';
   const [q, setQ] = usePersistentState(`${at}.search`, '');
   const [folder, setFolder] = usePersistentState(`${at}.folder`, '');
+  const staging = !docs && folder === SOCIAL;
+  const tasks = useTasks((s) => staging ? s.tasks : null);
+  const times = useMemo(() => new Map(tasks?.map((t) => [postId(t.id), t.due])), [tasks]);
   const notes = useMemo(() => all.filter((n) => isSheet(n) === docs), [all, docs]);
   const counts = useMemo(() => folderCounts(notes), [notes]);
   const searchRef = useTourTarget(`${at}.search`);
@@ -94,34 +100,34 @@ export function NotesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" onScroll={onFooterScroll} scrollEventThrottle={32}>
-        {docs ? <Header label={notes.length ? `Docs · ${notes.length}` : 'Docs'} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
+        {staging ? <Header label={`Drafts · ${counts[SOCIAL] ?? 0}`} title="Social post" accent="staging." /> : docs ? <Header label={notes.length ? `Docs · ${notes.length}` : 'Docs'} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
         {docs && !notes.length ? <View style={styles.pad}><TemplateStack /></View> : <View style={styles.pad}>
           <View style={styles.toolbar}>
             <TextInput
               ref={searchRef}
               value={q}
               onChangeText={setQ}
-              placeholder={docs ? 'Search docs' : 'Search notes'}
+              placeholder={staging ? 'Search drafts' : docs ? 'Search docs' : 'Search notes'}
               placeholderTextColor={c.muted}
-              accessibilityLabel={docs ? 'Search docs' : 'Search notes'}
+              accessibilityLabel={staging ? 'Search drafts' : docs ? 'Search docs' : 'Search notes'}
               style={[styles.search, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
             />
-            {notes.length && !docs ? (
+            {notes.length && !docs && !staging ? (
               <ExportButton what="note" id={null} label="Export all notes" size={48} />
             ) : null}
-            <Bouncy ref={newRef} onPress={() => pickNewNote(folder || null, docs)} accessibilityRole="button" accessibilityLabel={docs ? 'New doc' : 'New note'}
+            <Bouncy ref={newRef} onPress={() => { if (staging) { setQ(''); useNotes.getState().create({ folder: SOCIAL }); } else pickNewNote(folder || null, docs); }} accessibilityRole="button" accessibilityLabel={staging ? 'New post' : docs ? 'New doc' : 'New note'}
               style={[styles.newBtn, { backgroundColor: c.coral, borderColor: c.edge }]}>
-              <Text style={[styles.newText, { color: c.onCoral }]}>+ New</Text>
+              <Text style={[styles.newText, { color: c.onCoral }]}>{staging ? '+ New post' : '+ New'}</Text>
             </Bouncy>
           </View>
 
           {/* folders: they scroll sideways when they don't fit */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
-            {[['', 'All'] as const, ...FOLDERS].map(([id, name]) => {
+            {[['', 'All'] as const, ...(docs ? [] : [STAGING]), ...FOLDERS].map(([id, name]) => {
               const on = folder === id;
               const n = id ? counts[id] ?? 0 : notes.length;
               return (
-                <Bouncy key={id} onPress={() => setFolder(id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${name}, ${n} ${docs ? 'doc' : 'note'}${n === 1 ? '' : 's'}`}
+                <Bouncy key={id} onPress={() => { if (id === SOCIAL || staging) setQ(''); setFolder(id); }} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${name}, ${n} ${docs ? 'doc' : 'note'}${n === 1 ? '' : 's'}`}
                   style={[styles.folder, { borderColor: c.edge, backgroundColor: on ? c.tab : c.card }]}>
                   <Text style={[styles.folderText, { color: on ? c.onTab : c.ink }]}>{name} {n}</Text>
                 </Bouncy>
@@ -129,15 +135,18 @@ export function NotesScreen() {
             })}
           </ScrollView>
 
+          {staging ? <Text style={[type.small, { color: c.muted, marginBottom: 14 }]}>
+            Drafts only. Edit posting times on the original tasks. Nothing publishes automatically.
+          </Text> : null}
           <View ref={listRef} style={{ minHeight: 80 }}>
             {list.map((n, i) => (
-              <NoteCard key={n.id} tourRef={i === 0 ? firstRef : undefined} note={n} onOpen={() => open(n.id)} />
+              <NoteCard planned={times.get(n.id)} key={n.id} tourRef={i === 0 ? firstRef : undefined} note={n} onOpen={() => open(n.id)} />
             ))}
             {list.length === 0 ? (
               <View style={[styles.empty, { borderColor: c.muted }]}>
                 <Text style={[type.title, { color: c.ink, textAlign: 'center' }]}>{q ? 'No matches' : folder ? `Nothing in ${folderName(folder)} yet` : 'No notes yet'}{q && folder ? ` in ${folderName(folder)}` : ''}</Text>
                 <Text style={[type.small, { color: c.muted, textAlign: 'center', marginTop: 6 }]}>
-                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : 'Write one, or save a calculation from Calc.'}
+                  {q ? (folder ? 'Try another word, or look in All.' : 'Try another word.') : staging ? 'Tap + New post or send a task here from a list.' : folder ? 'Tap + New to start one here, or open a note and choose its folder.' : 'Write one, or save a calculation from Calc.'}
                 </Text>
               </View>
             ) : null}

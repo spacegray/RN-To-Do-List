@@ -12,6 +12,7 @@ import { openPlan, undated } from '../components/PlanSheet';
 import { openExport } from '../store/exporting';
 import { AddToGoogle } from '../components/AddToGoogle';
 import { EmailMe } from '../components/EmailMe';
+import { sendToStaging } from '../store/social';
 import { Bouncy } from '../components/Bouncy';
 import { TaskItem } from '../components/TaskItem';
 import { LinkedWords } from '../components/Links';
@@ -605,6 +606,11 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           <View style={[styles.selectBar, { backgroundColor: palette.ink }]}>
             <Text style={[styles.chipText, { color: palette.paper, flex: 1 }]}>{picked.length} selected</Text>
             <TextLink color={palette.paper} onPress={() => setPicked(allPicked ? [] : list.map((t) => t.id))}>{allPicked ? 'Select none' : 'Select all'}</TextLink>
+            {picked.length ? <TextLink color={palette.lime} onPress={() => {
+              const ids = new Set(picked);
+              endSelect();
+              sendToStaging(mine.filter((t) => ids.has(t.id)));
+            }}>Send to staging</TextLink> : null}
             <TextLink color={palette.lime} onPress={() => { if (picked.length) useListSheets.getState().openMove(picked, endSelect); }}>Move to…</TextLink>
             <TextLink color={palette.coral} onPress={() => {
               if (!picked.length) return;
@@ -807,6 +813,10 @@ function Details({ id, onClose }: { id: string | null; onClose: () => void }) {
       ))}
       {field('Tag', task.tag ? `#${task.tag}` : 'None')}
       {field('Added', when(task.createdAt))}
+      <Bouncy accessibilityRole="button" onPress={() => sendToStaging([task])}
+        style={[styles.pill, { alignSelf: 'flex-start', borderColor: c.edge, backgroundColor: c.lime, marginBottom: 8 }]}>
+        <Text style={[styles.chipText, { color: c.onLime }]}>Send to staging</Text>
+      </Bouncy>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
         <Bouncy accessibilityRole="button" onPress={() => useListSheets.getState().openMove([task.id])} style={[styles.pill, { borderColor: c.edge, backgroundColor: c.card }]}>
           <Text style={[styles.chipText, { color: c.ink }]}>Move to…</Text>

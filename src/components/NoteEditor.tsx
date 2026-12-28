@@ -24,6 +24,7 @@ import { canLock } from '../lib/noteLock';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { tapeToText } from '../lib/calc';
+import { SOCIAL } from '../lib/folders';
 import { formatDue } from '../lib/parseTask';
 
 function presets(now = new Date()) {
@@ -83,6 +84,7 @@ export function NoteEditor({ id }: { id: string }) {
   const form = useMemo(() => readForm(from?.form, from?.body ?? ''), [from?.form, from?.body]);
 
   if (!note) return null;
+  const social = note.folder === SOCIAL && !form;
   const shut = !!note.locked && !secret;
   const text = secret && note.locked ? secret : note;
   const lock = () => {
@@ -100,9 +102,9 @@ export function NoteEditor({ id }: { id: string }) {
           <TextInput
             value={note.title}
             onChangeText={(title) => update(id, { title })}
-            placeholder="Title"
+            placeholder={social ? 'Post title' : 'Title'}
             placeholderTextColor={c.muted}
-            accessibilityLabel="Note title"
+            accessibilityLabel={social ? 'Post title' : 'Note title'}
             returnKeyType="next"
             submitBehavior="submit"
             editable={!shut}
@@ -189,6 +191,20 @@ export function NoteEditor({ id }: { id: string }) {
               </Bouncy>
             </View>
           ) : null}
+          {social && !shut && !full ? (
+            <View style={[styles.calcHead, { marginBottom: 8, flexWrap: 'wrap', gap: 8 }]}>
+              <Text style={[type.small, { color: c.muted }]}>{text.body.length} characters</Text>
+              <Bouncy accessibilityRole="button" onPress={async () => {
+                if (!text.body.trim()) { showToast({ message: 'Write a caption first' }); return; }
+                try {
+                  const copied = await Clipboard.setStringAsync(text.body);
+                  showToast({ message: copied ? 'Caption copied' : 'Could not copy caption' });
+                } catch { showToast({ message: 'Could not copy caption' }); }
+              }} style={[styles.small, { borderColor: c.edge, backgroundColor: c.lime }]}>
+                <Text style={[styles.smallText, { color: c.onLime }]}>Copy caption</Text>
+              </Bouncy>
+            </View>
+          ) : null}
           <AddingPhotos note={id} />
           {text.calc && !full ? (
             <View style={[styles.calc, { borderColor: c.edge, backgroundColor: c.bg }]}>
@@ -217,7 +233,7 @@ export function NoteEditor({ id }: { id: string }) {
             body={text.body}
             format={text.format}
             onChange={(patch) => (note.locked ? edit(id, patch) : update(id, patch))}
-            placeholder={text.calc ? 'Write a note under it…' : 'Write anything…'}
+            placeholder={text.calc ? 'Write a note under it…' : social ? 'Write your caption…' : 'Write anything…'}
             phone={phone}
           />}
 

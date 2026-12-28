@@ -5,7 +5,7 @@ import { Folder, User } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
-import { folderName, FOLDERS } from '../lib/folders';
+import { folderName, FOLDERS, STAGING } from '../lib/folders';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../store/auth';
 import { useNotes, type Note } from '../store/notes';
@@ -30,7 +30,7 @@ export function NoteMeta({ note }: { note: Note }) {
   if (picking) {
     return (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bar} contentContainerStyle={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Folder">
-        {FOLDERS.map(([id, name]) => chip(id, name, name, () => put(id), note.folder === id, undefined, true))}
+        {(note.form ? FOLDERS : [STAGING, ...FOLDERS]).map(([id, name]) => chip(id, name, name, () => put(id), note.folder === id, undefined, true))}
         {chip('none', 'No folder', 'No folder', () => put(null), !note.folder, undefined, true)}
       </ScrollView>
     );
