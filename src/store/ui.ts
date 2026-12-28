@@ -38,6 +38,8 @@ type UIState = {
   setLook: (look: Look) => void;
   theme: ThemePref;
   tourOpen: boolean;
+  /** a first visit: the walkthrough opens once the page is clear (not saved) */
+  tourWaiting: boolean;
   tourStep: number;
   seenTour: boolean;
   toast: Toast | null;
@@ -139,6 +141,7 @@ export const useUI = create<UIState>()(
       setLook: (look) => set({ look }),
       theme: 'system',
       tourOpen: false,
+      tourWaiting: false,
       tourStep: 0,
       seenTour: false,
       toast: null,
@@ -155,7 +158,7 @@ export const useUI = create<UIState>()(
       setFullPad: (fullPad) => set({ fullPad, toolsOpen: false, footerOpen: false, footerPinned: false }),
       saver: false,
       setSaver: (saver) => set({ saver, toolsOpen: false }),
-      lock: () => set({ home: true, missionOpen: false, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
+      lock: () => set({ home: true, missionOpen: false, weekOpen: false, saver: false, landingOpen: true, locked: true, demo: false, fullPad: false, toolsOpen: false, barHidden: false, tourWaiting: false, tourOpen: false, heroPanelOpen: false, shelfOpen: false }),
       effects: true,
       alertSound: 'chime',
       mission: true,
@@ -194,7 +197,7 @@ export const useUI = create<UIState>()(
       // the calendar covers Tasks, so picking a tab always shows that tab itself
       setTab: (tab) => set({ tab, calendar: null, calendarDay: null, home: false, weekOpen: false, tourStep: 0, fullPad: false, toolsOpen: false }),
       setTheme: (theme) => set({ theme }),
-      openTour: () => set({ home: false, tourOpen: true, tourStep: 0, toolsOpen: false, barHidden: false }),
+      openTour: () => set({ tourOpen: true, tourWaiting: false, missionOpen: false, tourStep: 0, toolsOpen: false, barHidden: false }),
       closeTour: () => set({ tourOpen: false, seenTour: true }),
       setTourStep: (tourStep) => set({ tourStep }),
       showToast: (t) => set({ toast: { ...t, id: uid() } }),

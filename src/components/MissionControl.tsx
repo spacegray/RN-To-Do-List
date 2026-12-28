@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
+import { useTourTarget } from './tour';
 import { Bell, CalendarIcon, Close, Moon, Note, Palette, Saver } from './Icons';
 import { SoundCheck } from './SoundCheck';
 import { dock, glance, landing } from '../lib/glance';
@@ -81,11 +82,12 @@ const toSaver = leaveFor(() => useUI.getState().setSaver(true));
 export function MissionControl({ top, bottom }: { top: number; bottom: number }) {
   const c = useTheme();
   const { width: W, height: H } = useWindowDimensions();
-  const shown = useUI((s) => s.mission && !s.tourOpen);
+  const shown = useUI((s) => s.mission);
   const open = useUI((s) => s.missionOpen);
   const side = useUI((s) => s.missionSide);
   const at = useUI((s) => s.missionAt);
   const calm = useReducedMotion();
+  const target = useTourTarget('mission');
   const [tall, setTall] = useState(USUAL);
   const dark = c.mode === 'dark';
 
@@ -169,7 +171,7 @@ export function MissionControl({ top, bottom }: { top: number; bottom: number })
         ) : (
           <GestureDetector gesture={pan} touchAction="none">
             <View collapsable={false} style={{ flex: 1 }}>
-              <Bouncy {...(keys as object)} still accessibilityRole="button" accessibilityLabel="Open Mission Control. Drag it, or use the arrow keys, to move it" aria-expanded={false}
+              <Bouncy ref={target} {...(keys as object)} still accessibilityRole="button" accessibilityLabel="Open Mission Control. Drag it, or use the arrow keys, to move it" aria-expanded={false}
                 onPress={() => set(true)} style={styles.tab}>
                 <LateDot />
                 <View style={[styles.pull, { backgroundColor: c.ink }]} />

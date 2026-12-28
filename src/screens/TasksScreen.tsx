@@ -55,7 +55,6 @@ function Progress({ value, slim = false }: { value: number; slim?: boolean }) {
   const fill = useAnimatedStyle(() => ({ width: Math.max(0, v.value * (w - 4)) }));
   return (
     <View
-      ref={useTourTarget('tasks.progress')}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
@@ -177,6 +176,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const firstRef = useTourTarget("tasks.first");
   const composerRef = useTourTarget('tasks.composer');
   const filtersRef = useTourTarget('tasks.filters');
+  const calendarRef = useTourTarget('tasks.calendar');
   const now = useNow();
   const onScroll = useFooterScroll();
   const [lines, setLines] = useState(20);
@@ -530,7 +530,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   );
 
   // phones: beside the title, or with the other tools where that leaves the list's name no room
-  const calendarButton = <IconButton label="Calendar" onPress={tool(() => useUI.getState().openCalendar('month', now, null))}><CalendarIcon size={21} color={c.ink} /></IconButton>;
+  const calendarButton = <IconButton label="Calendar" refCb={calendarRef} onPress={tool(() => useUI.getState().openCalendar('month', now, null))}><CalendarIcon size={21} color={c.ink} /></IconButton>;
   const headline = total === 0 ? 'A clean slate.' : done === total ? 'All done.' : `${done} of ${total} done.`;
   const pad = wide ? styles.padWide : styles.pad;
 
@@ -566,7 +566,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             {wide ? null : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
           </Pressable>
           {wide ? (<>
-          <Bouncy accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
+          <Bouncy ref={calendarRef} accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
             style={[styles.iconPill, win.width >= ROOMY && styles.iconNamed, { borderColor: c.edge, backgroundColor: c.card }]}>
             <CalendarIcon size={18} color={c.ink} />
             {win.width >= ROOMY ? <Text style={[styles.chipText, { color: c.ink }]}>Calendar</Text> : null}
@@ -698,7 +698,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <View style={[styles.lines, { pointerEvents: 'none' }]} aria-hidden>
               {Array.from({ length: lines }, (_, i) => <View key={i} style={[styles.line, { borderColor: c.rule }]} />)}
             </View>
-            <View ref={useTourTarget('tasks.list')} style={{ minHeight: 60 }}>
+            <View style={{ minHeight: 60 }}>
               {list.map((t, i) => (
                 <View key={t.id} onLayout={(e) => { rowY.current.set(t.id, e.nativeEvent.layout.y); rowH.current.set(t.id, e.nativeEvent.layout.height); }}
                   style={dragging?.id === t.id ? { zIndex: 20 } : null}>
@@ -907,7 +907,7 @@ function Panes() {
   if (width < WIDE) {
     return (
       <View style={{ flex: 1 }}>
-        {calendar ? <View style={[styles.pad, { flex: 1 }]}><CalendarView onOpen={openTask} /></View> : <ListPane wide={false} detailId={null} />}
+        {calendar ? <View style={[styles.pad, { flex: 1 }]}><CalendarView onOpen={openTask} help /></View> : <ListPane wide={false} detailId={null} />}
       </View>
     );
   }

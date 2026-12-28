@@ -137,7 +137,7 @@ export function CalcScreen() {
     <View style={{ flex: 1 }}>
       <Header label="Calculator" left={<ModeSwitch />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.pad, short && styles.padShort]} alwaysBounceVertical={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View ref={useTourTarget('calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
+        <View ref={useTourTarget(money ? 'calc.money' : 'calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
           {money ? <CurrencyDisplay state={state} conversion={conversion} compact={compact} short={short} /> : (<>
           <ScrollView ref={tapeRef} style={[styles.tape, compact && { maxHeight: short ? 20 : 40 }]} contentContainerStyle={{ justifyContent: 'flex-end', flexGrow: 1 }}
             onContentSizeChange={() => tapeRef.current?.scrollToEnd({ animated: true })} accessibilityLabel="Calculation tape">
@@ -186,7 +186,7 @@ export function CalcScreen() {
           ))}
         </View>
 
-        <Animated.View ref={useTourTarget("calc.keys")} layout={LinearTransition} style={[styles.keys, short && styles.keysShort]}>
+        <Animated.View layout={LinearTransition} style={[styles.keys, short && styles.keysShort]}>
           {[0, 1, 2, 3, 4].map((row) => (
           <View key={row} style={[styles.keyRow, short && styles.keyRowShort]}>
           {keys.slice(row * 4, row * 4 + 4).map((k) => {

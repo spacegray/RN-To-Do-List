@@ -56,7 +56,6 @@ function Choices() {
 /** Docs with nothing in it yet: every template, laid over each other like sheets in a tray. */
 export function TemplateStack() {
   const c = useTheme();
-  const all = useTourTarget('docs.stack');
   const trip = useTourTarget('docs.trip');
   const bills = useTourTarget('docs.money');
   const sheet = (k: Kind, fill: string, on: string, first?: boolean) => {
@@ -78,7 +77,7 @@ export function TemplateStack() {
     <View>
       <Text accessibilityRole="header" style={[styles.pick, { color: c.ink }]}>Pick a template to start</Text>
       <Text style={[styles.say, { color: c.muted, marginBottom: 16 }]}>Your docs will be kept here.</Text>
-      <View ref={all}>
+      <View>
         <View>
           {/* what the walkthrough rings: the trip sheets, without the edge tucked under the next one */}
           <View ref={trip} pointerEvents="none" style={styles.tripRing} />

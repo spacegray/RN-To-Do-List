@@ -60,9 +60,10 @@ export function ThemeButton({ short }: { short?: boolean }) {
   const c = useTheme();
   const { width } = useWindowDimensions();
   const open = () => { useUI.getState().setTools(false); useUI.getState().setHeroPanel(true); };
-  if (short || width < 900) return <IconButton label="Site Themes: style, colors and sounds" onPress={open}><Palette size={20} color={c.ink} /></IconButton>;
+  const target = useTourTarget('look');
+  if (short || width < 900) return <IconButton label="Site Themes: style, colors and sounds" onPress={open} refCb={target}><Palette size={20} color={c.ink} /></IconButton>;
   return (
-    <Bouncy accessibilityRole="button" accessibilityLabel="Site Themes: style, colors and sounds" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
+    <Bouncy ref={target} accessibilityRole="button" accessibilityLabel="Site Themes: style, colors and sounds" onPress={open} hitSlop={4} style={[styles.btn, styles.named, { borderColor: c.edge, backgroundColor: c.card }]}>
       <Palette size={20} color={c.ink} />
       <Text style={[styles.actionText, { color: c.ink }]}>Theme</Text>
     </Bouncy>
@@ -119,10 +120,9 @@ export function HomeKey() {
 export function MoreButton() {
   const c = useTheme();
   const open = useUI((s) => s.toolsOpen);
-  // the tour's "Light and dark" step points here while the switch itself is tucked away
-  const target = useTourTarget('theme');
+  const target = useTourTarget('more');
   return (
-    <Bouncy ref={open ? undefined : target} accessibilityRole="button" accessibilityLabel={open ? 'Hide tools' : 'Show tools'} aria-expanded={open} hitSlop={4}
+    <Bouncy ref={target} accessibilityRole="button" accessibilityLabel={open ? 'Hide tools' : 'Show tools'} aria-expanded={open} hitSlop={4}
       onPress={() => useUI.getState().setTools(!open)} style={[styles.btn, { borderColor: c.edge, backgroundColor: open ? c.tab : c.card }]}>
       <Dots size={20} color={open ? c.onTab : c.ink} />
     </Bouncy>

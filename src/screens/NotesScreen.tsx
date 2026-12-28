@@ -81,7 +81,7 @@ export function NotesScreen() {
   const counts = useMemo(() => folderCounts(notes), [notes]);
   const searchRef = useTourTarget(`${at}.search`);
   const newRef = useTourTarget(`${at}.new`);
-  const listRef = useTourTarget(`${at}.list`);
+  const foldersRef = useTourTarget(`${at}.folders`);
   const firstRef = useTourTarget(`${at}.first`);
 
   const list = useMemo(() => {
@@ -116,7 +116,7 @@ export function NotesScreen() {
           </View>
 
           {/* folders: they scroll sideways when they don't fit */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6, padding: 5 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
+          <View ref={foldersRef}><ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folders} contentContainerStyle={{ gap: 6, padding: 5 }} accessibilityRole="radiogroup" accessibilityLabel="Folders">
             {[['', 'All'] as const, ...FOLDERS].map(([id, name]) => {
               const on = folder === id;
               const n = id ? counts[id] ?? 0 : notes.length;
@@ -127,9 +127,9 @@ export function NotesScreen() {
                 </Bouncy>
               );
             })}
-          </ScrollView>
+          </ScrollView></View>
 
-          <View ref={listRef} style={{ minHeight: 80 }}>
+          <View style={{ minHeight: 80 }}>
             {list.map((n, i) => (
               <NoteCard key={n.id} tourRef={i === 0 ? firstRef : undefined} note={n} onOpen={() => open(n.id)} />
             ))}

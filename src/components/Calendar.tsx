@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Bouncy } from './Bouncy';
+import { useTourTarget } from './tour';
 import { DayGlow, DragTask, dayArea, daySpot } from './dayDrag';
 import { RowPress } from './RowPress';
 import { CalendarConnect, CalendarExtrasLine, CalendarSyncButton, DayForecast, EventChip, EventDot, EventRow, LongEvents, countEvents, useCalendarFeeds, useEventDays, useSayWeather } from './CalendarExtras';
@@ -140,7 +141,7 @@ function DayButton({ day, count, events, picked, onPress }: { day: number; count
   return <RowPress accessibilityRole="button" accessibilityLabel={`${dayName(day)}, ${count} due${countEvents(events)}`} aria-selected={picked} onPress={onPress} style={[StyleSheet.absoluteFill, { borderRadius: 8 }]} />;
 }
 
-export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
+export function CalendarView({ onOpen, help }: { onOpen: OpenTask; /** no header above it, so it has the ? itself */ help?: boolean }) {
   const c = useTheme();
   const now = useNow();
   const { width } = useWindowDimensions();
@@ -154,6 +155,9 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
   useCalendarFeeds();
   const today = dayKey(now);
 
+  const daysRef = useTourTarget('calendar.days');
+  const viewsRef = useTourTarget('calendar.views');
+  const syncRef = useTourTarget('calendar.sync');
   const step = (n: number) => openCalendar(view, view === 'month' ? addMonths(at, n) : addDays(at, 7 * n));
   const pick = (day: number) => openCalendar(view, at, picked != null && dayKey(picked) === dayKey(day) ? null : day);
   const week = weekDays(at);
@@ -164,12 +168,12 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
   const title = view === 'month' ? (tight ? shortMonth(at) : monthName(at)) : weekName(week[0], week[6]);
 
   const todayBtn = <Bouncy accessibilityRole="button" onPress={() => openCalendar(view, now, now)} style={[styles.pill, narrow && styles.pillSlim, { borderColor: c.edge, backgroundColor: c.card }]}><Text style={[styles.pillText, { color: c.ink }]}>Today</Text></Bouncy>;
-  const views = (['month', 'week'] as const).map((v) => (
+  const views = <View ref={viewsRef} style={[styles.row, { gap: 6 }]}>{(['month', 'week'] as const).map((v) => (
     <Bouncy key={v} accessibilityRole="radio" aria-checked={view === v} onPress={() => openCalendar(v)}
       style={[styles.pill, narrow && styles.pillSlim, { borderColor: c.edge, backgroundColor: view === v ? c.tab : c.card }]}>
       <Text style={[styles.pillText, { color: view === v ? c.onTab : c.ink }]}>{v === 'month' ? 'Month' : 'Week'}</Text>
     </Bouncy>
-  ));
+  ))}</View>;
 
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
@@ -179,12 +183,14 @@ export function CalendarView({ onOpen }: { onOpen: OpenTask }) {
         <Bouncy accessibilityRole="button" accessibilityLabel={view === 'month' ? 'Previous month' : 'Previous week'} onPress={() => step(-1)} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Chevron dir="left" size={16} color={c.ink} /></Bouncy>
         {folded ? null : todayBtn}
         <Bouncy accessibilityRole="button" accessibilityLabel={view === 'month' ? 'Next month' : 'Next week'} onPress={() => step(1)} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Chevron size={16} color={c.ink} /></Bouncy>
-        {folded ? null : <><View style={{ flex: 1 }} /><CalendarSyncButton />{views}</>}
+        {folded ? null : <><View style={{ flex: 1 }} /><View ref={syncRef} style={[styles.row, { gap: 6 }]}><CalendarSyncButton /></View>{views}</>}
+        {help && width >= 350 ? <Bouncy accessibilityRole="button" accessibilityLabel="How this works" onPress={() => useUI.getState().openTour()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Text style={[styles.pillText, { color: c.ink }]}>?</Text></Bouncy> : null}
         <Bouncy accessibilityRole="button" accessibilityLabel="Close the calendar" onPress={closeCalendar} style={[styles.round, { borderColor: c.edge, backgroundColor: c.card }]}><Close size={16} color={c.ink} /></Bouncy>
       </View>
-      {folded ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<View style={[styles.row, { gap: 6, marginLeft: 'auto' }]}><CalendarSyncButton iconOnly /></View></View> : null}
+      {folded ? <View style={[styles.row, { gap: 6, marginTop: 8, flexWrap: 'wrap' }]}>{todayBtn}{views}<View ref={syncRef} style={[styles.row, { gap: 6, marginLeft: 'auto' }]}><CalendarSyncButton iconOnly /></View></View> : null}
 
       <View ref={dayArea('view')} collapsable={false} style={{ flex: 1, marginTop: 12 }}>
+      <View ref={daysRef} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <ScrollView style={[{ flex: 1 }, liftRoom.out]} contentContainerStyle={[liftRoom.in, { paddingBottom: 12 }]}>
         <LongEvents from={shown[0]} to={addDays(shown[shown.length - 1], 1)} />
         {view === 'month' ? (

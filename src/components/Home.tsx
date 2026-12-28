@@ -6,6 +6,7 @@ import { useEventDays } from './CalendarExtras';
 import { Header } from './Header';
 import { Books, Calc, CalendarIcon, Folder, ListCheck, Page } from './Icons';
 import { makeNote } from './NewNote';
+import { useTourTarget } from './tour';
 import { newList, SheetFrame, ShelfBody } from './Shelf';
 import { addDays, dayKey, startOfDay } from '../lib/calendar';
 import { isSheet } from '../lib/noteForm';
@@ -48,6 +49,12 @@ export function Home() {
   const events = useEventDays().get(dayKey(now))?.length ?? 0;
   const docs = useMemo(() => notes.filter(isSheet).length, [notes]);
 
+  const actionsRef = useTourTarget('home.actions');
+  const quicksRef = useTourTarget('home.quicks');
+  const shelfRef = useTourTarget('home.shelf');
+  const weekRef = useTourTarget('home.week');
+  const peeksRef = useTourTarget('home.peeks');
+
   const row = (name: string, say: string, icon: ReactNode, open: () => void) => (
     <Bouncy key={name} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={say ? `${name}, ${say}` : name} onPress={open}
       style={[styles.action, { borderColor: c.edge, backgroundColor: c.card }, plain && [styles.ruled, { backgroundColor: 'transparent' }]]}>
@@ -72,14 +79,14 @@ export function Home() {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.middle} showsVerticalScrollIndicator={false}>
       <View style={styles.ask}>
         <Text accessibilityRole="header" style={[styles.question, phone && styles.questionPhone, { color: c.ink }]}>What would you like to do?</Text>
-        <View style={plain ? [styles.rules, { borderColor: c.edge }] : { gap: 10 }}>
+        <View ref={actionsRef} style={plain ? [styles.rules, { borderColor: c.edge }] : { gap: 10 }}>
           {row('Tasks', due ? `${due} due this week` : '', <ListCheck size={22} color={c.ink} />, openTasks)}
           {row('Calendar', events ? `${events} ${events === 1 ? 'event' : 'events'} today` : '', <CalendarIcon size={22} color={c.ink} />, () => useUI.getState().openCalendar('month', Date.now(), null))}
           {row('Calc', '', <Calc size={22} color={c.ink} />, () => useUI.getState().setTab('calc'))}
           {row('Notes', notes.length > docs ? String(notes.length - docs) : '', <Page size={22} color={c.ink} />, () => useUI.getState().setTab('notes'))}
           {row('Docs', docs ? String(docs) : '', <Folder size={22} color={c.ink} />, () => useUI.getState().setTab('docs'))}
         </View>
-        <View style={styles.quicks}>
+        <View ref={quicksRef} style={styles.quicks}>
           {quick('Plan a trip', () => makeNote('itinerary'))}
           {quick('Write a list', newList)}
           {quick('Split a bill', () => makeNote('split'))}
@@ -88,7 +95,7 @@ export function Home() {
     </ScrollView>
   );
   const pane = (title: string, side: 'left' | 'right', body: ReactNode) => (
-    <View style={[styles.pane, { borderColor: c.edge, backgroundColor: side === 'left' ? c.cardAlt : c.card },
+    <View ref={side === 'left' ? shelfRef : weekRef} style={[styles.pane, { borderColor: c.edge, backgroundColor: side === 'left' ? c.cardAlt : c.card },
       plain && [styles.panePlain, side === 'left' ? { borderRightWidth: 1, paddingRight: 20 } : { borderLeftWidth: 1, paddingLeft: 20 }]]}>
       <Text style={[type.title, { color: c.ink, marginBottom: 12 }]} accessibilityRole="header">{title}</Text>
       {body}
@@ -106,7 +113,7 @@ export function Home() {
         </View>
       ) : (<>
         {middle}
-        <View style={styles.peeks}>
+        <View ref={peeksRef} style={styles.peeks}>
           {peek('Shelf', <Books size={20} color={c.ink} />, () => useUI.getState().setShelfOpen(true))}
           {peek('Your week', <CalendarIcon size={20} color={c.ink} />, () => useUI.getState().setWeekOpen(true))}
         </View>

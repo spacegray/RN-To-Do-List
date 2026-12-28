@@ -5,50 +5,79 @@ import { Bouncy } from './Bouncy';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, radius, stroke, type } from '../theme/tokens';
 import { themed } from '../theme/styles';
+import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
 import { useEscape } from '../lib/useEscape';
-import { measureTarget, stepsFor, type Rect } from './tour';
+import { inTheOpen, measureTarget, placeOf, showTarget, stepsOn, tourSteps, type Rect, type TourStep } from './tour';
 
 const PAD = 6;
 
-/**
- * The "?" walkthrough: dims the screen, springs a highlight ring to the control
- * being explained, and shows what it does plus how it works under the hood.
- */
+/** After the landing, how long the page gets to settle before its walkthrough opens. */
+const SETTLE = 1200;
+
+/** The first visit's walkthrough waits until the page is clear: never over an open doc or sheet, or while someone is typing. */
+function useFirstTour() {
+  const waiting = useUI((s) => s.tourWaiting);
+  useEffect(() => {
+    if (!waiting) return;
+    const since = Date.now();
+    const t = setInterval(() => {
+      const s = useUI.getState();
+      if (Date.now() - since < SETTLE || s.tourOpen || s.landingOpen || s.saver || s.missionOpen || useNotes.getState().editingId) return;
+      if (tourSteps[placeOf(s)].some((x) => inTheOpen(x.target))) s.openTour();
+    }, 400);
+    return () => clearInterval(t);
+  }, [waiting]);
+}
+
+/** The "?" walkthrough: dims the page, springs a ring to each thing on it, and says in a line or two what it's for. */
 export function HelpTour() {
   const c = useTheme();
-  const { tab, tourOpen, tourStep, setTourStep, closeTour } = useUI();
+  const { tourOpen, tourStep, setTourStep, closeTour } = useUI();
+  const place = useUI(placeOf);
   const { width, height } = useWindowDimensions();
-  const steps = stepsFor(tab);
-  const step = steps[Math.min(tourStep, steps.length - 1)];
+  const [steps, setSteps] = useState<TourStep[]>([]);
+  const step = steps[Math.min(tourStep, steps.length - 1)] as TourStep | undefined;
+  const target = step?.target;
   const [rect, setRect] = useState<Rect | null>(null);
   const [cardH, setCardH] = useState(220);
-  const [showTech, setShowTech] = useState(true);
+  useFirstTour();
+
+  // what's on the page is known once the tools it was opened from have folded away
+  useEffect(() => {
+    if (!tourOpen) return;
+    let alive = true;
+    const t = setTimeout(() => { void stepsOn(place).then((s) => { if (alive) { if (s.length) setSteps(s); else closeTour(); } }); }, 80);
+    return () => { alive = false; clearTimeout(t); setSteps([]); setRect(null); };
+  }, [tourOpen, place, closeTour]);
 
   const rx = useSharedValue(0), ry = useSharedValue(0), rw = useSharedValue(0), rh = useSharedValue(0), ro = useSharedValue(0);
 
   useEffect(() => {
-    if (!tourOpen) return;
+    if (!tourOpen || !target) return;
     let alive = true;
     let last = '';
-    const place = async () => {
-      const r = await measureTarget(step.target) ?? (step.or ? await measureTarget(step.or) : null);
+    showTarget(target);
+    const put = async () => {
+      const r = await measureTarget(target);
       if (!alive) return;
       const key = r ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}` : 'none';
       if (key === last) return;
       last = key;
       setRect(r);
       if (r) {
-        rx.value = withSpring(r.x - PAD, motion.spring); ry.value = withSpring(r.y - PAD, motion.spring);
-        rw.value = withSpring(r.width + PAD * 2, motion.spring); rh.value = withSpring(r.height + PAD * 2, motion.spring);
+        // the ring stays on the screen when what it's around doesn't
+        const [l, t] = [Math.max(4, r.x - PAD), Math.max(4, r.y - PAD)];
+        rx.value = withSpring(l, motion.spring); ry.value = withSpring(t, motion.spring);
+        rw.value = withSpring(Math.min(width - 4, r.x + r.width + PAD) - l, motion.spring); rh.value = withSpring(Math.min(height - 4, r.y + r.height + PAD) - t, motion.spring);
         ro.value = withTiming(1, { duration: motion.base });
       } else ro.value = withTiming(0, { duration: motion.fast });
     };
     // measure again once the screen has finished sliding in and fonts have loaded, so the ring isn't left where the
     // target was mid-animation (seen when the tour opens at the same moment as the screen)
-    const timers = [40, 350, 900].map((ms) => setTimeout(place, ms));
+    const timers = [40, 350, 900].map((ms) => setTimeout(put, ms));
     return () => { alive = false; timers.forEach(clearTimeout); };
-  }, [tourOpen, step.target, step.or, width, height, rx, ry, rw, rh, ro]);
+  }, [tourOpen, target, width, height, rx, ry, rw, rh, ro]);
 
   // keyboard focus goes to Next: otherwise it stays on the "?" button behind the tour, and Enter restarts the tour
   const nextBtn = useRef<{ focus?: () => void } | null>(null);
@@ -56,7 +85,7 @@ export function HelpTour() {
     if (!tourOpen || Platform.OS !== 'web') return;
     const t = setTimeout(() => nextBtn.current?.focus?.(), 60);
     return () => clearTimeout(t);
-  }, [tourOpen, tourStep]);
+  }, [tourOpen, tourStep, steps]);
 
   const next = () => (tourStep < steps.length - 1 ? setTourStep(tourStep + 1) : closeTour());
   const back = () => tourStep > 0 && setTourStep(tourStep - 1);
@@ -76,28 +105,27 @@ export function HelpTour() {
 
   if (!tourOpen) return null;
 
-  // place the card below the target when there is room, otherwise above it
+  // the card goes under what it's about, else over it, else at the bottom of the screen
+  const cardW = Math.min(width - 32, 460);
   const below = rect ? rect.y + rect.height + PAD + 14 : height * 0.3;
-  const top = rect && below + cardH > height - 20 ? Math.max(20, rect.y - PAD - 14 - cardH) : below;
-  const cardW = Math.min(width - 32, 440);
+  const above = rect ? rect.y - PAD - 14 - cardH : 0;
+  const fits = below + cardH <= height - 20;
+  const top = fits ? below : above >= 20 ? above : Math.max(20, height - cardH - 20);
+  const left = rect && (fits || above >= 20) ? Math.max(16, Math.min(rect.x + rect.width / 2 - cardW / 2, width - cardW - 16)) : (width - cardW) / 2;
 
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(180)} style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={closeTour} accessibilityRole="button" accessibilityLabel="Close the tour" />
       <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.lime }, ring]} />
-      <Animated.View
-        key={`${tab}-${tourStep}`}
+      {step ? <Animated.View
+        key={`${place}-${tourStep}`}
         entering={FadeIn.duration(220)}
         onLayout={(e) => setCardH(e.nativeEvent.layout.height)}
-        style={[styles.card, { top, left: (width - cardW) / 2, width: cardW, backgroundColor: c.card, borderColor: c.edge, shadowColor: c.edge }]}
+        style={[styles.card, { top, left, width: cardW, backgroundColor: c.card, borderColor: c.edge, shadowColor: c.edge }]}
       >
-        <Text style={[type.label, { color: c.violet }]}>Step {tourStep + 1} of {steps.length} · {tab}</Text>
-        <Text style={[type.title, { color: c.ink, marginTop: 4 }]} accessibilityRole="header">{step.title}</Text>
+        <Text style={[type.label, styles.count, { color: c.violet }]}>{tourStep + 1} of {steps.length}</Text>
+        <Text style={[type.title, styles.title, { color: c.ink }]} accessibilityRole="header">{step.title}</Text>
         <Text style={[styles.body, { color: c.ink }]}>{step.body}</Text>
-        <Pressable onPress={() => setShowTech((v) => !v)} accessibilityRole="button" aria-expanded={showTech} hitSlop={6}>
-          <Text style={[type.label, { color: c.muted, marginTop: 10 }]}>{showTech ? '▾' : '▸'} How it works</Text>
-        </Pressable>
-        {showTech ? <Text style={[styles.tech, { color: c.muted, backgroundColor: c.bg, borderColor: c.grid }]}>{step.tech}</Text> : null}
         <View style={styles.nav}>
           <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {steps.map((_, i) => (
@@ -119,20 +147,21 @@ export function HelpTour() {
             </Bouncy>
           </View>
         </View>
-      </Animated.View>
+      </Animated.View> : null}
     </Animated.View>
   );
 }
 
 const styles = themed({
   ring: { position: 'absolute', borderWidth: 3, borderRadius: radius.lg },
-  card: { position: 'absolute', borderWidth: stroke, borderRadius: radius.lg, padding: 18, shadowOffset: { width: 6, height: 6 }, shadowOpacity: 1, shadowRadius: 0, elevation: 6 },
-  body: { fontFamily: font.medium, fontSize: 15, lineHeight: 21, marginTop: 6 },
-  tech: { fontFamily: font.mono, fontSize: 12, lineHeight: 18, marginTop: 6, padding: 10, borderRadius: 12, borderWidth: 1 },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  card: { position: 'absolute', borderWidth: stroke, borderRadius: radius.lg, padding: 20, shadowOffset: { width: 6, height: 6 }, shadowOpacity: 1, shadowRadius: 0, elevation: 6 },
+  count: { fontSize: 14, lineHeight: 18 },
+  title: { fontSize: 26, lineHeight: 32, marginTop: 4 },
+  body: { fontFamily: font.medium, fontSize: 18, lineHeight: 26, marginTop: 6 },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 },
   dots: { flexDirection: 'row', gap: 4, alignItems: 'center', flexShrink: 1, flexWrap: 'wrap' },
   dot: { height: 7, borderRadius: 4 },
   btns: { flexDirection: 'row', gap: 8 },
-  btn: { minHeight: 42, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
-  btnText: { fontFamily: font.bold, fontSize: 14 },
+  btn: { minHeight: 48, paddingHorizontal: 20, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
+  btnText: { fontFamily: font.bold, fontSize: 16 },
 });

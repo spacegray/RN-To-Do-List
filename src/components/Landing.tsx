@@ -114,7 +114,6 @@ export function Landing() {
   const reduce = useReducedMotion();
   const close = useUI((s) => s.closeLanding);
   const canInstall = useCanInstall();
-  const openTour = useUI((s) => s.openTour);
   // someone who has been here before gets a welcome back (with their first name once they're signed in)
   const [returning] = useState(() => useUI.getState().seenLanding);
   const firstName = useAuth((s) => s.profile?.display_name?.trim().split(/\s+/)[0] ?? null);
@@ -204,7 +203,7 @@ export function Landing() {
     leaving.current = true;
     const done = () => {
       close();
-      if (tour) setTimeout(openTour, 2400); // after the tab bar has glided open
+      if (tour) useUI.setState({ tourWaiting: true });
     };
     out.value = withTiming(1, { duration: reduce ? 450 : T.exit, easing: Easing.inOut(Easing.cubic) }, (f) => { if (f) scheduleOnRN(done); });
   };

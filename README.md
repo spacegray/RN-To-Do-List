@@ -21,14 +21,14 @@
   <img src="docs/screenshots/tasks-light.png" width="200" alt="Tasks in light mode: a greeting, 1 of 4 done, a gradient progress bar and a task being typed with a lime preview chip reading Tomorrow 5:00 pm, #family, High priority">
   <img src="docs/screenshots/calc-dark.png" width="200" alt="Calculator in dark mode: a tape and its result, with Save result, Save tape, Undo and Copy buttons">
   <img src="docs/screenshots/notes-light.png" width="200" alt="Notes in light mode: a pinned note called Café invoice with the saved calculation in a dashed block and a note written underneath">
-  <img src="docs/screenshots/tour-calc-dark.png" width="200" alt="The guided tour on the calculator: a lime ring around Save result and a card explaining what it does and how it works">
+  <img src="docs/screenshots/tour-calc-dark.png" width="200" alt="The guided tour on the calculator: a lime ring around Save result and a card explaining what it does">
 </p>
 
 ## Overview
 
 Plan & Figure (formerly Daypad) is a small productivity app for the things you jot down during a day: what to do, a quick sum, and a note to remember it by. A task typed as "Call mom tomorrow 5pm #family !" gets its due time, tag and priority automatically. A calculation can be saved to a note with one tap, as just the answer or the whole tape, and you can write underneath it. Notes can carry a reminder.
 
-It runs on iOS, Android and the web from one TypeScript codebase. It works offline, follows the device's light or dark setting, and has a **"?" button** on every screen that walks through each control and explains how it works under the hood.
+It runs on iOS, Android and the web from one TypeScript codebase. It works offline, follows the device's light or dark setting, and has a **"?" button** on every screen that walks through what's on it, a line or two at a time.
 
 This repository started in 2023 as a single-screen React Native tutorial to-do list. Version 2 is a full rebuild: new architecture, state layer, design system, features and tests. The original commits are kept in the history.
 
@@ -84,7 +84,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 ### Across the app
 
 - **Light and dark mode.** A sun and moon toggle that morphs between icons, with a circular reveal animation. Starts from the device setting and remembers your choice.
-- **The "?" guided tour.** A highlight ring springs to each control while a card explains what it does, with a "How it works" note on the implementation. Each tab has its own steps. On the web it works with the arrow keys, Enter and Esc.
+- **The "?" guided tour.** A highlight ring springs to each control while a card says what it's for in a line or two. Each page has its own steps, and leaves out any that point at something it isn't showing. On a first visit it waits until no doc or sheet is open. On the web it works with the arrow keys, Enter and Esc.
 - **Motion.** Springs for presses, toggles and the tab indicator. Layout animations when rows enter, leave and reorder. Screens slide in the direction of the tab you chose. A slowly drifting mesh gradient. Everything respects the system "reduce motion" setting.
 - **Offline and private.** All data stays on the device. Nothing is sent anywhere.
 
@@ -177,7 +177,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-287 unit tests cover sounds, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+289 unit tests cover sounds, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 
