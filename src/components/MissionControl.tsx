@@ -59,7 +59,7 @@ function Shine({ px, py, lit, calm }: { px: ReturnType<typeof useSharedValue<num
   const colors = { backgroundImage: `radial-gradient(circle at 28% 30%, ${g[0]}55, transparent 42%), radial-gradient(circle at 74% 62%, ${g[g.length - 1]}4D, transparent 44%), radial-gradient(circle at 40% 88%, ${c.lime}59, transparent 40%)` };
   const light = { backgroundImage: `radial-gradient(circle, rgba(255,255,255,${c.mode === 'dark' ? 0.2 : 0.85}), transparent 66%)` };
   return (
-    <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
       <Animated.View style={[styles.drift, colors as object, drift]} />
       <Animated.View style={[styles.spot, light as object, spot]} />
     </View>
