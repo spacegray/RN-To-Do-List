@@ -7,12 +7,13 @@ import { linkProps } from './Links';
 import { PhotoRow } from './NotePhotos';
 import { Gallery, PhotoSpot, type Places } from './PhotoSpots';
 import { splitCosts } from './SplitCosts';
+import { Stays } from './Stays';
 import { Travelers } from './Travelers';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
 import {
-  addDay, addLine, costsOf, costSum, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, linkOf, linkTooLong, MAX_LINES, money, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+  addDay, addLine, costsOf, costSum, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, linkOf, linkTooLong, MAX_LINES, MAX_SAY, money, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, setSay, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
 import { siteName } from '../lib/links';
 import { arrange, photosWithDay, photosWithoutDay, type Photo, type Spot } from '../lib/photos';
@@ -75,6 +76,10 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
 
   // which plans show an empty cost or link box, asked for with "+ Cost" or "+ Link"
   const [asked, setAsked] = useState<string[]>([]);
+
+  // a place to stay and a note to the group, asked for the same way
+  const [staying, setStaying] = useState(false);
+  const [telling, setTelling] = useState(false);
 
   const boxes = useRef(new Map<string, TextInputInstance>());
   const [goTo, setGoTo] = useState<string | null>(null);
@@ -316,6 +321,25 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
     {split && places ? <View style={{ marginTop: 10 }}><PhotoSpot places={places} spot="people" /></View> : null}
     {split ? <PayBox form={form} onChange={change} /> : null}
   </>);
+  const quiet = (label: string, run: () => void) => <Pressable accessibilityRole="button" onPress={run} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{label}</Text></Pressable>;
+  const say = !!form.say || telling;
+  const hostNote = say ? (
+    <View style={[styles.say, { borderColor: c.edge, backgroundColor: c.soft }]}>
+      <Text style={[styles.label, { color: c.onSoft }]}>Note to the group</Text>
+      <TextInput
+        ref={(n) => { if (n) boxes.current.set('say', n); else boxes.current.delete('say'); }}
+        value={form.say ?? ''} onChangeText={(x) => change((f) => setSay(f, x))} onBlur={() => { if (!form.say?.trim()) { setTelling(false); setGoTo(null); } }} maxLength={MAX_SAY} multiline accessibilityLabel="Note to the group"
+        placeholder="Where to meet, what to bring, what's covered" placeholderTextColor={c.muted}
+        style={[styles.input, styles.notes, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, web]}
+      />
+    </View>
+  ) : null;
+  const offers = say && (staying || form.stay?.length) ? null : (
+    <View style={styles.offers}>
+      {staying || form.stay?.length ? null : quiet('+ Place to stay', () => setStaying(true))}
+      {say ? null : quiet('+ Note to the group', () => { setTelling(true); setGoTo('say'); })}
+    </View>
+  );
   const notes = (
     <View style={{ marginTop: 10 }}>
       <Text style={[styles.label, { color: c.muted }]}>Notes</Text>
@@ -338,7 +362,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
           <View style={{ flex: 1, minWidth: 0 }}>{about}{warnings}{table}{places ? <Gallery places={places} phone={phone} /> : null}</View>
           <View style={{ width: 260 }}><TotalsBox t={sums} />{notes}</View>
         </View>
-      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <Travelers form={form} onChange={change} /> : null}
+      ) : <>{about}{sums ? <TotalsBox t={sums} /> : null}{trip ? <>{hostNote}<Travelers form={form} onChange={change} /><Stays form={form} onChange={change} open={staying} onClose={() => setStaying(false)} />{offers}</> : null}
         {/* money comes up only once there's a cost to split */}
         {trip && people && costs.length ? (
           <Pressable accessibilityRole="button" onPress={goSplit} style={styles.toBill}><Bill size={18} color={c.ink} /><Text style={[styles.askText, { color: c.ink }]}>Split trip costs</Text></Pressable>
@@ -364,6 +388,8 @@ const styles = themed({
   ask: { minHeight: minTap, justifyContent: 'center', paddingRight: 12 },
   askText: { fontFamily: font.bold, fontSize: 15, lineHeight: 20, textDecorationLine: 'underline' },
   open: { fontFamily: font.bold, fontSize: 14, lineHeight: 19, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 10, overflow: 'hidden' },
+  offers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginTop: -6, marginBottom: 6 },
+  say: { borderWidth: stroke, borderRadius: radius.md, padding: 12, marginBottom: 12 },
   toBill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: minTap, marginTop: -6, marginBottom: 8, paddingRight: 12 },
   costs: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 },
   pill: { minHeight: minTap, borderWidth: stroke, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
 import { Close, Trash } from './Icons';
+import { ShelfDocs } from './ShelfDocs';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
@@ -108,6 +109,7 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
       <Text style={[type.label, styles.section, { color: c.muted }]}>Active · {MAX_ACTIVE == null ? active.length : active.length > MAX_ACTIVE ? `${active.length} · over the limit of ${MAX_ACTIVE}` : `${active.length} of ${MAX_ACTIVE}`}</Text>
       {shown === 'list' ? <ListLook {...props} /> : shown === 'books' ? <BookLook {...props} /> : <CabinetLook {...props} />}
       {pickedList && shown !== 'list' ? <SavedActions list={pickedList} act={act} onDone={() => setPicked(null)} /> : null}
+      <ShelfDocs onOpen={() => useUI.getState().setShelfOpen(false)} />
     </View>
   );
 }

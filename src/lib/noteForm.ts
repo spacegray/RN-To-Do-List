@@ -14,6 +14,7 @@ import { US_AVERAGE } from './salesTax.ts';
 import type { FolderId } from './folders.ts';
 import { fingerprint, type FormatLine, type NoteFormat } from './noteFormat.ts';
 import { linksIn } from './links.ts';
+import { readStays, stayLines, type Stay } from './stays.ts';
 import { clean, going, personName, readWho, whoLines, whole, type Who } from './travelers.ts';
 
 export const KINDS = ['trip', 'basic', 'home', 'split', 'itinerary'] as const;
@@ -21,7 +22,7 @@ export type Kind = (typeof KINDS)[number];
 /** A line of boxes. A tick box holds 'x' or nothing. */
 export type Row = string[];
 /** `a`: the boxes at the top. `g`: groups of lines, one per day for an itinerary and just one otherwise. */
-export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who };
+export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who; /** its places to stay */ stay?: Stay[]; /** the host's note to the group */ say?: string };
 
 type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean; /** the most characters it takes */ max?: number };
 export type Column = Box & { check?: boolean };
@@ -256,6 +257,14 @@ function splitTotals(f: NoteForm): Totals {
   };
 }
 
+/** Everyone on a bill with what they pay, and under it what makes up the whole. Empty until there are amounts. */
+export function billShares(f: NoteForm): { name: string; email: string; pays: string; sums: [string, string][] }[] {
+  if (f.k !== 'split') return [];
+  const t = splitTotals(f);
+  if (t.line == null) return [];
+  return filled(f, f.g[0] ?? []).map((r, i) => ({ name: t.pairs[i][0], email: r[EMAIL].trim(), pays: t.pairs[i][1], sums: t.pairs.slice(t.line) }));
+}
+
 // ---- What a trip costs ---------------------------------------------------------------------------------------------
 
 export type Cost = { /** its day and line, as a key */ id: string; name: string; cents: number };
@@ -317,7 +326,7 @@ export function formText(f: NoteForm): string {
   }
   // a split bill's are with the totals already
   if (f.k !== 'split') blocks.push(t.about.map((b, i) => (f.a[i].trim() ? `${b.label.replace(' (optional)', '')}: ${f.a[i].trim()}` : '')).filter(Boolean));
-  if (f.k === 'itinerary') blocks.push(whoLines(f.who));
+  if (f.k === 'itinerary') blocks.push(f.say?.trim() ? [f.say.trim()] : [], whoLines(f.who), stayLines(f.stay));
   f.g.forEach((rows, d) => {
     const lines = filled(f, rows).map((r) => lineText(f, r));
     if (lines.length) blocks.push(f.k === 'itinerary' ? [`Day ${d + 1}`, ...lines] : lines);
@@ -346,6 +355,9 @@ export const setAbout = (f: NoteForm, i: number, v: string): NoteForm => {
 export const setCell = (f: NoteForm, g: number, r: number, c: number, v: string): NoteForm =>
   ({ ...(f.k === 'split' && c === 1 ? put(f, SPLIT.how, '') : f), g: f.g.map((rows, n) => (n === g ? rows.map((row, m) => (m === r ? row.map((x, k) => (k === c ? clean(v, TEMPLATES[f.k].cols[c].max) : x)) : row)) : rows)) });
 export const setWho = (f: NoteForm, who: Who): NoteForm => ({ ...f, who });
+export const setStays = (f: NoteForm, stay: Stay[]): NoteForm => ({ ...f, stay });
+export const MAX_SAY = 600;
+export const setSay = (f: NoteForm, v: string): NoteForm => ({ ...f, say: cleanNotes(v).slice(0, MAX_SAY) });
 /** What a plan's link opens, once it is one. A bare "example.com/menu" counts too. */
 export const linkOf = (typed: string): string | null => {
   const v = typed.trim();
@@ -384,7 +396,9 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
   });
   const a = list(r.a);
   const who = k === 'itinerary' ? readWho(r.who) : null;
-  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null) };
+  const stay = k === 'itinerary' ? readStays(r.stay) : [];
+  const say = k === 'itinerary' && typeof r.say === 'string' ? cleanNotes(r.say).slice(0, MAX_SAY) : '';
+  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null), ...(stay.length ? { stay } : null), ...(say ? { say } : null) };
 }
 
 /** A note that is (still) a template sheet: these are what Docs shows. */
