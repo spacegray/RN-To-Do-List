@@ -19,7 +19,7 @@
     <a class="pill" href="/terms">Terms</a>
   </nav>
 
-  <div class="label">Effective December 25, 2026</div>
+  <div class="label">Effective December 28, 2026</div>
   <h1>Privacy policy<span>.</span></h1>
   <p class="lede">This policy explains what personal information Plan &amp; Figure collects, how it is used and protected, and the choices available to you.</p>
 
@@ -60,6 +60,12 @@
 
   <h3>Photos in notes</h3>
   <p>Before a photo leaves your device, it is shrunk and saved as a new picture, which removes hidden details such as where and when it was taken. It is stored as a private file. The app shows it through a long link that is only given to you when you're signed in; anyone you pass that link to could open it until the photo is deleted. Photos are not encrypted like locked notes, so a note with photos cannot be locked.</p>
+
+  <h3>Sharing a trip or a bill</h3>
+  <p>When you invite people, we store a copy of that document on our servers, with the names and any email addresses you entered for them, and create a private link for each person. The copy leaves out email addresses, booking codes and your Notes box. Anyone holding a link can open the copy, react and comment without an account, and the names, reactions and comments are visible to you and to everyone invited to that document. We record when an invitation was sent and when a link was last opened, and show this to you. Invitation emails are sent only when you ask us to send them. Please enter another person's email address only if they would expect to hear from you. Each invitation includes a link to stop further invitations; if it is used, we keep an encoded form of that address (not the address itself) so that we do not email it again.</p>
+
+  <h3>Places to stay</h3>
+  <p>When you add a place to stay to an itinerary, your device sends the name or address you typed to OpenStreetMap to find it on a map. If you paste a booking link while signed in, our server opens that page to read its name, address and picture; the site sees our server, not you. The picture is then loaded by your device, and by the devices of people you invite, directly from that site.</p>
 
   <h2 id="google">3. Google user data</h2>
   <p>This section describes how Plan &amp; Figure accesses, uses, stores and shares information received from Google. Signing in with Google and connecting Google Calendar are separate, optional choices, and Google asks for your consent before either one begins.</p>
@@ -107,10 +113,11 @@
   <p>We use a small number of providers, only to run Plan &amp; Figure:</p>
   <ul>
     <li><strong>Supabase</strong>: database, sign-in, and sign-in emails. Servers in the United States (Ohio).</li>
-    <li><strong>Resend</strong>: delivers our emails (sign-in codes and the reminders you ask for), so it handles your email address and what the email says.</li>
+    <li><strong>Resend</strong>: delivers our emails (sign-in codes, and the reminders and invitations you ask for), so it handles your email address and what the email says.</li>
     <li><strong>Cloudinary</strong>: stores and delivers the photos you add to notes. Photos go straight from your device to Cloudinary, so it sees your IP address as any website does.</li>
     <li><strong>Vercel</strong>: hosts the website and counts visits.</li>
     <li><strong>Frankfurter</strong> (frankfurter.dev): publishes the exchange rates. When you open the currency converter, your device asks it for the day's rates, so it sees your IP address as any website does. The amounts and currencies you convert are never sent.</li>
+    <li><strong>OpenStreetMap (openstreetmap.org)</strong> only if a trip has a place to stay. It gets the name or address you typed and shows the map, so it sees your IP address as any website does, and so do the maps shown to people you invite.</li>
     <li><strong>Open-Meteo</strong> (open-meteo.com): only if you turn on the weather. Your device asks it for the forecast, so it sees your IP address as any website does, and the place you chose or your location, rounded to about 10 km. If you search for a place, it gets what you typed. The place stays on your device, and signing out removes it.</li>
     <li><strong>US Census Bureau</strong> and the <strong>California Department of Tax and Fee Administration</strong>: only when you tap "Use my location" for the sales tax on a split bill. Your browser asks you first. Your location, rounded to about 100 meters, goes to our server, which asks them for the state and the tax rate there. They do not get your IP address or anything about you, and we do not save the location. Only the rate and its place name (such as the city) are kept, in your note.</li>
     <li><strong>Google</strong>: provides the sign-in button and, if you choose to use them, Google sign-in and Google Calendar (see section 3).</li>
@@ -122,7 +129,7 @@
   <p>When you tap the microphone, your browser turns your speech into text. Depending on the browser, it may send the audio to its maker (such as Apple, Google or Microsoft) to do that, under that company's privacy policy. Plan &amp; Figure never receives or stores the audio, only the words, which are treated like anything you type.</p>
 
   <h2>5. How long we keep it</h2>
-  <p>We keep your account and what you create for as long as you have an account. When you delete a task, list or note, it is removed from your devices right away and permanently erased from our database after 30 days (so a mistake can be undone, and other devices can catch up). A photo you take out of a note is deleted from storage within about three days, and the photos in a deleted note within about three days of the note being erased. The same goes for photos in a deleted account. When you delete your account, it is erased with everything in it 7 days later (by the nightly clean-up after that). Until then, signing back in lets you keep it.</p>
+  <p>We keep your account and what you create for as long as you have an account. When you delete a task, list or note, it is removed from your devices right away and permanently erased from our database after 30 days (so a mistake can be undone, and other devices can catch up). When you stop sharing a document, its copy, links, comments and reactions are erased right away; if you delete the document, its links stop working at once and the copy is erased within a day. A photo you take out of a note is deleted from storage within about three days, and the photos in a deleted note within about three days of the note being erased. The same goes for photos in a deleted account. When you delete your account, it is erased with everything in it 7 days later (by the nightly clean-up after that). Until then, signing back in lets you keep it.</p>
 
   <h2>6. Your choices and rights</h2>
   <ul>
