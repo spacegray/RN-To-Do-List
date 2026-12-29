@@ -167,7 +167,7 @@ export function CalcScreen() {
           </ScrollView>
           <View style={[styles.exprRow, short && state.tape.length > 0 && { paddingLeft: 84 }]}>
             <Text style={[styles.expr, { color: c.violet, flexShrink: 1 }]} numberOfLines={1}>{expr || ' '}</Text>
-            {soFar ? <Text style={[styles.expr, { color: c.ink }]} numberOfLines={1}> {soFar}</Text> : null}
+            {soFar ? <Text style={[styles.expr, { color: c.ink, marginLeft: 9 }]} numberOfLines={1}>{soFar}</Text> : null}
           </View>
           <Animated.Text
             key={value}
