@@ -143,7 +143,7 @@ function Unsaved({ count, why }: { count: number; why: 'signout' | 'demo' | 'oth
  * Web: Google's own button, so Google's screen names the app's own site instead of the Supabase project address. If Google's
  * script can't load (blocked or offline), a note points to email sign-in instead.
  */
-export function GoogleButton({ dark }: { dark?: boolean }) {
+export function GoogleButton({ dark, square = false }: { dark?: boolean; square?: boolean }) {
   const c = useTheme();
   const onDark = dark ?? c.mode === 'dark';
   const host = useRef<HostInstance>(null);
@@ -154,11 +154,11 @@ export function GoogleButton({ dark }: { dark?: boolean }) {
     if (!el || !width) return;
     let live = true;
     void renderGoogleButton(el, {
-      width, dark: onDark,
+      width, dark: onDark, square,
       onToken: (token, nonce) => { void useAuth.getState().signInWithGoogleToken(token, nonce); },
     }).then((ok) => { if (live && !ok) setFailed(true); });
     return () => { live = false; };
-  }, [width, onDark]);
+  }, [width, onDark, square]);
   if (failed) {
     // Google's script was blocked or offline; the old redirect sign-in is switched off, so point to email instead
     return (
@@ -169,7 +169,7 @@ export function GoogleButton({ dark }: { dark?: boolean }) {
     );
   }
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.googleWrap}>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.googleWrap, square && { marginBottom: 0 }]}>
       <View ref={host} style={styles.googleHost} />
     </View>
   );

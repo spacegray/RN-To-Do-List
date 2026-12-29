@@ -54,7 +54,7 @@ export async function makeNonce(): Promise<{ raw: string; hashed: string }> {
  */
 export async function renderGoogleButton(
   el: HTMLElement,
-  opts: { width: number; dark: boolean; onToken: (token: string, nonce: string) => void },
+  opts: { width: number; dark: boolean; square?: boolean; onToken: (token: string, nonce: string) => void },
 ): Promise<boolean> {
   if (!(await loadGoogle())) return false;
   const google = gsi();
@@ -70,7 +70,7 @@ export async function renderGoogleButton(
   });
   el.innerHTML = '';
   google.accounts.id.renderButton(el, {
-    type: 'standard', theme: opts.dark ? 'filled_black' : 'outline', size: 'large', shape: 'pill',
+    type: 'standard', theme: opts.dark ? 'filled_black' : 'outline', size: 'large', shape: opts.square ? 'rectangular' : 'pill',
     text: 'continue_with', logo_alignment: 'left', width: Math.min(400, Math.max(200, Math.round(opts.width))),
   });
   return true;

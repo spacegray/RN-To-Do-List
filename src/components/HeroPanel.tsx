@@ -197,7 +197,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const mode = useTheme().mode;
   const fill = useUI(selectFill);
   const look = useUI((s) => s.look);
-  const own = look === 'ledger' && !launcher; // Ledger's colors, not the landing's
+  const own = look === 'ledger'; // Ledger's colors, not the Playful landing's
   const start = own ? GRAPHITE : PRESETS[0];
   const presets = own ? [GRAPHITE, ...PRESETS] : PRESETS;
   const dir = useUI((s) => s.heroDir);
@@ -276,11 +276,11 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
       {launcher ? (
         <Animated.View style={[styles.launchSpot, { top: top + 16 }, fade]}>
           <View>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pill.ring, { borderColor: ink }, ringStyle]} />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pill.ring, { borderColor: ink }, own && { borderRadius: 6, borderWidth: 1 }, ringStyle]} />
             <Bouncy accessibilityRole="button" accessibilityLabel={open ? 'Close Site Themes' : 'Site Themes: customize your experience'} aria-expanded={open} onPress={() => toggle(!open)}
-              style={[pill.launch, { borderColor: ink }]}>
+              style={[pill.launch, { borderColor: ink }, own && pill.plain]}>
               <Palette size={18} color={ink} />
-              <Text style={[pill.launchText, { color: ink }]}>Site Themes</Text>
+              <Text style={[pill.launchText, { color: ink }, own && pill.plainText]}>Site Themes</Text>
             </Bouncy>
           </View>
         </Animated.View>
@@ -313,7 +313,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
                   options={[['on', 'Show', 'Show Mission Control'], ['off', 'Hide', 'Hide Mission Control']] as const} />
               </View>
             </View>
-            {launcher ? <Text style={styles.hint}>Style and light or dark show inside.</Text> : null}
+            {launcher ? <Text style={styles.hint}>{own ? 'Colors and light or dark show inside.' : 'Light or dark shows inside.'}</Text> : null}
 
             {hasSounds ? (
               <Fold name="Sounds" open={section === 'sounds'} onPress={() => flip('sounds')} aside={<Text style={styles.aside}>{soundSummary(effects, alert)}</Text>}>
@@ -410,6 +410,8 @@ const pill = StyleSheet.create({
   launch: { height: 40, flexDirection: 'row', gap: 6, paddingLeft: 10, paddingRight: 14, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   launchText: { fontFamily: faces.bold, fontSize: 14 },
   ring: { borderRadius: 20, borderWidth: 2 },
+  plain: { height: 44, borderRadius: 6, borderWidth: 1, borderColor: '#CFCFCA', backgroundColor: '#FFFFFF' },
+  plainText: { fontFamily: 'IBMPlexSans_500Medium', fontSize: 15 },
 });
 
 const styles = themed({

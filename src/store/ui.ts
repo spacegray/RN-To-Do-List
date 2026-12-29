@@ -236,8 +236,8 @@ export const useUI = create<UIState>()(
 /** True while the landing view covers the app. */
 export const selectLanding = (s: UIState) => s.landingOpen && (process.env.EXPO_OS === 'web' || !s.seenLanding || s.locked);
 
-/** The landing always shows the hero colors; past it, Ledger has colors of its own. */
-const inLedger = (s: UIState) => s.look === 'ledger' && !selectLanding(s);
+/** Ledger has colors of its own. */
+const inLedger = (s: UIState) => s.look === 'ledger';
 /** The colors the color panel is editing. */
 export const selectFill = (s: UIState) => (inLedger(s) ? s.ledgerFill : s.heroFill);
 

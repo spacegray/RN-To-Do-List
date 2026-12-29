@@ -38,13 +38,14 @@
       addEventListener('appinstalled', function () { window.__install = null; });
     </script>
     <script>
-      /* paint the saved hero gradient before the app loads, so the landing is the first thing seen */
+      /* paint the saved hero gradient (or Ledger's desk color) before the app loads, so the landing is the first thing seen */
       (function () {
         var fill = ['#F4ECDD', '#E3D3BC', '#C9B49A', '#A8957E'], dir = 'diag';
         try {
           var s = JSON.parse(localStorage.getItem('daypad.ui') || 'null');
           var f = s && s.state && s.state.heroFill;
-          if (Array.isArray(f) && f.length >= 2 && f.every(function (c) { return /^#[0-9a-f]{3,8}$/i.test(c); })) fill = f;
+          if (s && s.state && s.state.look === 'ledger') fill = ['#C6C5C0', '#D9D6CF'];
+          else if (Array.isArray(f) && f.length >= 2 && f.every(function (c) { return /^#[0-9a-f]{3,8}$/i.test(c); })) fill = f;
           if (s && s.state && ['down', 'diag', 'across'].indexOf(s.state.heroDir) >= 0) dir = s.state.heroDir;
         } catch (e) {}
         var deg = dir === 'down' ? 180 : dir === 'across' ? 90 : 150;

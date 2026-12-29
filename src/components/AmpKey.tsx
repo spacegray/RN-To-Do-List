@@ -5,14 +5,14 @@ import { palette } from '../theme/tokens';
 
 
 /** Plan & Figure's mark: the "&" calculator key, lime with a black edge and offset shadow. */
-export function AmpKey({ size, shadow = true, ink = palette.ink, fill = palette.lime }: { size: number; shadow?: boolean; /** Ledger's header draws it in one color */ ink?: string; fill?: string }) {
+export function AmpKey({ size, shadow = true, ink = palette.ink, fill = palette.lime, edge: line }: { size: number; shadow?: boolean; /** Ledger's header draws it in one color */ ink?: string; fill?: string; /** its outline, when it isn't the fill's own color */ edge?: string }) {
   const edge = Math.max(2, size * 0.035);
   const glyph = size * 0.62;
   return (
     <View
       aria-hidden
       style={{
-        width: size, height: size, borderRadius: size * 0.24, borderWidth: edge, borderColor: fill === palette.lime ? ink : fill,
+        width: size, height: size, borderRadius: size * 0.24, borderWidth: line ? 1 : edge, borderColor: line ?? (fill === palette.lime ? ink : fill),
         backgroundColor: fill, alignItems: 'center', justifyContent: 'center',
         boxShadow: shadow ? `${size * 0.06}px ${size * 0.06}px 0px ${palette.ink}` : undefined,
       }}
