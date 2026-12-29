@@ -79,7 +79,7 @@ In suggested order. One mockup covers the first four batches.
 |---|---|---|---|
 | A | **Site Themes**: one small panel, the same on the landing page and in the app, with a labelled Theme button in the header | 🟢 | **Built** (Dec 2026). Playful or Ledger, light or dark, and colors, in about half the height. It took the place of a separate "Customize your experience" step |
 | A | Custom presets fold away in the color panel | 🟢 | **Built** (Dec 2026), closed to begin with. The row still shows the saved mixes as small dots and how many there are |
-| B | Photos in notes and docs, in Cloudinary | 🔴 | **Built, not live** (Dec 2026) for notes and template sheets on the web; the [setup steps](PHASE-1.md#turning-on-photos) come first. Up to 10 a note, 40 a day and 200 a person. Masked to fit the page (taped print, rounded, full width); a tap enlarges. Private photos need Cloudinary's **authenticated** type with signed links, signed on our server after checking whose photo it is. Shrunk and stripped of location before upload; size limits; deleted with the note and the account. Locked notes: no photos until they can be encrypted too. **Decided:** its own Cloudinary account, away from client work: a free account has one product environment, and everything in it shares the same keys and 25 monthly credits |
+| B | Photos in notes and docs, in Cloudinary | 🔴 | **Live** (Dec 2026) for notes and template sheets on the web ([setup steps](PHASE-1.md#turning-on-photos)). Up to 10 a note, 40 a day and 200 a person. Masked to fit the page (taped print, rounded, full width); a tap enlarges. Private photos need Cloudinary's **authenticated** type with signed links, signed on our server after checking whose photo it is. Shrunk and stripped of location before upload; size limits; deleted with the note and the account. Locked notes: no photos until they can be encrypted too. **Decided:** its own Cloudinary account, away from client work: a free account has one product environment, and everything in it shares the same keys and 25 monthly credits |
 | C | Paste trip links and get cards in the itinerary | 🟡 | Paste one or many. Reads a page's public preview (title, picture, description) on our server where the site allows it, blocking internal addresses. Sorted into activities, food and stays, then onto days, for the person to correct |
 | C | Tripadvisor links | 🟡 | Their terms ban automated reading of their pages, and the API (Terra: 1,000 free lookups once, then about 1.5 cents each) doesn't allow storing what it returns. So: take the name from the link, keep the link, and let the person add their own notes and photos |
 | D | Receipts: photo → store, date, total, tax and items | 🟡 | Reads on the device first (free, less accurate), AI later. People confirm before anything is saved. Attaches to an expense sheet or a bill split as proof, even when nothing could be read. Needs batch B |
@@ -295,7 +295,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 | Tip and split in the calculator, which can become a Split a bill doc | **Done** |
 | The answer as you type; paste a number | **Done** |
 | Currency conversion (Frankfurter, free) | **Done** |
-| Unit conversion | **Built, not live** (Dec 2026) |
+| Unit conversion | **Done** |
 | Days between dates; loan and mortgage | 🟢 |
 | Scientific mode (mathjs, never `eval`) | 🟡 |
 
@@ -303,9 +303,9 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Feature | Ease | Notes |
 |---|---|---|
-| Travelers, travel details, costs, links and photo places in itineraries; split trip costs into a bill | 🟢 | **Built, not live** (Dec 2026). One photo at the top, one per day, the rest in a gallery. Emails and booking codes stay out of exports |
-| Invite people to view a copy of an itinerary or a bill, with comments and reactions | 🟡 | **Built, not live** (Dec 2026). A private link for each person to a copy from when it was last sent; comments and reactions on the whole trip, a day, a plan or a place to stay; "Stop sharing" any time. Signed-in senders, 15 emails a day each. The tables and the `share` function went online Dec 28, 2026; the app itself isn't live yet |
-| Places to stay with a map and booking link details, a note from the host, upcoming trips and recent docs on the shelf | 🟢 | **Built, not live** (Dec 2026). Maps from OpenStreetMap; its free service is for light use, so move to a paid map if traffic grows |
+| Travelers, travel details, costs, links and photo places in itineraries; split trip costs into a bill | 🟢 | **Live** (Dec 2026). One photo at the top, one per day, the rest in a gallery. Emails and booking codes stay out of exports |
+| Invite people to view a copy of an itinerary or a bill, with comments and reactions | 🟡 | **Live** (Dec 2026). A private link for each person to a copy from when it was last sent; comments and reactions on the whole trip, a day, a plan or a place to stay; "Stop sharing" any time. Signed-in senders, 15 emails a day each. |
+| Places to stay with a map and booking link details, a note from the host, upcoming trips and recent docs on the shelf | 🟢 | **Live** (Dec 2026). Maps from OpenStreetMap; its free service is for light use, so move to a paid map if traffic grows |
 | Two or more people editing the same doc | 🔴 | After invites. Edits go box by box, so two people in different boxes don't overwrite each other. The owner gets a protected copy when sharing starts, then regular saved versions with who changed what, and can restore any of them. Supabase Realtime |
 | Shared lists with live updates | 🟡 | Plus; Supabase Realtime |
 | Share sheet (Messages, Mail, AirDrop), text and email links | 🟢 | |

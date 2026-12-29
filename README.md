@@ -19,7 +19,7 @@
 
 <p align="center">
   <img src="docs/screenshots/tasks-light.png" width="200" alt="Tasks in light mode: a greeting, 1 of 4 done, a gradient progress bar and a task being typed with a lime preview chip reading Tomorrow 5:00 pm, #family, High priority">
-  <img src="docs/screenshots/calc-dark.png" width="200" alt="Calculator in dark mode: a tape and its result, with Save result, Save tape, Undo and Copy buttons">
+  <img src="docs/screenshots/calc-dark.png" width="200" alt="Calculator in dark mode: a tape of past sums, 120 × 3 with its answer shown while typing, a Calc, Currency and Units switch, and Save result, Tip &amp; split, Undo and Copy buttons">
   <img src="docs/screenshots/notes-light.png" width="200" alt="Notes in light mode: a pinned note called Café invoice with the saved calculation in a dashed block and a note written underneath">
   <img src="docs/screenshots/tour-calc-dark.png" width="200" alt="The guided tour on the calculator: a lime ring around Save result and a card explaining what it does">
 </p>
