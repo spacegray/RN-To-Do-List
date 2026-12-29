@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Editor } from '@tiptap/core';
-import { Slice, Fragment } from '@tiptap/pm/model';
-import { changeCase, extensions } from '../lib/noteSchema';
-import { fromDoc, toDoc, type Align, type DocNode } from '../lib/noteFormat';
+import { useCallback, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { changeCase } from '../lib/noteSchema';
+import type { Align } from '../lib/noteFormat';
+import { noteVars, textCss, useRichEditor } from './noteEditing';
 import { useEscape } from '../lib/useEscape';
 import { useTheme } from '../theme/useTheme';
 import { font, noteInk, stroke } from '../theme/tokens';
@@ -12,66 +11,19 @@ import { canListen } from '../lib/speech';
 import { AlignIcon, BackIcon, HighlighterIcon } from './Icons';
 import { LINE, ruled, type NoteBodyProps } from './PlainBody';
 
-/** The note's text with formatting (web). Loaded on its own by NoteBody.web.tsx. */
+/** The note's text with formatting (web). Loaded on its own by NoteBody.web.tsx, together with the pop-out window's page. */
+export { PopOutPage } from './PopOutPage';
 
 type Choice = { label: string; on: boolean; run: () => void; show: ReactNode; swatch?: boolean };
 type Menu = 'size' | 'tone' | 'hilite' | 'align';
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
-const signature = (body: string, format: unknown) => `${JSON.stringify(format ?? null)}\n${body}`;
 
 export default function RichBody({ body, format, onChange, placeholder, phone, id, photos, ref }: NoteBodyProps) {
   const c = useTheme();
   const ink = noteInk[c.mode];
-  const host = useRef<HTMLDivElement>(null);
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const [, redraw] = useState(0);
+  const { host, editor } = useRichEditor({ body, format, onChange, placeholder });
   const heard = useRef('');
   const [menu, setMenu] = useState<Menu | null>(null);
-  const latest = useRef({ body, format, onChange });
-  /** what the editor last held, to tell its own edits from ones that arrive from another tab or device */
-  const held = useRef(signature(body, format));
-  useLayoutEffect(() => { latest.current = { body, format, onChange }; });
-
-  useEffect(() => {
-    const e = new Editor({
-      element: host.current!,
-      extensions: extensions(placeholder),
-      content: toDoc(latest.current.body, latest.current.format),
-      // typing "*" or "**" stays what was typed
-      enableInputRules: false,
-      enablePasteRules: false,
-      coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: '\n' } },
-      editorProps: {
-        attributes: { class: 'note-text', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' },
-        // plain text: one line each, blank lines kept
-        clipboardTextParser: (text, _context, _plain, view) => {
-          const { nodes, text: make } = view.state.schema;
-          return new Slice(Fragment.from(text.split(/\r\n?|\n/).map((t) => nodes.paragraph.create(null, t ? make.call(view.state.schema, t) : null))), 1, 1);
-        },
-      },
-      onUpdate: ({ editor: ed }) => {
-        const next = fromDoc(ed.getJSON() as DocNode);
-        held.current = signature(next.body, next.format);
-        latest.current.onChange(next);
-      },
-      onTransaction: () => redraw((n) => n + 1),
-    });
-    setEditor(e);
-    return () => e.destroy();
-    // one editor per open note; later changes to the note go through the effect below
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // the note changed somewhere else while it's open
-  useEffect(() => {
-    if (!editor || held.current === signature(body, format)) return;
-    held.current = signature(body, format);
-    const { from, to } = editor.state.selection;
-    editor.commands.setContent(toDoc(body, format), { emitUpdate: false });
-    const max = editor.state.doc.content.size;
-    editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
-  }, [editor, body, format]);
-
   // spoken words go in at the cursor (at the end if the note was never tapped), keeping the formatting there
   const insert = useCallback((text: string) => {
     if (!editor || !text) return;
@@ -178,10 +130,7 @@ export default function RichBody({ body, format, onChange, placeholder, phone, i
     </div>
   );
 
-  const vars = {
-    '--ink': c.ink, '--inverse': c.inverseInk, '--muted': c.muted, '--rule': c.rule, '--focus': c.violet,
-    ...Object.fromEntries([...Object.entries(ink.tone).map(([k, v]) => [`--tone-${k}`, v]), ...Object.entries(ink.hilite).map(([k, v]) => [`--hi-${k}`, v])]),
-  } as CSSProperties;
+  const vars = noteVars(c);
   return (
     <div style={{ ...vars, display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 }}>
       <style>{css()}</style>
@@ -206,20 +155,7 @@ const css = () => `
 .note-photo { float: right; clear: right; width: 240px; margin: 4px 6px 18px 22px; }
 .note-photo-full { float: none; clear: both; width: auto; margin: 0 0 18px; }
 @media (max-width: 599px) { .note-photo { float: none; width: min(240px, 76%); margin: 4px auto 18px; } .note-photo-full { width: auto; margin: 0 0 18px; } }
-.note-text { outline: none; min-height: 100%; box-sizing: border-box; color: var(--ink); font: 18px/${LINE}px ${font.medium}; overflow-wrap: anywhere; }
-.note-text ::selection { background: color-mix(in srgb, var(--focus) 24%, transparent); }
-.note-text p { margin: 0; min-height: ${LINE}px; }
-.note-text p[data-align=center] { text-align: center; }
-.note-text p[data-align=right] { text-align: right; }
-.note-text strong { font-family: ${font.bold}; font-weight: normal; }
-.note-text em { font-style: italic; }
-.note-text [data-size] { line-height: 0; }
-.note-text [data-size=small] { font-size: 15px; }
-.note-text [data-size=large] { font-size: 23px; }
-${['violet', 'red', 'green', 'blue', 'gray'].map((t) => `.note-text [data-tone=${t}] { color: var(--tone-${t}); }`).join('\n')}
-${['lime', 'pink', 'sun', 'sky'].map((h) => `.note-text [data-hilite=${h}] { background: var(--hi-${h}); border-radius: 3px; }`).join('\n')}
-.note-text p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
-
+${textCss()}
 .note-guess { font: 16px/22px ${font.medium}; color: var(--muted); padding: 4px 14px; }
 .note-tools { flex: none; padding: 2px 0 6px; }
 .note-tools.note-phone { padding: 4px 0; border-top: 1.5px solid var(--rule); margin: 0 -18px; }

@@ -19,6 +19,8 @@ import { font, radius, stroke, type } from '../theme/tokens';
 import { brandKey, themed } from '../theme/styles';
 import { useNotes } from '../store/notes';
 import { useUI } from '../store/ui';
+import { closePopOut, hasPopOut, popOutNote, usePopOut } from '../store/popOut';
+import { canPopOut } from '../lib/popOut';
 import { play } from '../lib/sounds';
 import { edit, lockNow, passwordFor, removeLock, useVault } from '../store/vault';
 import { canLock } from '../lib/noteLock';
@@ -79,8 +81,10 @@ export function NoteEditor({ id }: { id: string }) {
   const [remind, setRemind] = useState(false);
   useEscape(() => { if (full) setFull(false); else close(); });
 
+  const popped = usePopOut((s) => s.out?.id === id);
   const area = useVisibleArea();
   const from = note?.locked ? secret : note;
+  const popOut = () => { if (popped) closePopOut(); else void popOutNote(id).then((ok) => { if (ok) open(null); }); };
   const form = useMemo(() => readForm(from?.form, from?.body ?? ''), [from?.form, from?.body]);
 
   if (!note) return null;
@@ -181,7 +185,7 @@ export function NoteEditor({ id }: { id: string }) {
           {phone && more && !full && !shut ? <View style={styles.top}>{actions}</View> : null}
           {shut || (full && !phone) ? null : form ? <><Text style={[styles.titleLabel, { color: c.muted }]}>Title</Text>{title}</> : title}
           {/* a plain note on a phone keeps the room for writing: these wait behind the dots */}
-          {shut || full || (phone && !form && !more) ? null : <NoteMeta note={note} />}
+          {shut || full || (phone && !form && !more) ? null : <NoteMeta note={note} popOut={hasPopOut && !phone && canPopOut(note) ? { on: popped, press: popOut } : undefined} />}
           {note.locked && !shut && !full ? (
             <View style={[styles.open, { borderColor: c.edge, backgroundColor: c.lime }]}>
               <Text style={[styles.smallText, { color: c.onLime, flex: 1 }]}>Unlocked for now</Text>

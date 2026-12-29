@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-301_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-305_passing-1E7A5E)
 
 </div>
 
@@ -72,6 +72,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Write under a calculation.** Saved calculations render as a formatted, copyable block with your text below.
 - **Formatting.** Bold, italic, cross out, three text sizes, six text colors, four highlighters, alignment, and UPPER or lower case for the selected words. Each theme has its own readable shades. The text itself is still saved plain, so search and previews work as before. Web only for now.
 - **Full screen.** Tasks and notes can fill the whole window. In a list, tap any empty line to write and press Enter for the next one. Esc goes back.
+- **Pop-out window.** On a computer, open a note in its own small window and keep typing while you work somewhere else. In Chrome and Edge it stays on top of other apps; other browsers open a normal small window. It saves to the same note and closes with the app.
 - **Room to write.** On phones a note fills the screen, on ruled paper, and stays above the keyboard.
 - **Reminders.** In 1 hour, Tonight 8 pm or Tomorrow 9 am. On phones they are scheduled local notifications. On the web the app shows a banner and a browser notification while the tab is open.
 - **Sounds.** Small effects for adding, finishing, moving and deleting tasks and for calculator keys, and a choice of three reminder alerts (Chime, Bell, Marimba). Made with Web Audio, so there are no sound files. Turn either off in Site Themes. Web only; phone apps use the phone's own notification sound. A sound check plays the alert until it's switched off, with a meter reading what the app sends to the speakers. A reminder that comes due while the browser is blocking sound rings as soon as it can.
@@ -181,7 +182,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-303 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency and unit conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+305 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency and unit conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

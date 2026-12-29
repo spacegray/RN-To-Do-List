@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Bouncy } from './Bouncy';
-import { Folder, User } from './Icons';
+import { Folder, PopOut, User } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
@@ -11,18 +11,18 @@ import { useAuth } from '../store/auth';
 import { useNotes, type Note } from '../store/notes';
 import { syncNow, useSync } from '../store/sync';
 
-/* Under a note's title: the folder it's in, and whether it's saved to an account. */
+/* Under a note's title: the folder it's in, whether it's saved to an account, and its pop-out window on computers. */
 
-export function NoteMeta({ note }: { note: Note }) {
+export function NoteMeta({ note, popOut }: { note: Note; popOut?: { on: boolean; press: () => void } }) {
   const c = useTheme();
   const [picking, setPicking] = useState(false);
   const signedIn = useAuth((s) => !!s.session);
   const saved = useSync((s) => s.sent.notes[note.id] === note.changedAt);
   const status = useSync((s) => s.status);
-  const chip = (key: string, label: string, name: string, press: () => void, on = false, icon?: 'folder' | 'user', radioRole = false) => (
+  const chip = (key: string, label: string, name: string, press: () => void, on = false, icon?: 'folder' | 'user' | 'window', radioRole = false) => (
     <Bouncy key={key} onPress={press} accessibilityRole={radioRole ? 'radio' : 'button'} aria-checked={radioRole ? on : undefined} accessibilityLabel={name}
       style={[styles.chip, { borderColor: c.edge, backgroundColor: on ? c.violet : c.card }]}>
-      {icon === 'folder' ? <Folder size={16} color={c.ink} /> : icon === 'user' ? <User size={16} color={c.ink} /> : null}
+      {icon === 'folder' ? <Folder size={16} color={c.ink} /> : icon === 'user' ? <User size={16} color={c.ink} /> : icon === 'window' ? <PopOut size={16} color={c.ink} /> : null}
       <Text style={[styles.text, { color: on ? c.onViolet : c.ink }]}>{label}</Text>
     </Bouncy>
   );
@@ -39,6 +39,7 @@ export function NoteMeta({ note }: { note: Note }) {
   return (
     <View style={[styles.bar, styles.row, { flexWrap: 'wrap' }]}>
       {chip('folder', folderName(note.folder) || 'Add to folder', note.folder ? `Folder: ${folderName(note.folder)}. Change` : 'Add to a folder', () => setPicking(true), false, 'folder')}
+      {popOut ? chip('window', popOut.on ? 'Close pop-out' : 'Pop out', popOut.on ? 'Close the pop-out window' : 'Pop out into a small window', popOut.press, false, 'window') : null}
       {!supabase ? null
         : !signedIn ? chip('save', 'Save to account', 'Save to an account', () => useAuth.getState().openAccount(), false, 'user')
           : saved ? <Text style={[styles.say, { color: c.muted }]}>Saved to your account</Text>
