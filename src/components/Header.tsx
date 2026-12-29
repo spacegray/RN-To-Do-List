@@ -105,13 +105,13 @@ export function AppTools({ skipTheme, short }: { /** something else needs the ro
 }
 
 /** The logo, which goes back to the home page. */
-export function HomeKey() {
+export function HomeKey({ small }: { /** just the key, where the row is full */ small?: boolean }) {
   const c = useTheme();
   const home = useUI((s) => s.home);
   const { width } = useWindowDimensions();
   const ledger = useLook((s) => s.look === 'ledger');
   const mark = ledger ? <AmpKey size={30} shadow={false} ink={c.bg} fill={c.ink} />
-    : width < PHONE ? <AmpKey size={30} /> : <LogoCluster size={28} edge={c.mode === 'dark' ? c.edge : undefined} />;
+    : small || width < PHONE ? <AmpKey size={30} /> : <LogoCluster size={28} edge={c.mode === 'dark' ? c.edge : undefined} />;
   if (home) return mark;
   return <Bouncy accessibilityRole="button" accessibilityLabel="Home" hitSlop={8} onPress={() => useUI.getState().goHome()}>{mark}</Bouncy>;
 }
@@ -182,7 +182,7 @@ export function Header({ label, title, accent, left }: { label: string; title?: 
     <View style={styles.wrap}>
       <View style={styles.row}>
         <View style={styles.brand}>
-          {width >= 350 || !left ? <HomeKey /> : null}
+          {width >= 350 || !left ? <HomeKey small={!!left} /> : null}
           {left ?? <Text style={[type.label, { color: c.muted, flexShrink: 1 }]} accessibilityRole="text" numberOfLines={1}>{label}</Text>}
         </View>
         <View style={styles.icons}>

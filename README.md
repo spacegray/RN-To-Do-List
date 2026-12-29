@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-294_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-301_passing-1E7A5E)
 
 </div>
 
@@ -64,6 +64,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Export.** Any list or note, or all of them, as a PDF notepad sheet (boxes to tick, spare lines to type on, a link back to the app), a version written for AI assistants, or plain text. Made on the device. PDFs come phone-sized with large text, or as a full page to print.
 - **Email reminders.** "Email me" on a task with a due date sends a branded email when it's due, or an hour or a day before. A Postgres schedule claims each reminder once and a Supabase Edge Function sends it, with retries and daily limits.
 - **Currency converter.** Switch to Currency, pick two of 52 currencies and type an amount or a sum (`120 × 3`). Rates come from [Frankfurter](https://frankfurter.dev), show their date, and are saved for offline use. Save a conversion to a note or carry it into the calculator.
+- **Unit converter.** Switch to Units for length, weight, volume, temperature, area and speed: 45 units, from cups to nautical miles. It remembers the last two you used for each, works offline, and takes sums (`3 × 26.2` miles).
 - **Keyboard support on the web.** Numbers, `+ − * /`, Enter, Backspace, Esc, Cmd or Ctrl + Z, and pasting a number such as `$1,250.00`.
 
 ### Notes and reminders
@@ -128,6 +129,7 @@ src/
   lib/
     calc.ts             calculator engine: a pure reducer with precedence, undo and tape
     currency.ts         conversion, rounding and rate checks
+    units.ts            unit sizes, conversion and search
     parseTask.ts        natural language quick add and due date formatting
     reminders.ts        native notifications (reminders.web.ts for browsers)
     useNow.ts           ticking clock for overdue and "today" states
@@ -179,7 +181,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-294 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+301 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency and unit conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

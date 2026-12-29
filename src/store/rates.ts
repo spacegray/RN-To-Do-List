@@ -6,6 +6,8 @@ import { CURRENCIES, RATES_URL, parseRates, type Rates } from '../lib/currency';
 const FRESH_FOR = 6 * 3600000; // the service publishes daily; a few checks a day is plenty
 const TIMEOUT = 10000;
 
+export type CalcMode = 'calc' | 'money' | 'units';
+
 type RatesState = {
   rates: Rates | null;
   fetchedAt: number;
@@ -13,12 +15,12 @@ type RatesState = {
   to: string;
   /** recently picked, newest first, for the top of the picker */
   recent: string[];
-  /** the calculator shows the converter */
-  on: boolean;
+  /** what the calculator is showing */
+  mode: CalcMode;
   status: 'idle' | 'loading' | 'failed';
   /** which side the currency picker is choosing for, or null when it's closed */
   picking: 'from' | 'to' | null;
-  setOn: (on: boolean) => void;
+  setMode: (mode: CalcMode) => void;
   pick: (side: 'from' | 'to', code: string) => void;
   swap: () => void;
   /** gets new rates when the saved ones are old; the saved ones stay in use if that fails */
@@ -29,9 +31,9 @@ type RatesState = {
 export const useRates = create<RatesState>()(
   persist(
     (set, get) => ({
-      rates: null, fetchedAt: 0, from: 'USD', to: 'EUR', recent: ['USD', 'EUR', 'GBP'], on: false, status: 'idle', picking: null,
+      rates: null, fetchedAt: 0, from: 'USD', to: 'EUR', recent: ['USD', 'EUR', 'GBP'], mode: 'calc', status: 'idle', picking: null,
 
-      setOn: (on) => set({ on }),
+      setMode: (mode) => set({ mode }),
 
       pick: (side, code) => set((s) => {
         if (!(code in CURRENCIES)) return s;
@@ -63,6 +65,14 @@ export const useRates = create<RatesState>()(
         }
       },
     }),
-    persisted('rates', { version: 1, partialize: ({ rates, fetchedAt, from, to, recent, on }) => ({ rates, fetchedAt, from, to, recent, on }) }),
+    persisted('rates', {
+      version: 2,
+      partialize: ({ rates, fetchedAt, from, to, recent, mode }) => ({ rates, fetchedAt, from, to, recent, mode }),
+      // version 1 only knew whether the currency converter was showing
+      migrate: (saved) => {
+        const { on, ...rest } = saved as { on?: boolean; rates: Rates | null; fetchedAt: number; from: string; to: string; recent: string[] };
+        return { ...rest, mode: on ? 'money' : 'calc' };
+      },
+    }),
   ),
 );

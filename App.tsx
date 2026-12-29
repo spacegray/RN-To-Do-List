@@ -42,6 +42,7 @@ import { GuestPage, useInvitation } from './src/components/GuestPage';
 import { NewNoteHost } from './src/components/NewNote';
 import { CalcSheetsHost } from './src/components/CalcSheets';
 import { CurrencyPickerHost } from './src/components/Currency';
+import { UnitPickerHost } from './src/components/Units';
 import './src/store/sync'; // starts background sync when Supabase is configured
 import { Toast } from './src/components/Toast';
 import { InstallSheetHost } from './src/components/InstallApp';
@@ -65,6 +66,7 @@ import { useNotes } from './src/store/notes';
 import { useCalc } from './src/store/calc';
 import { useDrafts } from './src/store/drafts';
 import { useRates } from './src/store/rates';
+import { useUnits } from './src/store/units';
 import { useWeather } from './src/store/weather';
 import { useGoogleCalendar } from './src/store/googleCalendar';
 import { syncAcrossTabs } from './src/store/persist';
@@ -72,7 +74,7 @@ import { syncAcrossTabs } from './src/store/persist';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const order: Tab[] = ['tasks', 'calc', 'notes', 'docs'];
-const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates, useWeather, useGoogleCalendar];
+const stores = [useUI, useLists, useTasks, useNotes, useCalc, useDrafts, useRates, useUnits, useWeather, useGoogleCalendar];
 
 function useHydrated() {
   const [ok, setOk] = useState(() => stores.every((s) => s.persist.hasHydrated()));
@@ -176,6 +178,7 @@ function Shell() {
       <InviteSheetHost />
       <NewNoteHost />
       <CurrencyPickerHost />
+      <UnitPickerHost />
       <CalcSheetsHost />
       <DueSheetHost />
       {/* the Site Themes panel, opened from the toolbar's Theme button (the landing brings its own) */}

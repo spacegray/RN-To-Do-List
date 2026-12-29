@@ -290,12 +290,12 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 
 | Feature | Ease |
 |---|---|
-| Paper tape you can send to a note, and tap to use an answer again | **Built, not live** (Dec 2026) |
+| Paper tape you can send to a note, and tap to use an answer again | **Done** |
 | Plain-English math ("15% of 82", "3 days from Friday") | 🟡 |
-| Tip and split in the calculator, which can become a Split a bill doc | **Built, not live** (Dec 2026) |
-| The answer as you type; paste a number | **Built, not live** (Dec 2026) |
+| Tip and split in the calculator, which can become a Split a bill doc | **Done** |
+| The answer as you type; paste a number | **Done** |
 | Currency conversion (Frankfurter, free) | **Done** |
-| Unit conversion | 🟢 |
+| Unit conversion | **Built, not live** (Dec 2026) |
 | Days between dates; loan and mortgage | 🟢 |
 | Scientific mode (mathjs, never `eval`) | 🟡 |
 

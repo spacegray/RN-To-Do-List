@@ -2,17 +2,15 @@ import { useEffect, useState } from 'react';
 import { Platform, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Bouncy } from './Bouncy';
-import { Swap } from './Icons';
+import { ConvertDisplay, type Conversion, type ConvertState } from './ConvertDisplay';
 import { SheetFrame } from './Shelf';
 import { useTourTarget } from './tour';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
 import { themed } from '../theme/styles';
-import { useRates } from '../store/rates';
-import { displayValue, exprString, formatNumber, liveTotal, normalize, type CalcState, type TapeLine } from '../lib/calc';
+import { useRates, type CalcMode } from '../store/rates';
+import { formatNumber, normalize } from '../lib/calc';
 import { CURRENCIES, formatMoney, formatRate, formatRateDate, pairDate, rateFor, roundMoney, searchCurrencies } from '../lib/currency';
-
-export type Conversion = { value: number; line: TapeLine; rateText: string };
 
 /** The calculator's running total in the other currency. Null while there's no amount or no rate for the pair. */
 export function useConversion(amount: number | null): Conversion | null {
@@ -27,75 +25,54 @@ export function useConversion(amount: number | null): Conversion | null {
   };
 }
 
-/** Calculator or currency, in the header where the screen's name would be. */
+const MODES: { key: CalcMode; label: string; narrow?: string; short: string; a11y: string }[] = [
+  { key: 'calc', label: 'Calc', short: '=', a11y: 'Calculator' },
+  { key: 'money', label: 'Currency', narrow: '$€', short: '$€', a11y: 'Currency converter' },
+  { key: 'units', label: 'Units', short: 'km', a11y: 'Unit converter' },
+];
+
+/** Calculator, currency or units, in the header where the screen's name would be. */
 export function ModeSwitch() {
   const c = useTheme();
-  const { on, setOn } = useRates(useShallow((s) => ({ on: s.on, setOn: s.setOn })));
-  const tiny = useWindowDimensions().width < 360;
+  const { mode, setMode } = useRates(useShallow((s) => ({ mode: s.mode, setMode: s.setMode })));
+  const { width } = useWindowDimensions();
   return (
     <View ref={useTourTarget('calc.mode')} style={[styles.modes, { borderColor: c.edge, backgroundColor: c.card }]} accessibilityRole="radiogroup" accessibilityLabel="Calculator mode">
-      {[{ key: false, label: 'Calc', short: '=', a11y: 'Calculator' }, { key: true, label: 'Currency', short: '$€', a11y: 'Currency converter' }].map((m) => (
-        <Bouncy key={m.label} accessibilityRole="radio" aria-checked={on === m.key} accessibilityLabel={m.a11y} onPress={() => setOn(m.key)}
-          style={[styles.mode, { backgroundColor: on === m.key ? c.tab : 'transparent' }]}>
-          <Text style={[styles.modeText, { color: on === m.key ? c.onTab : c.ink }]}>{tiny ? m.short : m.label}</Text>
+      {MODES.map((m) => (
+        <Bouncy key={m.key} accessibilityRole="radio" aria-checked={mode === m.key} accessibilityLabel={m.a11y} onPress={() => setMode(m.key)}
+          style={[styles.mode, { backgroundColor: mode === m.key ? c.tab : 'transparent' }]}>
+          <Text style={[styles.modeText, { color: mode === m.key ? c.onTab : c.ink }]}>{width < 350 ? m.short : width < 385 ? m.narrow ?? m.label : m.label}</Text>
         </Bouncy>
       ))}
     </View>
   );
 }
 
-/** The converter's display: the amount from the keypad on top, the same money in the other currency below. */
-export function CurrencyDisplay({ state, conversion, compact, short }: { state: Pick<CalcState, 'tokens' | 'entry' | 'error'>; conversion: Conversion | null; compact: boolean; short: boolean }) {
+/** The converter's display, with the rate it used and the day it's from. */
+export function CurrencyDisplay({ state, conversion, compact, short }: { state: ConvertState; conversion: Conversion | null; compact: boolean; short: boolean }) {
   const c = useTheme();
   const { from, to, rates, status, swap, refresh } = useRates(useShallow((s) => ({ from: s.from, to: s.to, rates: s.rates, status: s.status, swap: s.swap, refresh: s.refresh })));
 
   useEffect(() => { void refresh(); }, [refresh]);
 
   const tiny = useWindowDimensions().width < 350;
-  const summing = state.tokens.length > 0;
-  const total = liveTotal(state);
-  const top = state.error ?? (summing && total !== null ? formatNumber(normalize(total)) : displayValue({ ...state, tape: [], justEvaluated: false, past: [] }));
-  const expr = summing ? `${exprString(state.tokens)}${state.entry !== '' ? ` ${formatNumber(state.entry)}` : ''}` : '';
-  const bottom = conversion ? conversion.line.result.slice(0, -to.length - 1) : '–';
-  const size = (s: string) => (s.length > 15 ? 18 : s.length > 11 ? 23 : s.length > 8 ? 29 : 34) - (short ? 8 : compact ? 3 : 0);
-
-  const row = (side: 'from' | 'to', code: string, value: string) => (
-    <View style={[styles.row, short && { minHeight: 36 }]}>
-      <Bouncy accessibilityRole="button" accessibilityLabel={`${side === 'from' ? 'From' : 'To'} ${CURRENCIES[code]}. Change currency`} onPress={() => useRates.setState({ picking: side })}
-        hitSlop={4} style={[styles.code, short && { minHeight: 36 }, { borderColor: c.edge, backgroundColor: side === 'from' ? c.card : c.lime }]}>
-        <Text style={[styles.codeText, { color: side === 'from' ? c.ink : c.onLime }]}>{code} ▾</Text>
-      </Bouncy>
-      <Text style={[styles.amount, { fontSize: size(value), color: side === 'from' && state.error ? c.danger : c.ink }]} numberOfLines={1} adjustsFontSizeToFit
-        accessibilityLabel={`${value} ${CURRENCIES[code]}`} accessibilityLiveRegion={side === 'to' ? 'polite' : 'none'}>{value}</Text>
-    </View>
-  );
-
   return (
-    <View style={{ gap: short ? 1 : compact ? 4 : 8 }}>
-      {row('from', from, top)}
-      <View style={[styles.middle, short && { height: 28 }]}>
-        <Bouncy accessibilityRole="button" accessibilityLabel={`Swap: convert ${to} to ${from}`} hitSlop={6} onPress={swap} style={[styles.swap, short && { width: 28, height: 28 }, { borderColor: c.edge, backgroundColor: c.soft }]}>
-          <Swap size={16} color={c.onSoft} />
-        </Bouncy>
-        <View style={[styles.line, { backgroundColor: c.muted }]} />
-        {expr ? <Text style={[styles.expr, { color: c.violet }]} numberOfLines={1}>{expr}</Text> : null}
-      </View>
-      {row('to', to, bottom)}
-      <View style={[styles.foot, short && { marginTop: 3 }]}>
-        {status === 'failed' || !conversion ? (
-          <>
-            <Text style={[styles.note, { color: c.muted }]} numberOfLines={2} accessibilityLiveRegion="polite">
-              {status === 'loading' ? 'Getting today\u2019s rates…'
-                : status === 'failed' ? (rates && conversion ? `Couldn\u2019t update. ${conversion.rateText}` : 'Couldn\u2019t get the rates. Check your connection.')
-                : ' '}
-            </Text>
-            {status === 'failed' ? (
-              <Bouncy accessibilityRole="button" hitSlop={12} onPress={() => { void refresh(true); }}><Text style={[styles.retry, { color: c.violet }]}>Try again</Text></Bouncy>
-            ) : null}
-          </>
-        ) : <Text style={[styles.note, { color: c.muted }]} numberOfLines={1}>{conversion.rateText}{tiny ? '' : ' · Frankfurter'}</Text>}
-      </View>
-    </View>
+    <ConvertDisplay state={state} from={{ code: from, name: CURRENCIES[from] }} to={{ code: to, name: CURRENCIES[to] }} what="currency"
+      result={conversion ? conversion.line.result.slice(0, -to.length - 1) : null} compact={compact} short={short}
+      onPick={(picking) => useRates.setState({ picking })} onSwap={swap}>
+      {status === 'failed' || !conversion ? (
+        <>
+          <Text style={[styles.note, { color: c.muted }]} numberOfLines={2} accessibilityLiveRegion="polite">
+            {status === 'loading' ? 'Getting today\u2019s rates…'
+              : status === 'failed' ? (rates && conversion ? `Couldn\u2019t update. ${conversion.rateText}` : 'Couldn\u2019t get the rates. Check your connection.')
+              : ' '}
+          </Text>
+          {status === 'failed' ? (
+            <Bouncy accessibilityRole="button" hitSlop={12} onPress={() => { void refresh(true); }}><Text style={[styles.retry, { color: c.violet }]}>Try again</Text></Bouncy>
+          ) : null}
+        </>
+      ) : <Text style={[styles.note, { color: c.muted }]} numberOfLines={1}>{conversion.rateText}{tiny ? '' : ' · Frankfurter'}</Text>}
+    </ConvertDisplay>
   );
 }
 
@@ -150,15 +127,8 @@ const styles = themed({
   modes: { flexDirection: 'row', borderWidth: stroke, borderRadius: radius.pill, padding: 2 },
   mode: { minHeight: 36, minWidth: 36, paddingHorizontal: 9, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   modeText: { fontFamily: font.bold, fontSize: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   code: { minHeight: 44, paddingHorizontal: 14, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
   codeText: { fontFamily: font.black, fontSize: 15 },
-  amount: { flex: 1, fontFamily: font.black, textAlign: 'right', letterSpacing: -0.8 },
-  middle: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32 },
-  swap: { width: 32, height: 32, marginLeft: 22, borderRadius: 16, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
-  line: { flex: 1, height: 1, opacity: 0.35 },
-  expr: { fontFamily: font.monoBold, fontSize: 13, maxWidth: '65%' },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 18 },
   note: { fontFamily: font.mono, fontSize: 11, lineHeight: 15, flex: 1 },
   retry: { fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
   search: { height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },

@@ -79,9 +79,10 @@ export const tourSteps: Record<TourPlace, TourStep[]> = {
     { target: 'calendar.sync', title: 'Google Calendar', body: 'See your Google events here, and send your tasks there.' },
   ],
   calc: [
-    { target: 'calc.mode', title: 'Calculator or currency', body: 'Switch to Currency to convert money with daily rates.' },
+    { target: 'calc.mode', title: 'Three tools in one', body: 'Switch to Currency for money, or Units for miles, pounds, cups and more.' },
     { target: 'calc.display', title: 'Check your steps', body: 'Answers stay above the display. Open Tape to use one again.' },
     { target: 'calc.money', title: 'Convert money', body: 'Pick two currencies, then type an amount or a sum like 120 × 3.' },
+    { target: 'calc.units', title: 'Convert units', body: 'Tap a unit to change it. Length, weight, volume, temperature, area and speed.' },
     { target: 'calc.save', title: 'Keep the answer', body: 'Save it to a new note.' },
     { target: 'calc.tip', title: 'Tip and split', body: 'Add a tip, divide it up, or turn it into a bill to share.' },
     { target: 'calc.undo', title: 'Undo', body: 'Take back one key at a time, even after =.' },

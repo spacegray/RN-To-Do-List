@@ -15,6 +15,7 @@ import { useNotes } from '../store/notes';
 import { useRates } from '../store/rates';
 import { saveTape, useCalcSheet } from '../components/CalcSheets';
 import { CurrencyDisplay, ModeSwitch, useConversion } from '../components/Currency';
+import { UnitDisplay, useUnitConversion } from '../components/Units';
 import { useUI, selectLanding } from '../store/ui';
 import { play } from '../lib/sounds';
 import { layerOpen } from '../lib/useEscape';
@@ -62,6 +63,7 @@ export function CalcScreen() {
   const compact = win.height < 760;
   const short = win.height < 640; // small phones, or a browser with its bars showing: all five rows still fit
   const tiny = win.width < 350;
+  const narrow = win.width < 385;
 
   const value = displayValue({ ...state, past: [] });
   // the whole sum with its answer so far: 120 × 3 already says = 360
@@ -96,20 +98,24 @@ export function CalcScreen() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
   }, [dispatch, tourOpen, showToast]);
 
-  const money = useRates((s) => s.on);
-  const conversion = useConversion(total);
+  const mode = useRates((s) => s.mode);
+  const converting = mode !== 'calc';
+  const inMoney = useConversion(total);
+  const inUnits = useUnitConversion(total);
+  const conversion = mode === 'units' ? inUnits : inMoney;
+  const nothingYet = mode === 'units' ? 'Type an amount to convert first.' : 'No rate for this yet. Try again when you are online.';
 
   const saveConversion = () => {
-    if (!conversion) return showToast({ message: 'No rate for this yet. Try again when you are online.' });
+    if (!conversion) return showToast({ message: nothingYet });
     createNote({ title: `${conversion.line.expr} = ${conversion.line.result}`, body: `${conversion.rateText}\n`, calc: [conversion.line] });
     setTab('notes');
     showToast({ message: 'Saved the conversion to a new note' });
   };
 
   const sendToCalc = () => {
-    if (!conversion) return showToast({ message: 'No rate for this yet. Try again when you are online.' });
+    if (!conversion) return showToast({ message: nothingYet });
     dispatch({ type: 'load', value: conversion.value, line: conversion.line });
-    useRates.getState().setOn(false);
+    useRates.getState().setMode('calc');
   };
 
   const tip = () => {
@@ -118,19 +124,19 @@ export function CalcScreen() {
   };
 
   const copy = async () => {
-    if (money && conversion) {
+    if (converting && conversion) {
       await Clipboard.setStringAsync(String(conversion.value));
       return showToast({ message: `Copied ${conversion.line.result}` });
     }
-    if (state.error || money) return showToast({ message: 'Nothing to copy yet' });
+    if (state.error || converting) return showToast({ message: 'Nothing to copy yet' });
     await Clipboard.setStringAsync(value.replace(/,/g, ''));
     showToast({ message: `Copied ${value}` });
   };
 
   const actions = [
-    ...(money ? [
-      { label: tiny ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
-      { label: tiny ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
+    ...(converting ? [
+      { label: narrow ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
+      { label: narrow ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
     ] : [
       { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => saveTape(false), primary: true, ref: 'calc.save', grow: 1.35 },
       { label: tiny ? 'Tip' : 'Tip & split', a11y: 'Tip and split', onPress: tip, ref: 'calc.tip', grow: 1.15 },
@@ -147,8 +153,9 @@ export function CalcScreen() {
     <View style={{ flex: 1 }}>
       <Header label="Calculator" left={<ModeSwitch />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.pad, short && styles.padShort]} alwaysBounceVertical={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View ref={useTourTarget(money ? 'calc.money' : 'calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
-          {money ? <CurrencyDisplay state={state} conversion={conversion} compact={compact} short={short} /> : (<>
+        <View ref={useTourTarget(mode === 'money' ? 'calc.money' : mode === 'units' ? 'calc.units' : 'calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
+          {mode === 'money' ? <CurrencyDisplay state={state} conversion={conversion} compact={compact} short={short} />
+            : mode === 'units' ? <UnitDisplay state={state} conversion={conversion} compact={compact} short={short} /> : (<>
           <ScrollView ref={tapeRef} style={[styles.tape, compact && { maxHeight: short ? 20 : 40 }]} contentContainerStyle={{ justifyContent: 'flex-end', flexGrow: 1 }}
             onContentSizeChange={() => tapeRef.current?.scrollToEnd({ animated: true })} accessibilityLabel="Calculation tape">
             {state.tape.length === 0 ? <Text style={[styles.tapeLine, { color: c.muted }]}>Your tape will appear here</Text> : null}
