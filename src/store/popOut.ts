@@ -6,12 +6,13 @@ import { flushPersisted } from './persist';
 import { useUI } from './ui';
 
 /*
- * A note in its own small window (web, computers). Chrome and Edge keep it on top of other apps; elsewhere it's a normal
- * small window. The window has no app of its own: this page draws into it (see NotePopOut.web.tsx), so what's typed there
- * goes straight to the same note, and it closes when this page does.
+ * A note or the calculator in its own small window (web, computers). Chrome and Edge keep it on top of other apps;
+ * elsewhere it's a normal small window. The window has no app of its own: this page draws into it (see
+ * PopOutWindow.web.tsx), so what's typed there goes straight to the same note or sum, and it closes when this page does.
+ * One at a time: browsers allow only one window that stays on top.
  */
 
-type PopOut = { id: string; win: Window };
+type PopOut = { kind: 'note'; id: string; win: Window } | { kind: 'calc'; win: Window };
 export const usePopOut = create<{ out: PopOut | null }>()(() => ({ out: null }));
 
 type OnTop = { requestWindow: (size: { width: number; height: number }) => Promise<Window> };
@@ -40,30 +41,44 @@ export function closePopOut() {
   usePopOut.setState({ out: null });
   out.win.close();
   const notes = useNotes.getState();
-  if (notes.editingId !== out.id) notes.pruneEmpty(out.id);
+  if (out.kind === 'note' && notes.editingId !== out.id) notes.pruneEmpty(out.id);
   flushPersisted();
 }
 
-/** Opens the note in its own window. Has to be called straight from a click, or the browser refuses. */
-export async function popOutNote(id: string): Promise<boolean> {
+/** A new small window with the app's fonts, or null (and a message) if the browser refuses. */
+async function openWindow(width: number, height: number): Promise<Window | null> {
   closePopOut();
-  const size = { width: 380, height: 440 };
   let win: Window | null = null;
-  try { win = (await onTop()?.requestWindow(size)) ?? null; } catch { /* try a normal window */ }
+  try { win = (await onTop()?.requestWindow({ width, height })) ?? null; } catch { /* try a normal window */ }
   if (!win) {
-    win = window.open('', '_blank', `popup,width=${size.width},height=${size.height}`);
+    win = window.open('', '_blank', `popup,width=${width},height=${height}`);
     // an empty window can be swapped for a fresh one a moment later; writing a page into it settles that
     win?.document.write('<!doctype html><html><head></head><body></body></html>');
     win?.document.close();
   }
-  if (!win) { useUI.getState().showToast({ message: 'Your browser blocked the pop-out. Allow pop-ups for this site and try again.' }); return false; }
+  if (!win) { useUI.getState().showToast({ message: 'Your browser blocked the pop-out. Allow pop-ups for this site and try again.' }); return null; }
   const own = win;
   own.document.documentElement.lang = document.documentElement.lang || 'en';
   copyFonts(own.document);
   own.addEventListener('pagehide', () => { if (usePopOut.getState().out?.win === own) closePopOut(); });
+  return own;
+}
+
+/** Opens the note in its own window. Has to be called straight from a click, or the browser refuses. */
+export async function popOutNote(id: string): Promise<boolean> {
+  const win = await openWindow(380, 440);
+  if (!win) return false;
   // it may have changed while the window was opening
-  if (!canPopOut(useNotes.getState().notes.find((n) => n.id === id))) { own.close(); return false; }
-  usePopOut.setState({ out: { id, win: own } });
-  own.focus();
+  if (!canPopOut(useNotes.getState().notes.find((n) => n.id === id))) { win.close(); return false; }
+  usePopOut.setState({ out: { kind: 'note', id, win } });
+  win.focus();
   return true;
+}
+
+/** Opens the calculator in its own window, straight from a click. */
+export async function popOutCalc() {
+  const win = await openWindow(300, 440);
+  if (!win) return;
+  usePopOut.setState({ out: { kind: 'calc', win } });
+  win.focus();
 }

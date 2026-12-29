@@ -53,7 +53,7 @@ import { TaskLink } from './src/components/TaskLink';
 import { Visits } from './src/components/Visits';
 import { ReminderWatcher } from './src/components/ReminderWatcher';
 import { NoteEditorHost } from './src/components/NoteEditor';
-import { NotePopOut } from './src/components/NotePopOut';
+import { PopOutWindow } from './src/components/PopOutWindow';
 import { Home, HOME_WIDE, WeekSheetHost } from './src/components/Home';
 import { TasksScreen, WIDE } from './src/screens/TasksScreen';
 import { CalcScreen } from './src/screens/CalcScreen';
@@ -168,7 +168,7 @@ function Shell() {
       <View ref={footer} style={(fullPad || home) && styles.gone}><Footer inset={footerInset} /></View>
       {landing || saver ? null : <MissionControl top={insets.top + 8} bottom={fullPad || home ? insets.bottom + 12 : BAR_H + footerInset} />}
       <NoteEditorHost />
-      <NotePopOut />
+      <PopOutWindow />
       <WeekSheetHost />
       <ListSheetsHost />
       <ExportSheetHost />

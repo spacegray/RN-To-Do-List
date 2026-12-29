@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import Animated, { FadeInDown, FadeInUp, LinearTransition } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,50 +10,25 @@ import { useTourTarget } from '../components/tour';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
-import { useCalc } from '../store/calc';
+import { press, useCalc } from '../store/calc';
+import { closePopOut, hasPopOut, popOutCalc, usePopOut } from '../store/popOut';
+import { PopOut } from '../components/Icons';
+import { isLit, keyAction, keys } from '../lib/calcKeys';
 import { useNotes } from '../store/notes';
 import { useRates } from '../store/rates';
 import { saveTape, useCalcSheet } from '../components/CalcSheets';
 import { CurrencyDisplay, ModeSwitch, useConversion } from '../components/Currency';
 import { UnitDisplay, useUnitConversion } from '../components/Units';
 import { useUI, selectLanding } from '../store/ui';
-import { play } from '../lib/sounds';
 import { layerOpen } from '../lib/useEscape';
-import { displayValue, exprString, formatNumber, liveTotal, normalize, readNumber, type CalcAction, type Op } from '../lib/calc';
-
-type Key = { label: string; action: CalcAction; kind?: 'op' | 'eq' | 'fn'; a11y?: string };
-
-const keys: Key[] = [
-  { label: 'AC', action: { type: 'clear' }, kind: 'fn', a11y: 'All clear' },
-  { label: '±', action: { type: 'negate' }, kind: 'fn', a11y: 'Plus minus' },
-  { label: '%', action: { type: 'percent' }, kind: 'fn', a11y: 'Percent' },
-  { label: '÷', action: { type: 'op', op: '÷' }, kind: 'op', a11y: 'Divide' },
-  ...['7', '8', '9'].map((d) => ({ label: d, action: { type: 'digit', digit: d } as CalcAction })),
-  { label: '×', action: { type: 'op', op: '×' }, kind: 'op', a11y: 'Multiply' },
-  ...['4', '5', '6'].map((d) => ({ label: d, action: { type: 'digit', digit: d } as CalcAction })),
-  { label: '−', action: { type: 'op', op: '−' }, kind: 'op', a11y: 'Minus' },
-  ...['1', '2', '3'].map((d) => ({ label: d, action: { type: 'digit', digit: d } as CalcAction })),
-  { label: '+', action: { type: 'op', op: '+' }, kind: 'op', a11y: 'Plus' },
-  { label: '0', action: { type: 'digit', digit: '0' } },
-  { label: '.', action: { type: 'decimal' }, a11y: 'Decimal point' },
-  { label: '⌫', action: { type: 'backspace' }, a11y: 'Delete' },
-  { label: '=', action: { type: 'equals' }, kind: 'eq', a11y: 'Equals' },
-];
+import { displayValue, exprString, formatNumber, liveTotal, normalize, readNumber } from '../lib/calc';
 
 /** Web: a mouse click presses the key without focusing it, so Enter still means "=" afterwards. */
 const noFocus = Platform.OS === 'web' ? ({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object) : {};
 
-const keyMap: Record<string, CalcAction> = {
-  '+': { type: 'op', op: '+' }, '-': { type: 'op', op: '−' }, '*': { type: 'op', op: '×' }, x: { type: 'op', op: '×' }, '/': { type: 'op', op: '÷' },
-  Enter: { type: 'equals' }, '=': { type: 'equals' }, '.': { type: 'decimal' }, ',': { type: 'decimal' }, '%': { type: 'percent' },
-  Backspace: { type: 'backspace' }, Escape: { type: 'clear' }, Delete: { type: 'clear' },
-};
-
 export function CalcScreen() {
   const c = useTheme();
   const state = useCalc(useShallow((s) => ({ tokens: s.tokens, entry: s.entry, tape: s.tape, error: s.error, justEvaluated: s.justEvaluated, past: s.past })));
-  const send = useCalc((s) => s.dispatch);
-  const dispatch = useCallback((a: CalcAction) => { send(a); play(a.type === 'equals' ? 'equals' : a.type === 'undo' ? 'undo' : 'tap'); }, [send]);
   const createNote = useNotes((s) => s.create);
   const setTab = useUI((s) => s.setTab);
   const showToast = useUI((s) => s.showToast);
@@ -79,25 +54,24 @@ export function CalcScreen() {
       if (layerOpen() || selectLanding(useUI.getState())) return; // a panel or the landing is on top
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); dispatch({ type: 'undo' }); return; }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Enter on a button reached with Tab presses that button (keys clicked with a mouse don't take the focus)
       if (e.key === 'Enter' && target?.closest('button, a, [role="button"]')) return;
-      const a: CalcAction | undefined = /^\d$/.test(e.key) ? { type: 'digit', digit: e.key } : keyMap[e.key];
-      if (a) { e.preventDefault(); dispatch(a); }
+      const a = keyAction(e);
+      if (a) { e.preventDefault(); press(a); }
     };
     const onPaste = (e: ClipboardEvent) => {
       if (layerOpen() || selectLanding(useUI.getState()) || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
       const n = readNumber(e.clipboardData?.getData('text') ?? '');
       e.preventDefault();
       if (n === null) showToast({ message: "That isn't a number the calculator can use" });
-      else dispatch({ type: 'use', value: n });
+      else press({ type: 'use', value: n });
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
-  }, [dispatch, tourOpen, showToast]);
+  }, [tourOpen, showToast]);
 
+  const popped = usePopOut((s) => s.out?.kind === 'calc');
   const mode = useRates((s) => s.mode);
   const converting = mode !== 'calc';
   const inMoney = useConversion(total);
@@ -114,7 +88,7 @@ export function CalcScreen() {
 
   const sendToCalc = () => {
     if (!conversion) return showToast({ message: nothingYet });
-    dispatch({ type: 'load', value: conversion.value, line: conversion.line });
+    press({ type: 'load', value: conversion.value, line: conversion.line });
     useRates.getState().setMode('calc');
   };
 
@@ -141,7 +115,7 @@ export function CalcScreen() {
       { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => saveTape(false), primary: true, ref: 'calc.save', grow: 1.35 },
       { label: tiny ? 'Tip' : 'Tip & split', a11y: 'Tip and split', onPress: tip, ref: 'calc.tip', grow: 1.15 },
     ]),
-    { label: 'Undo', onPress: () => dispatch({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
+    { label: 'Undo', onPress: () => press({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
     { label: 'Copy', onPress: copy },
   ];
 
@@ -186,6 +160,14 @@ export function CalcScreen() {
               <Text style={[styles.actionText, { color: c.ink }]}>Tape {state.tape.length}</Text>
             </Bouncy>
           ) : null}
+          {hasPopOut && win.width >= 600 ? (
+            <Bouncy {...noFocus} onPress={() => { if (popped) closePopOut(); else void popOutCalc(); }} accessibilityRole="button" accessibilityLabel={popped ? 'Close the pop-out calculator' : 'Pop out into a small window'} hitSlop={6}
+              style={[styles.tapeBtn, styles.popBtn, short && { bottom: 6 }, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
+              <PopOut size={16} color={c.ink} />
+              {/* a long number needs the room */}
+              {value.length > 12 ? null : <Text style={[styles.actionText, { color: c.ink }]}>{popped ? 'Close pop-out' : 'Pop out'}</Text>}
+            </Bouncy>
+          ) : null}
           </>)}
         </View>
 
@@ -212,7 +194,7 @@ export function CalcScreen() {
           <View key={row} style={[styles.keyRow, short && styles.keyRowShort]}>
           {keys.slice(row * 4, row * 4 + 4).map((k) => {
             const isOp = k.kind === 'op';
-            const active = isOp && state.entry === '' && state.tokens.length > 0 && (state.tokens[state.tokens.length - 1] as { value: Op }).value === (k.action as { op: Op }).op;
+            const active = isLit(k, state);
             const content = <Text style={[styles.keyText, { color: k.kind === 'eq' ? c.onEq : isOp ? (active ? c.onLime : c.onSoft) : c.ink }]}>{k.label}</Text>;
             return (
               <Bouncy
@@ -221,8 +203,8 @@ export function CalcScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={k.a11y ?? k.label}
                 aria-pressed={active}
-                onPress={() => dispatch(k.action)}
-                onLongPress={k.label === '⌫' ? () => dispatch({ type: 'clear' }) : undefined}
+                onPress={() => press(k.action)}
+                onLongPress={k.label === '⌫' ? () => press({ type: 'clear' }) : undefined}
                 scaleTo={0.9}
                 style={[styles.key, {
                   borderColor: c.edge,
@@ -254,6 +236,7 @@ const styles = themed({
   expr: { fontFamily: font.monoBold, fontSize: 14, textAlign: 'right', marginTop: 4, minHeight: 18 },
   value: { fontFamily: font.black, textAlign: 'right', letterSpacing: -1.5, marginTop: 2 },
   tapeBtn: { position: 'absolute', left: 12, top: 12, minHeight: 32, paddingHorizontal: 12, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },
+  popBtn: { top: 'auto', bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   exprRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   actions: { flexDirection: "row", gap: 6, marginVertical: 10 },
   action: { flexGrow: 1, flexBasis: 0, minHeight: 44, borderWidth: stroke, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },

@@ -81,7 +81,7 @@ export function NoteEditor({ id }: { id: string }) {
   const [remind, setRemind] = useState(false);
   useEscape(() => { if (full) setFull(false); else close(); });
 
-  const popped = usePopOut((s) => s.out?.id === id);
+  const popped = usePopOut((s) => s.out?.kind === 'note' && s.out.id === id);
   const area = useVisibleArea();
   const from = note?.locked ? secret : note;
   const popOut = () => { if (popped) closePopOut(); else void popOutNote(id).then((ok) => { if (ok) open(null); }); };
