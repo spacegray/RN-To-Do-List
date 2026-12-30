@@ -317,7 +317,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 | Google Drive | 🟡 | Narrowest Drive permission; can convert to a Google Doc (Plus) |
 | Calendar file for Apple, Google, Outlook, Android | 🟢 | |
 | Translate a note or list | 🟢 | Chrome's built-in translator; DeepL free plan elsewhere |
-| Pop-out window that stays on top (Chrome, Edge) | 🟡 | Notes: **live** (Dec 29, 2026), with Document Picture-in-Picture and a normal small window elsewhere. Plain notes only: locked notes and templates stay in the app. The calculator: **built, not live** (Dec 29, 2026), in the same window, one at a time |
+| Pop-out window that stays on top (Chrome, Edge) | 🟡 | Notes: **live** (Dec 29, 2026), with Document Picture-in-Picture and a normal small window elsewhere. Plain notes only: locked notes and templates stay in the app. The calculator: **live** (Dec 30, 2026), in the same window, one at a time |
 | Always-on-top desktop app | 🔴 | Tauri or Electron, later |
 
 ### Phase 11: shopping
