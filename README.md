@@ -13,7 +13,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Zustand](https://img.shields.io/badge/State-Zustand-443E38)
 ![Reanimated](https://img.shields.io/badge/Motion-Reanimated_4-7B63FF)
-![Tests](https://img.shields.io/badge/tests-308_passing-1E7A5E)
+![Tests](https://img.shields.io/badge/tests-312_passing-1E7A5E)
 
 </div>
 
@@ -57,6 +57,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 - **Running tape.** Every "=" adds a line to the tape. Open it to use an earlier answer in the sum you're typing.
 - **The answer as you type.** `120 × 3` already says `= 360` before you press "=".
 - **Tip and split.** Pick a tip and the number of people, then keep the answer on the tape or turn it into a Split a bill doc.
+- **Discount and sales tax.** Type a price, take a percent off and add tax to see what you pay and what you save. Tax starts at the US average; type your own rate or use your location, and it's remembered.
 - **Correct maths.** Operator precedence (`2 + 3 × 4 = 14`), floating point noise removed (`0.1 + 0.2 = 0.3`), desk-calculator percent (`200 + 10 % = 220`), divide by zero handled, thousands grouped.
 - **Undo, step by step.** Undo rewinds one key press at a time (60 steps), even after "=". Long-press ⌫ clears.
 - **Save to a note.** "Save result" saves the last line and "Save tape to a note", in the tape, saves every step. Either one opens a new note with the cursor ready under the calculation.
@@ -183,7 +184,7 @@ Reminders on iOS and Android use native notification modules, so test them in a 
 
 ## Testing
 
-308 unit tests cover sounds, tips and splits, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency and unit conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
+312 unit tests cover sounds, tips and splits, discounts and sales tax, sending tasks to Google Calendar, photos in notes, time suggestions, the Ledger theme, the weather and Google Calendar, Plan for me (time guesses and the day planner), note formatting, note templates, locked notes, list and note exports, the calculator (precedence, rounding, percent, undo, divide by zero), currency and unit conversion, natural language dates, times, weekdays, tags and priority, list splitting, sync (paging, conflicts, account switching), export and ordering, plus database tests for the access rules, account deletion and email reminders. The app is also tested end to end in the browser on phone and desktop sizes, in light and dark mode, and with the keyboard.
 
 <div align="center">
 

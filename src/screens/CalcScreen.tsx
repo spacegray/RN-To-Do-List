@@ -37,7 +37,7 @@ export function CalcScreen() {
   const win = useWindowDimensions();
   const compact = win.height < 760;
   const short = win.height < 640; // small phones, or a browser with its bars showing: all five rows still fit
-  const tiny = win.width < 350;
+  const phone = win.width < 480; // five buttons share the row, so they say less
   const narrow = win.width < 385;
 
   const value = displayValue({ ...state, past: [] });
@@ -92,10 +92,13 @@ export function CalcScreen() {
     useRates.getState().setMode('calc');
   };
 
-  const tip = () => {
-    if (total === null || total < 0.01 || total > 1e9) return showToast({ message: 'Type the bill first, then tap Tip & split.' });
-    useCalcSheet.setState({ open: 'tip' });
+  /** opens a sheet that works on the number showing */
+  const withAmount = (open: 'tip' | 'price', first: string) => () => {
+    if (total === null || total < 0.01 || total > 1e9) return showToast({ message: first });
+    useCalcSheet.setState({ open });
   };
+  const tip = withAmount('tip', 'Type the bill first, then tap Tip & split.');
+  const price = withAmount('price', 'Type the price first, then add a discount or tax.');
 
   const copy = async () => {
     if (converting && conversion) {
@@ -112,8 +115,9 @@ export function CalcScreen() {
       { label: narrow ? 'Save' : 'Save to note', a11y: 'Save to note', onPress: saveConversion, primary: true, ref: 'calc.save', grow: 1.35 },
       { label: narrow ? 'To calc' : 'Use in calc', a11y: 'Use in calculator', onPress: sendToCalc, grow: 1.2 },
     ] : [
-      { label: tiny ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => saveTape(false), primary: true, ref: 'calc.save', grow: 1.35 },
-      { label: tiny ? 'Tip' : 'Tip & split', a11y: 'Tip and split', onPress: tip, ref: 'calc.tip', grow: 1.15 },
+      { label: phone ? 'Save' : 'Save result', a11y: 'Save result', onPress: () => saveTape(false), primary: true, ref: 'calc.save', grow: phone ? 1 : 1.35 },
+      { label: phone ? 'Tip' : 'Tip & split', a11y: 'Tip and split', onPress: tip, ref: 'calc.tip', grow: phone ? 1 : 1.2 },
+      { label: phone ? '% off' : 'Discount', a11y: 'Discount and sales tax', onPress: price, ref: 'calc.price', grow: phone ? 1 : 1.1 },
     ]),
     { label: 'Undo', onPress: () => press({ type: 'undo' }), disabled: !state.past.length, ref: 'calc.undo' },
     { label: 'Copy', onPress: copy },
@@ -122,6 +126,7 @@ export function CalcScreen() {
   const saveRef = useTourTarget('calc.save');
   const undoRef = useTourTarget('calc.undo');
   const tipRef = useTourTarget('calc.tip');
+  const priceRef = useTourTarget('calc.price');
 
   return (
     <View style={{ flex: 1 }}>
@@ -176,7 +181,7 @@ export function CalcScreen() {
             <Bouncy
               key={a.label}
               {...noFocus}
-              ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : a.ref === 'calc.tip' ? tipRef : undefined}
+              ref={a.ref === 'calc.save' ? saveRef : a.ref === 'calc.undo' ? undoRef : a.ref === 'calc.tip' ? tipRef : a.ref === 'calc.price' ? priceRef : undefined}
               onPress={a.onPress}
               disabled={a.disabled}
               accessibilityRole="button"

@@ -85,6 +85,7 @@ export const tourSteps: Record<TourPlace, TourStep[]> = {
     { target: 'calc.units', title: 'Convert units', body: 'Tap a unit to change it. Length, weight, volume, temperature, area and speed.' },
     { target: 'calc.save', title: 'Keep the answer', body: 'Save it to a new note.' },
     { target: 'calc.tip', title: 'Tip and split', body: 'Add a tip, divide it up, or turn it into a bill to share.' },
+    { target: 'calc.price', title: 'Discount and tax', body: 'See what you pay after a discount and sales tax.' },
     { target: 'calc.undo', title: 'Undo', body: 'Take back one key at a time, even after =.' },
     aboutDocs,
   ],

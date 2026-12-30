@@ -293,6 +293,7 @@ See [Tiers and Stripe](#tiers-and-stripe). Adds a subscribers view to the admin 
 | Paper tape you can send to a note, and tap to use an answer again | **Done** |
 | Plain-English math ("15% of 82", "3 days from Friday") | 🟡 |
 | Tip and split in the calculator, which can become a Split a bill doc | **Done** |
+| Discount and sales tax: the final price, what you save, a remembered tax rate | **Built, not live** (Dec 30, 2026) |
 | The answer as you type; paste a number | **Done** |
 | Currency conversion (Frankfurter, free) | **Done** |
 | Unit conversion | **Done** |

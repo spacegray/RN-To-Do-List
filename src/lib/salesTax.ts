@@ -1,5 +1,5 @@
 /*
- * Sales tax for a split bill. It starts at the US average. "Use my location" asks our own /api/tax-rate, which answers
+ * Sales tax for a split bill, or a price in the calculator. It starts at the US average. "Use my location" asks our own /api/tax-rate, which answers
  * with the exact rate in California and with the state anywhere else in the US; for those, the state's average is used.
  * Averages are state and local tax together, from the Tax Foundation, as of July 1, 2026.
  */
@@ -33,6 +33,11 @@ export function readTax(raw: unknown): LocalTax | null {
 }
 
 export type TaxProblem = 'denied' | 'nowhere' | 'failed';
+export const TAX_TROUBLE: Record<TaxProblem, string> = {
+  denied: "Location is off for this site, so the rate wasn't changed. You can type it from your receipt.",
+  nowhere: "We only have rates for the United States. You can type the rate from your receipt.",
+  failed: "Couldn't look up the rate just now. Try again, or type it from your receipt.",
+};
 export const canLocate = () => typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!navigator.geolocation;
 
 /** Asks the browser where we are (it asks the person first), then for the rate there. */

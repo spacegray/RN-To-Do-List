@@ -8,7 +8,7 @@ import { font, minTap, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
 import { INCLUDED, setAbout, setPay, SPLIT, splitBy, splitHow, SPLITS, setTax, type NoteForm } from '../lib/noteForm';
 import { PAY_WAYS, payLink, payWay } from '../lib/payWays';
-import { canLocate, localTax } from '../lib/salesTax';
+import { canLocate, localTax, TAX_TROUBLE } from '../lib/salesTax';
 import { useUI } from '../store/ui';
 
 /* The parts only a split bill has: where the tax rate comes from, the common splits, and how to pay. */
@@ -37,11 +37,7 @@ export function TaxPlace({ form, onChange }: Props) {
     const got = await localTax();
     if (!here.current) return; // the note was closed meanwhile
     if (typeof got === 'string') {
-      setState({
-        denied: "Location is off for this site, so the rate wasn't changed. You can type it from your receipt.",
-        nowhere: "We only have rates for the United States. You can type the rate from your receipt.",
-        failed: "Couldn't look up the rate just now. Try again, or type it from your receipt.",
-      }[got]);
+      setState(TAX_TROUBLE[got]);
       return;
     }
     setState('');

@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persisted } from './persist';
+import { US_AVERAGE } from '../lib/salesTax';
 import { CURRENCIES, RATES_URL, parseRates, type Rates } from '../lib/currency';
 
 const FRESH_FOR = 6 * 3600000; // the service publishes daily; a few checks a day is plenty
 const TIMEOUT = 10000;
 
 export type CalcMode = 'calc' | 'money' | 'units';
+
+/** The sales tax last used for a price: the US average until the person changes it. `place` is empty for a typed rate. */
+export const startTax = { rate: String(US_AVERAGE), place: 'US average' };
 
 type RatesState = {
   rates: Rates | null;
@@ -20,6 +24,7 @@ type RatesState = {
   status: 'idle' | 'loading' | 'failed';
   /** which side the currency picker is choosing for, or null when it's closed */
   picking: 'from' | 'to' | null;
+  tax: { rate: string; place: string };
   setMode: (mode: CalcMode) => void;
   pick: (side: 'from' | 'to', code: string) => void;
   swap: () => void;
@@ -31,7 +36,7 @@ type RatesState = {
 export const useRates = create<RatesState>()(
   persist(
     (set, get) => ({
-      rates: null, fetchedAt: 0, from: 'USD', to: 'EUR', recent: ['USD', 'EUR', 'GBP'], mode: 'calc', status: 'idle', picking: null,
+      rates: null, fetchedAt: 0, from: 'USD', to: 'EUR', recent: ['USD', 'EUR', 'GBP'], mode: 'calc', status: 'idle', picking: null, tax: startTax,
 
       setMode: (mode) => set({ mode }),
 
@@ -67,11 +72,11 @@ export const useRates = create<RatesState>()(
     }),
     persisted('rates', {
       version: 2,
-      partialize: ({ rates, fetchedAt, from, to, recent, mode }) => ({ rates, fetchedAt, from, to, recent, mode }),
+      partialize: ({ rates, fetchedAt, from, to, recent, mode, tax }) => ({ rates, fetchedAt, from, to, recent, mode, tax }),
       // version 1 only knew whether the currency converter was showing
       migrate: (saved) => {
         const { on, ...rest } = saved as { on?: boolean; rates: Rates | null; fetchedAt: number; from: string; to: string; recent: string[] };
-        return { ...rest, mode: on ? 'money' : 'calc' };
+        return { ...rest, mode: on ? 'money' : 'calc', tax: startTax };
       },
     }),
   ),

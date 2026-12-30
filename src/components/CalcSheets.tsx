@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
 import { RowPress } from './RowPress';
@@ -7,16 +7,19 @@ import { SheetFrame } from './Shelf';
 import { liveTotal, readNumber } from '../lib/calc';
 import { money, TEMPLATES } from '../lib/noteForm';
 import { play } from '../lib/sounds';
+import { DISCOUNTS, finalPrice, MAX_DISCOUNT, MAX_TAX, percentOf, priceLine, typedPercent } from '../lib/price';
+import { canLocate, localTax, TAX_TROUBLE } from '../lib/salesTax';
 import { MAX_PEOPLE, tipBill, tipLine, TIPS, tipSplit } from '../lib/tip';
 import { useCalc } from '../store/calc';
 import { useNotes } from '../store/notes';
+import { useRates } from '../store/rates';
 import { useUI } from '../store/ui';
 import { themed } from '../theme/styles';
 import { font, radius, stroke } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-/** The calculator's sheets: every line of the tape, or a tip and split for the number showing. */
-export const useCalcSheet = create<{ open: 'tape' | 'tip' | null }>()(() => ({ open: null }));
+/** The calculator's sheets: every line of the tape, a tip and split, or a discount and tax for the number showing. */
+export const useCalcSheet = create<{ open: 'tape' | 'tip' | 'price' | null }>()(() => ({ open: null }));
 const close = () => useCalcSheet.setState({ open: null });
 /** The most lines the sheet lists. The rest are still on the tape and in what's saved. */
 const SHOWN = 100;
@@ -129,10 +132,96 @@ function Tip() {
   );
 }
 
+/** The final price after a discount and sales tax. The tax rate is remembered for next time. */
+function Price() {
+  const c = useTheme();
+  const dispatch = useCalc((s) => s.dispatch);
+  const [amount] = useState(() => liveTotal(useCalc.getState()) ?? 0);
+  const [discount, setDiscount] = useState('');
+  const tax = useRates((s) => s.tax);
+  const setTax = (rate: string, place = '') => useRates.setState({ tax: { rate, place } });
+  const [finding, setFinding] = useState(false);
+  const [trouble, setTrouble] = useState('');
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const d = percentOf(discount), rate = percentOf(tax.rate);
+  const p = finalPrice(amount, d, rate);
+
+  const find = async () => {
+    if (finding) return;
+    setFinding(true); setTrouble('');
+    const was = useRates.getState().tax;
+    const got = await localTax();
+    if (!here.current) return;
+    setFinding(false);
+    if (typeof got === 'string') setTrouble(TAX_TROUBLE[got]);
+    // a rate typed while we were looking wins
+    else if (useRates.getState().tax === was) setTax(got.rate, got.place);
+  };
+  const keep = () => {
+    dispatch({ type: 'load', value: p.total / 100, line: priceLine(p, d, rate) });
+    play('equals');
+    close();
+  };
+  const box = (label: string, value: string, max: number, change: (t: string) => void) => (
+    <View style={[styles.box, { borderColor: c.edge, backgroundColor: c.card }]}>
+      <TextInput value={value} onChangeText={(t) => { const ok = typedPercent(t, max); if (ok !== null) change(ok); }} placeholder="0" placeholderTextColor={c.muted}
+        inputMode="decimal" selectTextOnFocus accessibilityLabel={`${label}, percent`} style={[styles.boxText, { color: c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+      <Text style={[styles.goText, { color: c.muted }]}>%</Text>
+    </View>
+  );
+  const say = finding ? 'Finding your local rate…' : trouble || (tax.place ? `Tax rate: ${tax.place}. ` : '') + (rate ? 'Check it against your receipt.' : 'No tax added.');
+  return (
+    <SheetFrame title="Discount and sales tax" onClose={close}>
+      <Text style={[styles.head, { color: c.ink, marginTop: 0 }]}>Price {money(p.price)}</Text>
+      <View style={styles.people}>
+        <Text style={[styles.head, { color: c.ink, marginTop: 0, flex: 1 }]}>Discount</Text>
+        {box('Discount', discount, MAX_DISCOUNT, setDiscount)}
+      </View>
+      <View style={styles.chips}>
+        {DISCOUNTS.map((x) => {
+          const on = discount !== '' && d === Number(x);
+          return (
+            <Bouncy key={x} accessibilityRole="button" aria-pressed={on} accessibilityLabel={`${x} percent off`} onPress={() => { setDiscount(on ? '' : x); play('tap'); }}
+              style={[styles.chip, { borderColor: c.edge, backgroundColor: on ? c.tab : c.card }]}>
+              <Text style={[styles.goText, { color: on ? c.onTab : c.ink }]}>{x}%</Text>
+            </Bouncy>
+          );
+        })}
+      </View>
+      <View style={styles.people}>
+        <Text style={[styles.head, { color: c.ink, marginTop: 0, flex: 1 }]}>Sales tax</Text>
+        {box('Sales tax', tax.rate, MAX_TAX, (t) => { setTrouble(''); setTax(t); })}
+      </View>
+      <View style={styles.chips}>
+        {canLocate() ? (
+          <Bouncy accessibilityRole="button" accessibilityLabel="Use my location for the sales tax" onPress={() => { void find(); }} style={[styles.chip, { flexGrow: 2, borderColor: c.edge, backgroundColor: c.card }]}>
+            <Text style={[styles.goText, { color: c.ink }]}>Use my location</Text>
+          </Bouncy>
+        ) : null}
+        <Bouncy accessibilityRole="button" onPress={() => { setTrouble(''); setTax('0'); play('tap'); }} style={[styles.chip, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <Text style={[styles.goText, { color: c.ink }]}>No tax</Text>
+        </Bouncy>
+      </View>
+      <Text accessibilityLiveRegion="polite" style={[styles.say, { color: c.muted, marginTop: 8 }]}>{say}</Text>
+      <View style={[styles.sum, { borderColor: c.edge, backgroundColor: c.card }]}>
+        <Text style={[styles.say, { color: c.muted }]}>You pay</Text>
+        <Text style={[styles.each, { color: c.ink }]} accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit>{money(p.total)}</Text>
+        <Text style={[styles.say, { color: c.muted }]}>{[p.off ? `You save ${money(p.off)}` : '', p.off ? `Sale price ${money(p.sale)}` : '', `Tax ${money(p.tax)}`].filter(Boolean).join(' · ')}</Text>
+      </View>
+      <View style={styles.actions}>
+        <Bouncy accessibilityRole="button" onPress={keep} style={[styles.go, { borderColor: c.edge, backgroundColor: c.lime }]}>
+          <Text style={[styles.goText, { color: c.onLime }]}>Add to tape</Text>
+        </Bouncy>
+      </View>
+    </SheetFrame>
+  );
+}
+
 /** Rendered once at the app root, so the sheets cover the tab bar. */
 export function CalcSheetsHost() {
   const open = useCalcSheet((s) => s.open);
-  return open === 'tape' ? <Tape /> : open === 'tip' ? <Tip /> : null;
+  return open === 'tape' ? <Tape /> : open === 'tip' ? <Tip /> : open === 'price' ? <Price /> : null;
 }
 
 const styles = themed({
@@ -150,6 +239,8 @@ const styles = themed({
   step: { width: 48, height: 48, borderWidth: stroke, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: font.black, fontSize: 22, lineHeight: 26 },
   count: { minWidth: 44, textAlign: 'center', fontFamily: font.black, fontSize: 24, lineHeight: 30 },
+  box: { width: 112, height: 48, flexDirection: 'row', alignItems: 'center', borderWidth: stroke, borderRadius: 14, paddingHorizontal: 12 },
+  boxText: { flex: 1, minWidth: 0, height: '100%', fontFamily: font.bold, fontSize: 18, textAlign: 'right', paddingVertical: 0, paddingRight: 4 },
   sum: { borderWidth: stroke, borderRadius: radius.lg, padding: 16, marginTop: 16 },
   each: { fontFamily: font.black, fontSize: 44, lineHeight: 52, letterSpacing: -1 },
 });

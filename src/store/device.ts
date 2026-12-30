@@ -1,3 +1,4 @@
+import { startTax, useRates } from './rates';
 import { cancelReminder } from '../lib/reminders';
 import { parseSaved } from '../lib/persistence';
 import { initialCalc } from '../lib/calc';
@@ -28,7 +29,7 @@ export const clearedStamp = () => read(CLEARED);
 /** Web: the account the saved copy of this device belongs to, as the last tab to save it left it. */
 export const savedOwner = (): string | null => parseSaved<{ userId?: string | null }>(read('daypad.sync'))?.state.userId ?? null;
 
-/** Empties the device: lists, tasks, notes, calculator, half-typed text, picked colors, Google events and the weather's place. Light or dark stays. */
+/** Empties the device: lists, tasks, notes, calculator and its tax rate, half-typed text, picked colors, Google events and the weather's place. Light or dark stays. */
 export function clearDevice() {
   forgetKeys();
   for (const t of useTasks.getState().tasks) if (t.notifId) cancelReminder(t.notifId);
@@ -37,6 +38,7 @@ export function clearDevice() {
   useNotes.setState({ notes: [], editingId: null, lastDeleted: null });
   resetLists();
   useCalc.setState({ ...initialCalc });
+  useRates.setState({ tax: startTax });
   useDrafts.setState({ values: {} });
   useUI.setState(resetPersonal());
   clearGoogleCalendar();
