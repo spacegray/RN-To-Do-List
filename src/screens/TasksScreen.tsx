@@ -438,7 +438,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   );
   // what the typed text will turn into
   const typedAs = times.length ? (
-          <View accessibilityRole="menu" accessibilityLabel="Suggested times" style={[styles.preview, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge, columnGap: 6 }]}>
+          <View accessibilityRole="menu" accessibilityLabel="Suggested times" style={[styles.preview, wide ? styles.previewWide : styles.previewNarrow, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge, columnGap: 6 }]}>
             {times.map((t) => (
               <Bouncy key={t.label} accessibilityRole="menuitem" accessibilityLabel={`Set the time to ${t.label}`} onPress={() => { setText(t.text); composer.current?.focus(); }} hitSlop={4} style={[styles.keepBtn, styles.timeBtn, { backgroundColor: c.onLime }]}>
                 <Text style={[styles.previewText, { color: c.lime }]}>{t.label}</Text>
@@ -446,7 +446,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             ))}
           </View>
         ) : hasExtras ? (
-          <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge }]}>
+          <Animated.View entering={FadeIn.duration(motion.fast)} exiting={FadeOut.duration(motion.fast)} style={[styles.preview, wide ? styles.previewWide : styles.previewNarrow, full && styles.previewInline, { backgroundColor: c.lime, borderColor: c.edge }]}>
             <Text style={[styles.previewText, styles.previewGrow, { color: c.onLime }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
                 ? `Adds ${pieces.length} ${noun}`
@@ -465,14 +465,14 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             ) : null}
           </Animated.View>
         ) : keepTyped ? (
-          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, full && styles.previewInline, { backgroundColor: c.card, borderColor: c.edge }]}>
+          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, wide ? styles.previewWide : styles.previewNarrow, full && styles.previewInline, { backgroundColor: c.card, borderColor: c.edge }]}>
             <Text style={[styles.previewText, styles.previewGrow, { color: c.ink }]} numberOfLines={1} accessibilityLiveRegion="polite">Saves as typed, no date</Text>
             <Bouncy accessibilityRole="button" accessibilityLabel={`Use the due date ${formatDue(preview!.due!)}`} onPress={() => { setAsTyped(false); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.ink }]}>
               <Text style={[styles.previewText, { color: c.inverseInk }]}>Use {formatDue(preview!.due!)}</Text>
             </Bouncy>
           </Animated.View>
         ) : whole && split.length > 1 ? (
-          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, full && styles.previewInline, { backgroundColor: c.card, borderColor: c.edge }]}>
+          <Animated.View entering={FadeIn.duration(motion.fast)} style={[styles.preview, wide ? styles.previewWide : styles.previewNarrow, full && styles.previewInline, { backgroundColor: c.card, borderColor: c.edge }]}>
             <Text style={[styles.previewText, { color: c.ink }]}>As one task</Text>
             <Bouncy accessibilityRole="button" accessibilityLabel={`Split into ${split.length}`} onPress={() => { setWhole(false); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.ink }]}>
               <Text style={[styles.previewText, { color: c.inverseInk }]}>Split into {split.length}</Text>
@@ -1134,6 +1134,8 @@ const styles = themed({
   empty: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: radius.lg, padding: 24, marginTop: 4 },
   composerWrap: { paddingLeft: 16, paddingRight: 21, paddingTop: 10, paddingBottom: 4 },
   preview: { position: 'absolute', bottom: '100%', left: 16, zIndex: 2, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', rowGap: 6, borderWidth: stroke, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5, marginBottom: -4, marginLeft: 6, maxWidth: '94%' },
+  previewNarrow: { left: 10, right: 15, marginLeft: 0, maxWidth: undefined, paddingHorizontal: 10 },
+  previewWide: { left: 0, marginLeft: 0 },
   previewText: { fontFamily: font.bold, fontSize: 12 },
   previewGrow: { flexShrink: 1 },
   composer: { flexDirection: 'row', gap: 6, alignItems: 'center', borderWidth: stroke, borderRadius: radius.pill, padding: 5 },
