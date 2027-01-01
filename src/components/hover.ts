@@ -1,16 +1,17 @@
 import type { ViewStyle } from 'react-native';
-import { hoverFill, hoverSolid } from '../theme/accents';
+import { hoverFill, hoverSolid, mix } from '../theme/accents';
+import { isLedger } from '../theme/look';
 import type { ThemeColors } from '../theme/tokens';
 
 /*
  * The color a button or row takes under the mouse, or for a moment when it's tapped. Plain ones fill with the opposite
- * of the accent color; filled ones shift their own.
+ * of the accent color (Ledger tints them with the accent itself); filled ones shift their own.
  */
 
 const plain = new WeakMap<ThemeColors, string>();
 export function plainHover(c: ThemeColors): string {
   let fill = plain.get(c);
-  if (!fill) { fill = hoverFill(c.violet, c.card, [c.ink, c.muted]); plain.set(c, fill); }
+  if (!fill) { fill = isLedger() ? mix(c.card, c.gradient[0], 0.16) : hoverFill(c.violet, c.card, [c.ink, c.muted]); plain.set(c, fill); }
   return fill;
 }
 

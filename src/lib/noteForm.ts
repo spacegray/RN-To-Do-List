@@ -422,7 +422,16 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
 }
 
 /** A note that is (still) a template sheet: these are what Docs shows. */
-export const isSheet = (n: { form?: unknown; body: string }) => !!n.form && readForm(n.form, n.body) != null;
+export const isSheet = (n: { form?: unknown; body: string }) => !!n.form && (isBlank(n.form) || readForm(n.form, n.body) != null);
+
+/**
+ * A blank sheet in Docs: an ordinary note to write in, kept with the docs by this mark. It has no boxes, so `readForm`
+ * gives nothing for it and the editor shows plain paper, as do versions of the app from before it.
+ */
+export const BLANK = { v: 1, h: '', k: 'blank' } as unknown as NoteForm;
+export const isBlank = (raw: unknown) => rec(raw)?.k === 'blank';
+/** The boxes, or a blank sheet's mark. */
+export const keepForm = (raw: unknown, body: string): NoteForm | null => (isBlank(raw) ? BLANK : readForm(raw, body));
 
 /** Puts a removed line back where it was (or as near as it can). */
 export const insertLine = (f: NoteForm, g: number, r: number, row: Row): NoteForm => {

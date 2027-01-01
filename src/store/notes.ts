@@ -5,7 +5,7 @@ import { withUuids } from '../lib/sync';
 import { persisted } from './persist';
 import type { TapeLine } from '../lib/calc';
 import type { NoteFormat } from '../lib/noteFormat';
-import { newForm, type NoteForm } from '../lib/noteForm';
+import { isBlank, newForm, type NoteForm } from '../lib/noteForm';
 import type { Locked } from '../lib/noteLock';
 import { readPhotos, type Photo } from '../lib/photos';
 import { cancelReminder, scheduleReminder } from '../lib/reminders';
@@ -130,7 +130,7 @@ export const useNotes = create<NotesState>()(
       pruneEmpty: (id) => {
         const n = get().notes.find((x) => x.id === id);
         // a template nobody typed in counts as empty too
-        const untouched = !!n?.form && n.updatedAt === n.createdAt && !n.pinned && n.body === newForm(n.form.k).body;
+        const untouched = !!n?.form && !isBlank(n.form) && n.updatedAt === n.createdAt && !n.pinned && n.body === newForm(n.form.k).body;
         if (n && (untouched || (!n.title.trim() && !n.body.trim() && !n.calc)) && !n.photos?.length && !n.reminder && !n.locked) set((s) => ({ notes: s.notes.filter((x) => x.id !== id) }));
       },
     }),

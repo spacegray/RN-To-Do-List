@@ -7,6 +7,7 @@ import { TabBar } from './TabBar';
 import { FooterToggle } from './Footer';
 import { motion } from '../theme/tokens';
 import { themed } from '../theme/styles';
+import { Charcoal } from '../theme/useTheme';
 import { useUI } from '../store/ui';
 import { swiping } from '../lib/swipeGuard';
 
@@ -54,7 +55,7 @@ export function BottomBar({ wide }: { wide: boolean }) {
         <Animated.View style={[styles.tabs, tabs, hidden && { pointerEvents: 'none' }]} aria-hidden={hidden}
           importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={hidden}
           {...(Platform.OS === 'web' ? ({ inert: hidden || undefined } as object) : {})}>
-          <TabBar />
+          <Charcoal.Provider value><TabBar /></Charcoal.Provider>
         </Animated.View>
         <View><FooterToggle small={hidden} /></View>
       </Animated.View>

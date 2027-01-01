@@ -47,31 +47,48 @@ export const dark: ThemeColors = {
   gradient: [palette.violetBright, palette.pink, palette.coral],
 };
 
-/** Ledger starts in ink and gray; the first two stops are what its accents are made from. */
-export const LEDGER_FILL = ['#1B1C1F', '#5C5E66'];
+/** Ledger starts in tan and saddle brown, from the leather book on its landing page. */
+export const LEDGER_FILL = ['#DCC7A6', '#8A482A'];
+/** What it started with before: devices and accounts that saved it never picked anything, so they get the new start. */
+const LEDGER_WAS = ['#1B1C1F', '#5C5E66'];
+export const ledgerPick = (fill: string[]) => (fill.join().toUpperCase() === LEDGER_WAS.join() ? LEDGER_FILL : fill);
 
-const plain = (ink: string, on: string, soft: string, second: string): Accents => ({
-  violet: ink, coral: ink, soft, lime: ink, tab: ink, onTab: on,
-  onViolet: on, onCoral: on, onSoft: ink, onLime: on, eq: [ink, ink], onEq: on, gradient: [second, ink],
-});
-
+/** Stone desk, ivory paper, and leather for what matters. */
 export const ledgerLight: ThemeColors = {
   mode: 'light',
-  bg: '#F7F7F5', grid: 'transparent', card: '#FFFFFF', cardAlt: '#F1F1EE',
-  ink: '#1B1C1F', muted: '#5C5E66', edge: '#CFCFCA', inverseInk: '#F7F7F5',
-  danger: '#B3261E', scrim: 'rgba(19,20,22,0.45)',
-  taupe: '#ECECE8', paper: '#FFFFFF', rule: '#E6E6E2',
-  ...plain('#1B1C1F', '#FFFFFF', '#E9E9E5', '#5C5E66'),
+  bg: '#E4E2DD', grid: 'transparent', card: '#FCFAF5', cardAlt: '#F1EFE9',
+  ink: '#1D1C1B', muted: '#5E5950', edge: '#CFC8BA', inverseInk: '#FCFAF5', tab: '#242426', onTab: '#F3F0EA',
+  violet: '#8A482A', coral: '#8A482A', soft: '#E9DDC8', lime: '#DCC7A6',
+  onViolet: '#FFFFFF', onCoral: '#FFFFFF', onSoft: '#1D1C1B', onLime: '#1D1C1B', eq: ['#8A482A', '#8A482A'], onEq: '#FFFFFF',
+  danger: '#A3261C', scrim: 'rgba(29,26,22,0.48)',
+  taupe: '#EAE6DD', paper: '#FCFAF5', rule: '#E3DDD0',
+  gradient: ['#B8976A', '#8A482A'],
 };
 
 export const ledgerDark: ThemeColors = {
   mode: 'dark',
-  bg: '#131416', grid: 'transparent', card: '#1A1B1E', cardAlt: '#202226',
-  ink: '#ECECEA', muted: '#A2A4AB', edge: '#3E4147', inverseInk: '#131416',
-  danger: '#FF8A83', scrim: 'rgba(0,0,0,0.6)',
-  taupe: '#26282C', paper: '#17181B', rule: '#2A2C30',
-  ...plain('#ECECEA', '#131416', '#2C2E33', '#A2A4AB'),
+  bg: '#181715', grid: 'transparent', card: '#23211F', cardAlt: '#1F1D1B',
+  ink: '#F0EBE1', muted: '#B0A99C', edge: '#48433C', inverseInk: '#181715', tab: '#E9E2D4', onTab: '#1D1C1B',
+  violet: '#DDA982', coral: '#C98255', soft: '#3B342B', lime: '#CDB48C',
+  onViolet: '#1D1C1B', onCoral: '#1D1C1B', onSoft: '#F0EBE1', onLime: '#1D1C1B', eq: ['#C98255', '#C98255'], onEq: '#1D1C1B',
+  danger: '#FF9B8E', scrim: 'rgba(0,0,0,0.6)',
+  taupe: '#2A2724', paper: '#22201D', rule: '#37332D',
+  gradient: ['#CDB48C', '#C98255'],
 };
+
+/** Ledger's charcoal parts: the shelf beside a page, and the tab bar. */
+export const ledgerPanel: ThemeColors = {
+  mode: 'dark',
+  bg: '#242426', grid: 'transparent', card: '#2D2D2F', cardAlt: '#353436',
+  ink: '#F3F0EA', muted: '#B9B3A8', edge: '#4B4A4A', inverseInk: '#242426', tab: '#FCFAF5', onTab: '#1D1C1B',
+  violet: '#DCC7A6', coral: '#DCC7A6', soft: '#3E3C3A', lime: '#DCC7A6',
+  onViolet: '#1D1C1B', onCoral: '#1D1C1B', onSoft: '#F3F0EA', onLime: '#1D1C1B', eq: ['#8A482A', '#8A482A'], onEq: '#FFFFFF',
+  danger: '#FF9B8E', scrim: 'rgba(0,0,0,0.6)',
+  taupe: '#2D2D2F', paper: '#242426', rule: '#3E3D3E',
+  gradient: ['#DCC7A6', '#B8976A'],
+};
+/** On a dark page they sit deeper than the desk. */
+export const ledgerPanelDark: ThemeColors = { ...ledgerPanel, bg: '#0F0E0D', card: '#1D1B19', cardAlt: '#26231F', edge: '#3D3934', taupe: '#1D1B19', paper: '#0F0E0D', rule: '#2C2925' };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 export const radius = { sm: 10, md: 16, lg: 22, pill: 999 } as const;
@@ -103,8 +120,10 @@ const scale = {
   label: { fontFamily: faces.mono, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, textTransform: 'uppercase' as const },
 } as const;
 const ledgerScale: Record<string, object> = {
-  hero: { fontSize: 30, lineHeight: 36, letterSpacing: -0.4 },
-  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
+  hero: { fontSize: 36, lineHeight: 40, letterSpacing: 0.2 },
+  title: { fontSize: 22, lineHeight: 28, letterSpacing: 0.2 },
+  entry: { letterSpacing: 0.2 }, body: { letterSpacing: 0.2 }, small: { fontSize: 15, letterSpacing: 0.18 },
+  label: { fontSize: 14, lineHeight: 18, letterSpacing: 0.17, textTransform: 'none' },
 };
 /** The text sizes, in the look's fonts. */
 export const type = Object.defineProperties({}, Object.fromEntries(Object.entries(scale).map(([k, v]) => {
@@ -136,8 +155,20 @@ const LIST_SWATCH = {
   },
 } as const;
 
+/** Ledger wears the same list colors quieter, like dyed cloth. */
+const LEDGER_SWATCH: Record<'light' | 'dark', Record<string, readonly [string, string]>> = {
+  light: {
+    violet: ['#57507E', '#FFFFFF'], coral: ['#A8512F', '#FFFFFF'], pink: ['#CDA2A0', '#1D1C1B'], lime: ['#A9AA6B', '#1D1C1B'],
+    sky: ['#7C9CB0', '#1D1C1B'], mint: ['#8DAE9B', '#1D1C1B'], sun: ['#CFA24E', '#1D1C1B'], taupe: ['#CFC8BA', '#1D1C1B'],
+  },
+  dark: {
+    violet: ['#9A92C4', '#1D1C1B'], coral: ['#CC7A55', '#1D1C1B'], pink: ['#CDA2A0', '#1D1C1B'], lime: ['#A9AA6B', '#1D1C1B'],
+    sky: ['#7C9CB0', '#1D1C1B'], mint: ['#8DAE9B', '#1D1C1B'], sun: ['#CFA24E', '#1D1C1B'], taupe: ['#5A544B', '#F0EBE1'],
+  },
+};
+
 export function listSwatch(color: string, mode: 'light' | 'dark'): { fill: string; ink: string } {
-  const set = LIST_SWATCH[mode] as Record<string, readonly [string, string]>;
+  const set = (isLedger() ? LEDGER_SWATCH : LIST_SWATCH)[mode] as Record<string, readonly [string, string]>;
   const [fill, ink] = set[color] ?? set.violet;
   return { fill, ink };
 }

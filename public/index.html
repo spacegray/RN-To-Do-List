@@ -27,8 +27,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <style id="expo-reset">
       html, body { height: 100%; }
-      body { overflow: hidden; margin: 0; background: #FAF8F3; }
-      @media (prefers-color-scheme: dark) { body { background: #0E0D14; } }
+      body { overflow: hidden; margin: 0; background: #E4E2DD; }
+      @media (prefers-color-scheme: dark) { body { background: #181715; } }
       body.preload { background: transparent; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
@@ -44,7 +44,7 @@
         try {
           var s = JSON.parse(localStorage.getItem('daypad.ui') || 'null');
           var f = s && s.state && s.state.heroFill;
-          if (s && s.state && s.state.look === 'ledger') fill = ['#F9F9F7', '#F9F9F7'];
+          if (!s || !s.state || s.state.look !== 'playful') fill = ['#F9F9F7', '#F9F9F7'];
           else if (Array.isArray(f) && f.length >= 2 && f.every(function (c) { return /^#[0-9a-f]{3,8}$/i.test(c); })) fill = f;
           if (s && s.state && ['down', 'diag', 'across'].indexOf(s.state.heroDir) >= 0) dir = s.state.heroDir;
         } catch (e) {}

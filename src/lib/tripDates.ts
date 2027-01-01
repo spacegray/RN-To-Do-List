@@ -55,6 +55,10 @@ export function shelfDocs<T extends Doc>(notes: T[], today: number): { trips: Tr
   return { trips, recent: docs.filter((x) => !shown.has(x.doc.id)).sort((x, y) => y.doc.updatedAt - x.doc.updatedAt).slice(0, 4) };
 }
 
+/** The notes and docs changed last, without the ones in `shown`. */
+export const recentFiles = <T extends { id: string; updatedAt: number }>(notes: T[], shown: string[], most = 4): T[] =>
+  notes.filter((n) => !shown.includes(n.id)).sort((x, y) => y.updatedAt - x.updatedAt).slice(0, most);
+
 /** "Today", "Tomorrow", "In 12 days", or "Now" while it's on. */
 export function untilTrip(d: { start: number; end: number }, today: number): string {
   const days = Math.round((d.start - today) / 86400000);

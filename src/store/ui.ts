@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { uid } from './storage';
 import { persisted } from './persist';
-import { LEDGER_FILL } from '../theme/tokens';
+import { LEDGER_FILL, ledgerPick } from '../theme/tokens';
 import type { Look } from '../theme/look';
 import type { AlertSound } from '../lib/soundNotes';
 
@@ -110,6 +110,9 @@ type UIState = {
   dayBarOpen: boolean;
   /** a task to light up and scroll to in the list (from the calendar or the week panel) */
   focusTask: string | null;
+  /** "New task" was pressed somewhere else: Tasks opens with the cursor in its add field */
+  compose: boolean;
+  newTask: () => void;
   setShelfOpen: (open: boolean) => void;
   setTab: (t: Tab) => void;
   setTheme: (t: ThemePref) => void;
@@ -136,7 +139,7 @@ export const useUI = create<UIState>()(
       goHome: () => set({ home: true, fullPad: false, toolsOpen: false, calendar: null, calendarDay: null, footerOpen: false, footerPinned: false }),
       weekOpen: false,
       setWeekOpen: (weekOpen) => set({ weekOpen }),
-      look: 'playful',
+      look: 'ledger',
       ledgerFill: LEDGER_FILL,
       setLook: (look) => set({ look }),
       theme: 'system',
@@ -193,6 +196,8 @@ export const useUI = create<UIState>()(
       closeCalendar: () => set({ calendar: null, calendarDay: null }),
       dayBarOpen: true,
       focusTask: null,
+      compose: false,
+      newTask: () => { get().setTab('tasks'); set({ compose: true }); },
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       // the calendar covers Tasks, so picking a tab always shows that tab itself
       setTab: (tab) => set({ tab, calendar: null, calendarDay: null, home: false, weekOpen: false, tourStep: 0, fullPad: false, toolsOpen: false }),
@@ -239,10 +244,10 @@ export const selectLanding = (s: UIState) => s.landingOpen && (process.env.EXPO_
 /** Ledger has colors of its own. */
 const inLedger = (s: UIState) => s.look === 'ledger';
 /** The colors the color panel is editing. */
-export const selectFill = (s: UIState) => (inLedger(s) ? s.ledgerFill : s.heroFill);
+export const selectFill = (s: UIState) => (inLedger(s) ? ledgerPick(s.ledgerFill) : s.heroFill);
 
 /** What the interface goes back to when the device is emptied. */
 export const resetPersonal = () => ({
-  tab: 'tasks' as Tab, home: true, weekOpen: false, look: 'playful' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
+  tab: 'tasks' as Tab, home: true, weekOpen: false, look: 'ledger' as Look, ledgerFill: LEDGER_FILL, demo: false, seenTour: false, seenColorTip: false, heroFill: HERO_DEFAULT, heroDir: 'diag' as HeroDir, heroCustom: [] as HeroCustom[],
   shelfLook: 'list' as ShelfLook, googleCalendarId: '', shelfOpen: false, shelfFlash: null, calendar: null, calendarDay: null, calendarAt: Date.now(), focusTask: null, toast: null,
 });

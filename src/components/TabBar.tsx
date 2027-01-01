@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
+import { Calc, Folder, ListCheck, Page } from './Icons';
 import { useTheme } from '../theme/useTheme';
 import { font, line, motion, radius, stroke } from '../theme/tokens';
-import { themed } from '../theme/styles';
+import { restShadow, themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
 import { useUI, selectLanding, type Tab } from '../store/ui';
 import { useTourTarget } from './tour';
 
@@ -14,6 +16,9 @@ const tabs: { key: Tab; label: string }[] = [
   { key: 'notes', label: 'Notes' },
   { key: 'docs', label: 'Docs' },
 ];
+
+/** Ledger's tabs have icons. */
+const ICONS: Record<string, typeof Page> = { Tasks: ListCheck, Calc, Notes: Page, Docs: Folder };
 
 /** The middle of the bar, in tabs: with four it falls between the second and third. */
 const MID = (tabs.length - 1) / 2;
@@ -55,7 +60,7 @@ export function TabBar() {
   return (
     <View ref={useTourTarget('tabs')} accessibilityRole="tablist" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={styles.track}>
       {w > 0 && (
-        <Animated.View style={[styles.bar, { borderColor: c.edge, backgroundColor: c.card }, shell]}>
+        <Animated.View style={[styles.bar, { borderColor: isLedger() ? c.bg : c.edge, backgroundColor: isLedger() ? c.bg : c.card }, restShadow(c), shell]}>
           <Animated.View style={[styles.inner, { width: w - 2 * edge }, inner]}>
             <Animated.View style={[styles.pill, { width: seg, backgroundColor: c.tab }, pill]} />
             {tabs.map((t, i) => (
@@ -72,6 +77,7 @@ export function TabBar() {
 function TabButton({ label, on, offset, open, onPress }: { label: string; on: boolean; offset: number; open: SharedValue<number>; onPress: () => void }) {
   const c = useTheme();
   const target = useTourTarget(`tabs.${label.toLowerCase()}`);
+  const Icon = ICONS[label];
   // the current tab starts in the centre; the others start stacked behind it, hidden
   const slide = useAnimatedStyle(() => ({
     opacity: on ? 1 : interpolate(open.value, [0.25, 0.9], [0, 1], 'clamp'),
@@ -80,6 +86,7 @@ function TabButton({ label, on, offset, open, onPress }: { label: string; on: bo
   return (
     <Animated.View ref={target} style={[styles.item, slide]}>
       <Bouncy accessibilityRole="tab" aria-selected={on} accessibilityLabel={label} onPress={onPress} still={on} style={[styles.hit, { backgroundColor: 'transparent' }]}>
+        {isLedger() ? <Icon size={20} color={on ? (c.onTab === '#1D1C1B' ? c.eq[1] : c.onTab) : c.ink} /> : null}
         <Text style={[styles.text, { color: on ? c.onTab : c.ink }]}>{label}</Text>
       </Bouncy>
     </Animated.View>

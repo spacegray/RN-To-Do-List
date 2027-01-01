@@ -14,8 +14,7 @@ import { useWaysIn } from './useWaysIn';
 import { Wordmark, wordWidth } from './Wordmark';
 import { useAuth } from '../store/auth';
 import { SITE } from '../lib/legal';
-import { ledgerLight as c, palette } from '../theme/tokens';
-import { LEDGER_FONTS } from '../theme/ledger';
+import { ledgerLight, palette, type ThemeColors } from '../theme/tokens';
 
 /* Ledger's landing: a task list, a calendar, a calculator, a pen and the tan ledger, gathered on one round black mat with a
    lime rim. It sits beside the words on wide screens and above them on phones, always whole. The picture is our own
@@ -25,7 +24,13 @@ const PICTURE = require('../../assets/landing/ledger-cluster.webp') as number;
 const PAGE = '#F9F9F7'; // the picture's own white (public/index.html paints it first)
 const LIME = palette.lime;
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
-const font = { text: LEDGER_FONTS.BricolageGrotesque_400Regular, strong: LEDGER_FONTS.BricolageGrotesque_700Bold };
+const font = { text: 'IBMPlexSans_400Regular', strong: 'IBMPlexSans_500Medium' };
+/** the landing is black on white; the brown and ivory start inside */
+const c: ThemeColors = {
+  ...ledgerLight, bg: '#F7F7F5', card: '#FFFFFF', cardAlt: '#F1F1EE', ink: '#1B1C1F', muted: '#5C5E66', edge: '#CFCFCA', inverseInk: '#F7F7F5',
+  danger: '#B3261E', taupe: '#ECECE8', paper: '#FFFFFF', rule: '#E6E6E2', violet: '#1B1C1F', coral: '#1B1C1F', lime: '#1B1C1F', tab: '#1B1C1F', soft: '#E9E9E5',
+  onSoft: '#1B1C1F', onLime: '#FFFFFF', onTab: '#FFFFFF', eq: ['#1B1C1F', '#1B1C1F'], gradient: ['#5C5E66', '#1B1C1F'],
+};
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const ALT = 'Gathered on a round black desk mat: a weekly task list, a tan leather ledger with a gold ampersand, a calculator, a lime pen and a calendar';
 

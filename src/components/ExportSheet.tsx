@@ -7,6 +7,7 @@ import { SheetFrame } from './Shelf';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, stroke } from '../theme/tokens';
 import { themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
 import { activeLists } from '../lib/lists';
 import { canPdf, pdfSize, type PdfSize } from '../lib/makePdf';
 import { savesByShare } from '../lib/saveFile';
@@ -112,11 +113,12 @@ function ExportSheet({ target }: { target: Target }) {
 /** Export, easy to spot: a solid circle, or with its name where there's room. */
 export function ExportButton({ what, id, label, size = minTap, named = false }: Target & { label: string; size?: number; named?: boolean }) {
   const c = useTheme();
+  const [fill, on] = isLedger() ? [c.card, c.ink] : [c.ink, c.inverseInk];
   return (
     <Bouncy accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={() => openExport(what, id)}
-      style={[styles.tool, { height: size, borderColor: c.edge, backgroundColor: c.ink }, named ? styles.named : { width: size }]}>
-      <Download size={19} color={c.inverseInk} />
-      {named ? <Text style={[styles.chipText, { color: c.inverseInk }]}>Export</Text> : null}
+      style={[styles.tool, { height: size, borderColor: c.edge, backgroundColor: fill }, named ? styles.named : { width: size }]}>
+      <Download size={19} color={on} />
+      {named ? <Text style={[styles.chipText, { color: on }]}>Export</Text> : null}
     </Bouncy>
   );
 }

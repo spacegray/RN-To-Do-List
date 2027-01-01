@@ -4,13 +4,18 @@ import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { Bouncy } from './Bouncy';
-import { Close, Trash } from './Icons';
+import { CalendarIcon, Close, Folder, ListCheck, Page, Plus, Trash } from './Icons';
+import { pickNewNote } from './newNotePick';
 import { ShelfDocs } from './ShelfDocs';
+import { startOfDay } from '../lib/calendar';
+import { useNow } from '../lib/useNow';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
 import { useTheme } from '../theme/useTheme';
 import { font, listSwatch, radius, line, stroke, type } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
+import { useNotes } from '../store/notes';
 import { useLists, selectCurrent, type TaskList } from '../store/lists';
 import { dropTarget, useDrag } from './drag';
 import { useTasks } from '../store/tasks';
@@ -42,8 +47,8 @@ export function ListDot({ color, size = 12 }: { color: string; size?: number }) 
 function MiniBar({ done, total, color }: { done: number; total: number; color: string }) {
   const c = useTheme();
   return (
-    <View style={[styles.miniBar, { borderColor: c.edge, backgroundColor: c.card }]}>
-      <View style={{ width: `${total ? Math.round((done / total) * 100) : 0}%`, height: '100%', backgroundColor: listSwatch(color, c.mode).fill }} />
+    <View style={isLedger() ? [styles.hair, { backgroundColor: c.edge }] : [styles.miniBar, { borderColor: c.edge, backgroundColor: c.card }]}>
+      <View style={{ width: `${total ? Math.round((done / total) * 100) : 0}%`, height: '100%', backgroundColor: isLedger() ? c.violet : listSwatch(color, c.mode).fill }} />
     </View>
   );
 }
@@ -93,8 +98,7 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
   const over = useDrag((s) => s.overList);
   const props = { active, saved, counts, currentId: current?.id, act, picked, setPicked, flash, over };
 
-  return (
-    <View>
+  const looks = (
       <View style={styles.looks} accessibilityRole="radiogroup" accessibilityLabel="Shelf look">
         {(['list', 'books', 'cabinet'] as const).map((k) => {
           const on = shown === k;
@@ -106,10 +110,39 @@ export function ShelfBody({ onPicked }: { onPicked?: () => void }) {
           );
         })}
       </View>
-      <Text style={[type.label, styles.section, { color: c.muted }]}>Active · {MAX_ACTIVE == null ? active.length : active.length > MAX_ACTIVE ? `${active.length} · over the limit of ${MAX_ACTIVE}` : `${active.length} of ${MAX_ACTIVE}`}</Text>
+  );
+  const plain = isLedger();
+  return (
+    <View>
+      {plain ? <QuickAdds onPicked={onPicked} /> : looks}
+      <Text style={[type.label, styles.section, { color: c.muted }]}>{plain ? 'Lists' : 'Active'} · {MAX_ACTIVE == null ? active.length : active.length > MAX_ACTIVE ? `${active.length} · over the limit of ${MAX_ACTIVE}` : `${active.length} of ${MAX_ACTIVE}`}</Text>
       {shown === 'list' ? <ListLook {...props} /> : shown === 'books' ? <BookLook {...props} /> : <CabinetLook {...props} />}
       {pickedList && shown !== 'list' ? <SavedActions list={pickedList} act={act} onDone={() => setPicked(null)} /> : null}
       <ShelfDocs onOpen={() => useUI.getState().setShelfOpen(false)} />
+      {plain ? <View style={styles.looksLast}>{looks}</View> : null}
+    </View>
+  );
+}
+
+/** Ledger: the things people start most, at the top of the shelf. */
+function QuickAdds({ onPicked }: { onPicked?: () => void }) {
+  const c = useTheme();
+  const ui = useUI.getState();
+  const now = useNow();
+  const adds: [string, typeof Page, () => void][] = [
+    ['New task', ListCheck, () => { onPicked?.(); ui.newTask(); }],
+    ['New note', Page, () => { useNotes.getState().create(); }],
+    ['New doc', Folder, () => pickNewNote(null, true)],
+    ['Add to calendar', CalendarIcon, () => { onPicked?.(); ui.openCalendar('month', now, startOfDay(now)); }],
+  ];
+  return (
+    <View style={styles.adds}>
+      {adds.map(([name, Icon, run]) => (
+        <Bouncy key={name} accessibilityRole="button" onPress={() => { ui.setShelfOpen(false); run(); }} style={[styles.addTile, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <Icon size={22} color={c.violet} />
+          <Text style={[styles.addText, { color: c.ink }]} numberOfLines={2}>{name}</Text>
+        </Bouncy>
+      ))}
     </View>
   );
 }
@@ -142,7 +175,7 @@ function ListLook({ active, saved, counts, currentId, act, flash, over }: LookPr
             <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>{label(l)}</Text>
             <MiniBar done={n.done} total={n.total} color={l.color} />
           </View>
-          <Text style={[type.label, { color: c.muted }]}>{n.done}/{n.total}</Text>
+          <Text style={[type.label, { color: c.muted }]}>{isLedger() ? `${n.done} of ${n.total}` : `${n.done}/${n.total}`}</Text>
         </Bouncy>
         {isSaved ? (
           <View style={styles.savedLinks}>
@@ -159,9 +192,15 @@ function ListLook({ active, saved, counts, currentId, act, flash, over }: LookPr
   return (
     <View>
       {active.map((l) => row(l, false))}
-      <TextLink onPress={act.add} style={styles.newList}>+ New list</TextLink>
+      {isLedger() ? (
+        <Bouncy accessibilityRole="button" onPress={act.add} style={[styles.newRow, { borderColor: c.rule }]}>
+          <Plus size={20} color={c.violet} /><Text style={[styles.rowName, { color: c.ink }]}>New list</Text>
+        </Bouncy>
+      ) : <TextLink onPress={act.add} style={styles.newList}>+ New list</TextLink>}
+      {isLedger() && !saved.length ? null : (<>
       <Text style={[type.label, styles.section, { color: c.muted }]}>Saved · {saved.length}</Text>
       {saved.length ? saved.map((l) => row(l, true)) : <EmptySaved />}
+      </>)}
     </View>
   );
 }
@@ -455,6 +494,12 @@ export function ListSheetsHost() {
 }
 
 const styles = themed({
+  adds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  addTile: { flexGrow: 1, flexBasis: '45%', minHeight: 86, gap: 8, justifyContent: 'space-between', borderWidth: stroke, borderRadius: radius.md, padding: 12 },
+  addText: { fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
+  hair: { height: 3, borderRadius: 2, marginTop: 7, overflow: 'hidden' },
+  newRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderTopWidth: 1, borderBottomWidth: 1, paddingHorizontal: 4, marginTop: 4 },
+  looksLast: { marginTop: 18 },
   looks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   look: { minHeight: 32, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: stroke, justifyContent: 'center' },
   lookText: { fontFamily: font.bold, fontSize: 12 },

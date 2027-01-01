@@ -1,21 +1,24 @@
 /*
  * How a style written for the Playful look becomes its Ledger version. Pure functions (tested with `node --test`):
- * thin lines, squared corners, no hard shadows, and a plainer pair of fonts.
+ * thin lines, squared corners, no hard shadows, and one even, well-spaced sans serif.
  */
 
 export const LEDGER_FONTS: Record<string, string> = {
-  BricolageGrotesque_400Regular: 'IBMPlexSans_400Regular',
-  BricolageGrotesque_500Medium: 'IBMPlexSans_400Regular',
-  BricolageGrotesque_600SemiBold: 'IBMPlexSans_500Medium',
-  BricolageGrotesque_700Bold: 'IBMPlexSans_500Medium',
-  BricolageGrotesque_800ExtraBold: 'IBMPlexSans_600SemiBold',
-  JetBrainsMono_400Regular: 'IBMPlexMono_400Regular',
-  JetBrainsMono_600SemiBold: 'IBMPlexMono_600SemiBold',
+  BricolageGrotesque_400Regular: 'CreatoDisplay-Regular',
+  BricolageGrotesque_500Medium: 'CreatoDisplay-Regular',
+  BricolageGrotesque_600SemiBold: 'CreatoDisplay-Medium',
+  BricolageGrotesque_700Bold: 'CreatoDisplay-Medium',
+  BricolageGrotesque_800ExtraBold: 'CreatoDisplay-Medium',
+  JetBrainsMono_400Regular: 'CreatoDisplay-Regular',
+  JetBrainsMono_600SemiBold: 'CreatoDisplay-Medium',
 };
 
 type Style = Record<string, unknown>;
-const CORNER = 8;
-const PILL = 6;
+/** buttons and fields; panels and sheets are rounder */
+const CORNER = 9;
+const PANEL = 14;
+/** how far apart letters sit, by text size */
+export const TRACK = 0.012;
 /** round things this small stay round: dots, color stops, checkmarks */
 const DOT = 28;
 
@@ -27,8 +30,10 @@ export function ledgerStyle(style: Style): Style {
     if (k === 'boxShadow' || k.startsWith('shadow') || k === 'elevation') continue;
     if (k === 'fontFamily' && typeof v === 'string') out[k] = LEDGER_FONTS[v] ?? v;
     else if (/^border.*Width$/.test(k) && typeof v === 'number') out[k] = Math.min(v, 1);
-    else if (/^border.*Radius$/.test(k) && typeof v === 'number' && !dot) out[k] = v >= 99 ? PILL : Math.min(v, CORNER);
+    else if (/^border.*Radius$/.test(k) && typeof v === 'number' && !dot) out[k] = v >= 20 && v < 99 && !side.some((n) => n <= 100) ? PANEL : Math.min(v, CORNER);
+    else if (k === 'textTransform' || k === 'letterSpacing') continue;
     else out[k] = v;
   }
+  if (typeof out.fontSize === 'number') out.letterSpacing = Math.round(out.fontSize * TRACK * 100) / 100;
   return out;
 }

@@ -3,6 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { OrbShape, moving } from './Orbs';
 import { PHONE, palette } from '../theme/tokens';
+import { Grain } from './Grain';
 import { useTheme } from '../theme/useTheme';
 import { useLook } from '../theme/look';
 import { HERO_DEFAULT, useUI } from '../store/ui';
@@ -68,7 +69,7 @@ function CornerBalloon({ b, i, color, dim, t, W, reduce }: { b: Balloon; i: numb
 /** Graph paper grid plus a cluster of soft balloons in the top corner, where the landing's orbs drift to. */
 export const Backdrop = memo(function Backdrop() {
   const c = useTheme();
-  const ledger = useLook((s) => s.look === 'ledger'); // a plain page
+  const ledger = useLook((s) => s.look === 'ledger'); // a desk with a fine grain
   const { width, height } = useWindowDimensions();
   const reduce = useReducedMotion();
   // in light mode the balloons take the colors picked in the color panel (the almost-white first stop is skipped);
@@ -83,7 +84,7 @@ export const Backdrop = memo(function Backdrop() {
     t.value = withRepeat(withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [reduce, t]);
 
-  if (ledger) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />;
+  if (ledger) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}><Grain /></View>;
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
 

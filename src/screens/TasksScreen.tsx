@@ -17,7 +17,9 @@ import { TaskItem } from '../components/TaskItem';
 import { LinkedWords } from '../components/Links';
 import { ListDot, ShelfBody, TextLink, useListSheets } from '../components/Shelf';
 import { CalendarView, MiniCalendar, WeekAgenda, WeekStrip, type OpenTask } from '../components/Calendar';
-import { CalendarIcon, Chevron, Collapse, Expand, Grip } from '../components/Icons';
+import { CalendarIcon, Chevron, Collapse, Expand, Grip, Plus } from '../components/Icons';
+import { Grain } from '../components/Grain';
+import { LIFT, Ribbon, SheetsUnder, ShelfPanel } from '../components/Paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
@@ -28,10 +30,10 @@ import { moveTo as orderMove, seed, topPosition, unordered } from '../lib/order'
 import { useLists, selectCurrent } from '../store/lists';
 import { useFooterScroll } from '../components/Footer';
 import { useTourTarget } from '../components/tour';
-import { useTheme } from '../theme/useTheme';
-import { useLook } from '../theme/look';
+import { Charcoal, useTheme } from '../theme/useTheme';
+import { isLedger, useLook } from '../theme/look';
 import { font, listSwatch, motion, palette, radius, stroke, type } from '../theme/tokens';
-import { liftRoom, brandKey, hardShadow, themed } from '../theme/styles';
+import { liftRoom, brandKey, hardShadow, restShadow, themed } from '../theme/styles';
 import { useTasks, visibleTasks, isToday, type Task, type TaskFilter } from '../store/tasks';
 import { useUI } from '../store/ui';
 import { play } from '../lib/sounds';
@@ -97,7 +99,7 @@ function DragHandle({ task, onStart, onMove, onEnd, onStep, ty }: {
         {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string; preventDefault: () => void }) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); onStep(task.id, e.key === 'ArrowUp' ? -1 : 1); }
         } } as object) : {})}
-        style={[styles.grip, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
+        style={[styles.grip, isLedger() && styles.gripPlain, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
       >
         <Grip size={16} color={c.muted} />
       </View>
@@ -226,7 +228,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
   const times = useMemo(() => (whole || asTyped || split.length > 1 || bits.length ? [] : finishTime(text)), [text, whole, asTyped, split, bits]);
   const hasExtras = !keepTyped && (pieces.length > 1 || bits.length > 0 || (preview && (preview.due || preview.tag || preview.priority === 'high')));
   // the add field stands out: a light fill in both themes, with a lime ring while typing
-  const field = { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
+  const field = isLedger() ? { bg: c.card, ink: c.ink, hint: c.muted } : { bg: c.mode === 'dark' ? '#F4F1EA' : '#FFFFFF', ink: '#111111', hint: '#6E6B78' };
 
   // new tasks light up briefly and scroll into view, since the smart order can place them further down
   const scroller = useRef<ScrollViewInstance>(null);
@@ -448,7 +450,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <Text style={[styles.previewText, styles.previewGrow, { color: c.onLime }]} numberOfLines={1} accessibilityLiveRegion="polite">
               {pieces.length > 1
                 ? `Adds ${pieces.length} ${noun}`
-                : [bits.length ? 'Adds one' : null, preview!.due ? `⏰ ${formatDue(preview!.due)}` : null, preview!.tag ? `#${preview!.tag}` : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
+                : [bits.length ? 'Adds one' : null, preview!.due ? `${isLedger() ? '' : '⏰ '}${formatDue(preview!.due)}` : null, preview!.tag ? (isLedger() ? preview!.tag[0].toUpperCase() + preview!.tag.slice(1) : `#${preview!.tag}`) : null, preview!.priority === 'high' ? 'High priority' : null, guessed ? `saves as "${preview!.title}"` : null].filter(Boolean).join('  ·  ')}
             </Text>
             {guessed && pieces.length === 1 ? (
               <Bouncy accessibilityRole="button" accessibilityLabel="Keep as typed, with no due date" onPress={() => { setAsTyped(true); composer.current?.focus(); }} style={[styles.keepBtn, { backgroundColor: c.onLime }]}>
@@ -531,8 +533,42 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
 
   // phones: beside the title, or with the other tools where that leaves the list's name no room
   const calendarButton = <IconButton label="Calendar" refCb={calendarRef} onPress={tool(() => useUI.getState().openCalendar('month', now, null))}><CalendarIcon size={21} color={c.ink} /></IconButton>;
+  const clearDoneTasks = () => { const n = clearDone(listId); play('remove'); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); };
   const headline = total === 0 ? 'A clean slate.' : done === total ? 'All done.' : `${done} of ${total} done.`;
   const pad = wide ? styles.padWide : styles.pad;
+
+  const tight = useWindowDimensions().width < 360;
+  const plain = isLedger(); // the filters are tabs on the planner page itself
+  const orderName = mode === 'smart' ? 'Smart order' : 'My order';
+  const tabsRow = (
+    <View ref={filtersRef} style={[styles.tabsRow, tight && styles.tabsTight, wide && styles.tabsWide, { borderColor: c.ink }]} accessibilityRole="radiogroup">
+      {filters.map((f) => {
+        const on = f.key === filter;
+        return (
+          <Bouncy key={f.key} accessibilityRole="radio" accessibilityLabel={f.label} aria-checked={on} onPress={() => setFilter(f.key)} style={[styles.pageTab, { borderColor: on ? c.violet : 'transparent' }]} still>
+            <Text style={[styles.chipText, styles.pageTabText, { color: on ? c.ink : c.muted }]}>{f.label}</Text>
+          </Bouncy>
+        );
+      })}
+      <View style={{ flex: 1 }} />
+      {filter === 'done' && done > 0 ? (
+        <Bouncy onPress={clearDoneTasks} accessibilityRole="button" style={styles.pageTab} still><Text style={[styles.chipText, styles.pageTabText, { color: c.danger }]}>Clear</Text></Bouncy>
+      ) : (
+        <Bouncy accessibilityRole="button" accessibilityLabel={mode === 'smart' ? 'Order: smart. Switch to my order' : 'Order: mine. Switch to smart order'} onPress={() => setOrder(mode === 'smart' ? 'manual' : 'smart')} style={styles.pageTab} still>
+          <Text style={[styles.chipText, styles.pageTabText, { color: c.violet }]}>{wide ? orderName : orderName.replace(' order', '')}</Text>
+        </Bouncy>
+      )}
+      <View style={[styles.second, { backgroundColor: c.ink }]} aria-hidden />
+    </View>
+  );
+  // empty ruled lines under the tasks, down to the bottom of the page
+  const emptyLines = plain ? <View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', left: 34 }]}>{Array.from({ length: 24 }, (_, i) => <View key={i} style={{ height: 56, flexShrink: 0, borderBottomWidth: 1, borderColor: c.rule }} />)}</View> : null;
+  const compose = useUI((s) => s.compose);
+  useEffect(() => {
+    if (!compose) return;
+    const t = setTimeout(() => { useUI.setState({ compose: false }); composer.current?.focus(); }, 300); // once the page has slid in
+    return () => clearTimeout(t);
+  }, [compose]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -561,9 +597,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             accessibilityLabel={wide ? current?.name : `${current?.name ?? 'List'}. Open your shelf of lists`}
             style={styles.titleBtn}
           >
-            <ListDot color={current?.color ?? 'violet'} size={16} />
-            <Text style={[styles.title, !wide && styles.titleNarrow, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
-            {wide ? null : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
+            {plain ? null : <ListDot color={current?.color ?? 'violet'} size={16} />}
+            <Text style={[styles.title, plain && styles.titlePlain, !wide && styles.titleNarrow, { color: c.ink }]} numberOfLines={1}>{current?.emoji ? `${current.emoji} ` : ''}{current?.name ?? 'Tasks'}</Text>
+            {wide ? null : plain ? <View style={{ transform: [{ rotate: '90deg' }] }}><Chevron size={18} color={c.ink} /></View> : <Text style={[styles.chev, { color: c.ink }]}>▾</Text>}
           </Pressable>
           {wide ? (<>
           <Bouncy ref={calendarRef} accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => { setMenuOpen(false); useUI.getState().openCalendar('month', Date.now(), null); }}
@@ -577,8 +613,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <Expand size={16} color={c.ink} />
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel="New list" onPress={() => { setMenuOpen(false); useListSheets.getState().openEditor(); }}
-            style={[styles.pill, styles.newPill, { borderColor: c.edge, backgroundColor: c.lime }]}>
-            <Text style={[styles.chipText, { color: c.onLime }]}>+ List</Text>
+            style={[styles.pill, styles.newPill, { borderColor: c.edge, backgroundColor: plain ? c.card : c.lime }, plain && [styles.iconNamed, styles.inRow]]}>
+            {plain ? <Plus size={16} color={c.ink} /> : null}
+            <Text style={[styles.chipText, { color: plain ? c.ink : c.onLime }]}>{plain ? 'List' : '+ List'}</Text>
           </Bouncy>
           <Bouncy accessibilityRole="button" accessibilityLabel={selecting ? 'Done selecting' : 'Select tasks'} onPress={() => (selecting ? endSelect() : (setSelecting(true), setMenuOpen(false)))}
             style={[styles.pill, { borderColor: c.edge, backgroundColor: selecting ? c.ink : c.card }]}>
@@ -601,7 +638,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
         </View>
         {wide ? (
           <View style={styles.headRow}>
-            <Text style={[type.title, { color: c.violet, marginTop: 2, flexShrink: 1 }]}>{greeting()} {headline}</Text>
+            <Text style={[plain ? type.body : type.title, { color: plain ? c.muted : c.violet, marginTop: 2, flexShrink: 1 }]}>{greeting()} {headline}</Text>
             {canPlan ? planButton : null}
           </View>
         ) : (
@@ -612,16 +649,25 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             <AppTools />
           </ToolTray>
         )}
+        {plain && !wide ? (
+          <View style={[styles.headRow, styles.headPhone]}>
+            <Text style={[type.small, { color: c.muted, flex: 1 }]} numberOfLines={1}>{headline}</Text>
+            {current ? <ExportButton what="list" id={current.id} label="Export this list" size={38} /> : null}
+            <Bouncy accessibilityRole="button" accessibilityLabel="Full screen" hitSlop={4} onPress={() => useUI.getState().setFullPad(true)} style={[styles.expander, { borderColor: c.edge, backgroundColor: c.card }]}>
+              <Expand size={18} color={c.ink} />
+            </Bouncy>
+          </View>
+        ) : null}
       </View>
       <View style={pad}>
-        {wide ? <Progress value={total ? done / total : 0} /> : null}
+        {wide && !plain ? <Progress value={total ? done / total : 0} /> : null}
         {selecting ? (
           // always dark, in both themes: lime and coral links are unreadable on the light bar dark mode would give
-          <View style={[styles.selectBar, { backgroundColor: palette.ink }]}>
+          <View style={[styles.selectBar, { backgroundColor: plain ? '#242426' : palette.ink }]}>
             <Text style={[styles.chipText, { color: palette.paper, flex: 1 }]}>{picked.length} selected</Text>
             <TextLink color={palette.paper} onPress={() => setPicked(allPicked ? [] : list.map((t) => t.id))}>{allPicked ? 'Select none' : 'Select all'}</TextLink>
-            <TextLink color={palette.lime} onPress={() => { if (picked.length) useListSheets.getState().openMove(picked, endSelect); }}>Move to…</TextLink>
-            <TextLink color={palette.coral} onPress={() => {
+            <TextLink color={plain ? '#DCC7A6' : palette.lime} onPress={() => { if (picked.length) useListSheets.getState().openMove(picked, endSelect); }}>Move to…</TextLink>
+            <TextLink color={plain ? '#F0A48C' : palette.coral} onPress={() => {
               if (!picked.length) return;
               removeMany(picked);
               play('remove');
@@ -630,7 +676,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             }}>Delete</TextLink>
             {wide ? null : <TextLink color={palette.paper} onPress={endSelect}>Done</TextLink>}
           </View>
-        ) : (
+        ) : plain ? <View style={{ height: wide ? 16 : 8 }} /> : (
         <View ref={filtersRef} style={[styles.chips, !wide && styles.chipsNarrow]} accessibilityRole="radiogroup">
           {filters.map((f) => {
             const on = f.key === filter;
@@ -656,7 +702,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             ))}
           </View>}
           {filter === 'done' && done > 0 ? (
-            <Bouncy onPress={() => { const n = clearDone(listId); play('remove'); showToast({ message: `Cleared ${n} finished ${n === 1 ? 'task' : 'tasks'}` }); }}
+            <Bouncy onPress={clearDoneTasks}
               accessibilityRole="button" style={[styles.chip, { borderColor: c.edge, marginLeft: 'auto' }]}>
               <Text style={[styles.chipText, { color: c.danger }]}>Clear</Text>
             </Bouncy>
@@ -669,9 +715,12 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
 
       {/* notepad page: ruled lines scroll with the list; the composer sits below it, pinned above the tab bar */}
       <View style={full ? styles.fullPad : [styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
-        <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : { boxShadow: hardShadow(5, c.edge) }]}>
-          <View style={[styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.soft }]} aria-hidden />
-          {full || wide ? null : (
+        {full ? null : <View style={[StyleSheet.absoluteFill, styles.pages, wide ? styles.sheetPadWide : styles.pagesNarrow]} pointerEvents="none"><View style={{ flex: 1 }}><SheetsUnder /></View></View>}
+        <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : plain ? styles.sheetPlain : { boxShadow: hardShadow(5, c.edge) }]}>
+          {plain ? <LinearGradient colors={[c.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(90,65,35,0.11)', 'rgba(90,65,35,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fold} pointerEvents="none" /> : null}
+          <View style={plain ? [styles.marginPlain, !wide && styles.marginNarrow, { borderColor: c.gradient[0] }] : [styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.soft }]} aria-hidden />
+          {plain && !full ? <>{tabsRow}<Ribbon right={wide ? 30 : 14} tall={wide ? 62 : 50} /></> : null}
+          {full || wide || plain ? null : (
             <View style={[styles.strip, { borderColor: c.rule }]}>
               <Text style={[styles.stripText, { color: c.ink }]} numberOfLines={1}>{total === 0 ? 'A clean slate' : done === total ? 'All done' : `${done} of ${total} done`}</Text>
               <Progress value={total ? done / total : 0} slim />
@@ -686,7 +735,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           <ScrollView
             ref={scroller}
             style={{ flex: 1 }}
-            contentContainerStyle={[styles.sheetScroll, !wide && styles.sheetScrollNarrow, full && styles.sheetScrollFull]}
+            contentContainerStyle={[styles.sheetScroll, plain && styles.sheetScrollPlain, !wide && styles.sheetScrollNarrow, plain && !wide && styles.sheetScrollPlainNarrow, full && styles.sheetScrollFull]}
             keyboardShouldPersistTaps="handled"
             onScroll={onScroll}
             scrollEventThrottle={32}
@@ -696,7 +745,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             }}
           >
             <View style={[styles.lines, { pointerEvents: 'none' }]} aria-hidden>
-              {Array.from({ length: lines }, (_, i) => <View key={i} style={[styles.line, { borderColor: c.rule }]} />)}
+              {plain ? null : Array.from({ length: lines }, (_, i) => <View key={i} style={[styles.line, { borderColor: c.rule }]} />)}
             </View>
             <View style={{ minHeight: 60 }}>
               {list.map((t, i) => (
@@ -722,7 +771,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               ) : null}
               {writing ? <NewLine key={listId} onAdd={(typed) => tell(place(splitTasks(typed), { stay: true }), typed, { stay: true })} onClose={endLine} /> : null}
               {canPlan && !wide && !writing ? (
-                <View style={styles.planRow}>
+                <View style={[styles.planRow, plain && styles.planRowPlain]}>
                   {planButton}
                   <Text style={[type.small, { color: c.muted, flexShrink: 1 }]}>{dateless} tasks have no date</Text>
                 </View>
@@ -750,20 +799,21 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               </View>
               {typedAs}
               {/* the rest of the page: tap any line to write */}
-              <Pressable onPress={() => composer.current?.focus()} accessible={false} tabIndex={-1} style={[styles.restOfPage, Platform.OS === 'web' && ({ cursor: 'text' } as object)]} />
+              <Pressable onPress={() => composer.current?.focus()} accessible={false} tabIndex={-1} style={[styles.restOfPage, Platform.OS === 'web' && ({ cursor: 'text' } as object)]}>{emptyLines}</Pressable>
             </>) : wide && !selecting ? (
               // the space around and under the tasks: click it to start one. Keyboards and screen readers have the add field
-              <Pressable onPress={startLine} accessible={false} aria-hidden tabIndex={-1} style={[list.length ? styles.under : styles.around, Platform.OS === 'web' && ({ cursor: 'text' } as object)]} />
-            ) : null}
+              <Pressable onPress={startLine} accessible={false} aria-hidden tabIndex={-1} style={[list.length || plain ? styles.under : styles.around, Platform.OS === 'web' && ({ cursor: 'text' } as object)]}>{emptyLines}</Pressable>
+            ) : plain ? <View style={styles.under}>{emptyLines}</View> : null}
           </ScrollView>
-          {full || !wide ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
+          {plain ? <Grain strength={0.7} /> : null}
+          {full || !wide || plain ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
             {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.hole, { backgroundColor: c.bg, borderColor: c.edge }]} />)}
           </View>}
         </View>
       </View>
       {full ? null : <View style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow]}>
         {typedAs}
-        <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: hardShadow(3, c.edge) }]}>
+        <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: hardShadow(3, c.edge) }, plain && styles.composerPlain]}>
           {input}
           <MicButton label="Speak a task" size={46} {...talk.mic} />
           <Bouncy
@@ -771,9 +821,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             accessibilityLabel="Add task"
             aria-disabled={!text.trim()}
             onPress={() => submit()}
-            style={[styles.add, { backgroundColor: text.trim() ? c.coral : c.cardAlt, borderColor: c.edge }]}
+            style={[styles.add, { backgroundColor: text.trim() || plain ? c.coral : c.cardAlt, borderColor: plain ? c.coral : c.edge }]}
           >
-            <Text style={[styles.plus, { color: text.trim() ? c.onCoral : c.ink }]}>+</Text>
+            {plain ? <Plus size={22} color={c.onCoral} /> : <Text style={[styles.plus, { color: text.trim() ? c.onCoral : c.ink }]}>+</Text>}
           </Bouncy>
         </View>
       </View>}
@@ -849,7 +899,7 @@ function ShelfRail() {
   const lists = useMemo(() => all.filter((l) => l.archivedAt == null), [all]);
   const currentId = useLists((s) => selectCurrent(s)?.id);
   return (
-    <View style={[styles.rail, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
+    <View style={[styles.rail, isLedger() ? { borderColor: c.bg, backgroundColor: c.bg } : { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
       <Bouncy accessibilityRole="button" accessibilityLabel="Show your shelf" onPress={() => useUI.getState().setFolded({ shelf: false })} style={[styles.foldBtn, { borderColor: c.edge }]}>
         <Chevron size={14} color={c.ink} />
       </Bouncy>
@@ -860,6 +910,18 @@ function ShelfRail() {
       <View style={{ flex: 1 }} />
       <Bouncy accessibilityRole="button" accessibilityLabel="Open the calendar" onPress={() => useUI.getState().openCalendar('month', Date.now(), null)} style={[styles.foldBtn, { borderColor: c.edge }]}>
         <CalendarIcon size={17} color={c.ink} />
+      </Bouncy>
+    </View>
+  );
+}
+
+function ShelfHead() {
+  const c = useTheme();
+  return (
+    <View style={styles.sideHead}>
+      <Text style={[type.title, { color: c.ink, flex: 1 }]} accessibilityRole="header">Your shelf</Text>
+      <Bouncy accessibilityRole="button" accessibilityLabel="Fold the shelf" onPress={() => useUI.getState().setFolded({ shelf: true })} style={[styles.foldBtn, { borderColor: c.edge }]}>
+        <Chevron dir="left" size={14} color={c.ink} />
       </Bouncy>
     </View>
   );
@@ -915,21 +977,16 @@ function Panes() {
     <View style={{ flex: 1 }}>
       <Header label={date} />
       <View style={styles.panes}>
-        {shelfFolded ? <ShelfRail /> : (
-          <View style={[styles.side, { borderColor: c.edge, backgroundColor: c.cardAlt }]}>
-            <View style={styles.sideHead}>
-              <Text style={[type.title, { color: c.ink, flex: 1 }]} accessibilityRole="header">Your shelf</Text>
-              <Bouncy accessibilityRole="button" accessibilityLabel="Fold the shelf" onPress={() => useUI.getState().setFolded({ shelf: true })} style={[styles.foldBtn, { borderColor: c.edge }]}>
-                <Chevron dir="left" size={14} color={c.ink} />
-              </Bouncy>
-            </View>
+        {shelfFolded ? <Charcoal.Provider value><ShelfRail /></Charcoal.Provider> : (
+          <ShelfPanel style={[styles.side, isLedger() && styles.sideRoomy]}>
+            <ShelfHead />
             <ScrollView style={liftRoom.out} contentContainerStyle={liftRoom.in} showsVerticalScrollIndicator={false}>
               <ShelfBody />
               <MiniCalendar />
             </ScrollView>
-          </View>
+          </ShelfPanel>
         )}
-        <View style={[styles.main, (shelfFolded || sideFolded) && styles.mainRoomy, calendar && styles.mainWide]}>
+        <View style={[styles.main, isLedger() && styles.mainRoomy, (shelfFolded || sideFolded) && styles.mainRoomy, calendar && styles.mainWide]}>
           {calendar ? <CalendarView onOpen={openTask} /> : <ListPane wide detailId={roomy ? detailId : null} onOpen={roomy ? setDetailId : undefined} />}
         </View>
         {roomy ? (sideFolded ? (
@@ -940,9 +997,10 @@ function Panes() {
             <WeekStrip vertical onPress={() => { useUI.getState().setFolded({ side: false }); setDetailId(null); }} />
           </View>
         ) : (
-          <View style={[styles.side, styles.details, { borderColor: c.edge, backgroundColor: c.card }]}>
+          <View style={[styles.side, styles.details, isLedger() && styles.sideRoomy, { borderColor: c.edge, backgroundColor: c.card }, restShadow(c)]}>
+            <Grain strength={0.7} />
             <View style={styles.sideHead}>
-              <Text style={[type.label, { color: c.muted, flex: 1 }]}>{detailId ? 'Task' : 'Your week'}</Text>
+              <Text style={[isLedger() ? type.title : type.label, { color: isLedger() ? c.ink : c.muted, flex: 1 }]}>{detailId ? 'Task' : 'Your week'}</Text>
               <Bouncy accessibilityRole="button" accessibilityLabel="Fold the side panel" onPress={() => useUI.getState().setFolded({ side: true })} style={[styles.foldBtn, { borderColor: c.edge }]}>
                 <Chevron size={14} color={c.ink} />
               </Bouncy>
@@ -981,6 +1039,8 @@ const styles = themed({
   previewInline: { position: 'relative', bottom: 0, left: 0, alignSelf: 'flex-start', marginLeft: 34, marginRight: 6, marginBottom: 8, right: 0, maxWidth: '88%', flexShrink: 1 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: RULE * 2, paddingLeft: 12 },
+  planRowPlain: { paddingLeft: 36, paddingVertical: 8 },
+  gripPlain: { marginBottom: 0 },
   planBtn: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   under: { flexGrow: 1, minHeight: RULE },
   around: { ...StyleSheet.absoluteFill },
@@ -988,6 +1048,24 @@ const styles = themed({
   newBox: { width: 26, height: 26, borderRadius: 8, borderWidth: stroke },
   restOfPage: { flexGrow: 1, minHeight: RULE * 5 },
   pad: { paddingHorizontal: 20 },
+  // Ledger: a planner page on two more, its filters as tabs along the top
+  pages: { paddingBottom: 6 },
+  pagesNarrow: { paddingLeft: 10, paddingRight: 10, paddingBottom: 4 },
+  sheetPlain: { marginBottom: LIFT, marginRight: 2 },
+  fold: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 26 },
+  marginPlain: { position: 'absolute', left: 47, top: 0, bottom: 0, width: 4, borderLeftWidth: 1, borderRightWidth: 1, opacity: 0.65 },
+  tabsRow: { flexDirection: 'row', alignItems: 'center', gap: 14, height: 52, paddingLeft: 38, paddingRight: 42, borderBottomWidth: 1, marginBottom: 4 },
+  tabsTight: { gap: 9, paddingRight: 38 },
+  tabsWide: { gap: 20, height: 66, paddingLeft: 68, paddingRight: 68 },
+  second: { position: 'absolute', left: 0, right: 0, bottom: -5, height: 1 },
+  pageTab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent', backgroundColor: 'transparent' },
+  pageTabText: { fontSize: 15 },
+  sheetScrollPlain: { paddingTop: 4, paddingRight: 24, paddingBottom: 0 },
+  sheetScrollPlainNarrow: { paddingTop: 4, paddingRight: 10 },
+  composerPlain: { borderWidth: 0, backgroundColor: 'transparent', padding: 0, gap: 8 },
+  titlePlain: { fontFamily: font.bold, fontSize: 38, lineHeight: 44 },
+  headPhone: { gap: 8, marginTop: 2 },
+  sideRoomy: { padding: 20 },
   padWide: { paddingHorizontal: 4 },
   titleWrap: { marginTop: 10, zIndex: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -997,6 +1075,7 @@ const styles = themed({
   newPill: { paddingHorizontal: 10 },
   titleNarrow: { fontSize: 30, lineHeight: 35 },
   iconPill: { width: 34, height: 34, borderRadius: 17, borderWidth: stroke, alignItems: 'center', justifyContent: 'center' },
+  inRow: { alignItems: 'center' },
   iconNamed: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
   orderToggle: { flexDirection: 'row', gap: 4, marginLeft: 'auto', alignItems: 'center' },
   orderChip: { minHeight: 28, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1.5, justifyContent: 'center' },

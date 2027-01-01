@@ -10,7 +10,8 @@ import { EmailMe } from './EmailMe';
 import { openDue } from './DueEditor';
 import { eased, plainHover } from './hover';
 import { LinkedWords, OpenLinks } from './Links';
-import { Chevron, Pencil, Trash } from './Icons';
+import { Chevron, Clock, Flag, Pencil, Trash } from './Icons';
+import { isLedger } from '../theme/look';
 import { useTheme } from '../theme/useTheme';
 import { font, motion, palette, radius, stroke, type } from '../theme/tokens';
 import { themed } from '../theme/styles';
@@ -44,6 +45,9 @@ type Props = {
   tapEdits?: boolean;
 };
 
+/** Ledger writes a tag as a word: "Work". */
+const tagWord = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
+
 function Check({ done }: { done: boolean }) {
   const c = useTheme();
   const s = useSharedValue(done ? 1 : 0);
@@ -60,8 +64,8 @@ function Check({ done }: { done: boolean }) {
   const fill = useAnimatedStyle(() => ({ opacity: s.value, transform: [{ scale: interpolate(s.value, [0, 1], [0.4, 1]) }] }));
   return (
     <View>
-    <Animated.View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, styles.burst, { borderColor: c.coral }, ring]} />
-    <View style={[styles.check, { borderColor: c.edge }]}>
+    <Animated.View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, styles.burst, isLedger() && { borderRadius: 13 }, { borderColor: c.coral }, ring]} />
+    <View style={[styles.check, { borderColor: c.edge }, isLedger() && [styles.checkRound, { borderColor: done ? c.coral : c.ink }]]}>
       <Animated.View style={[StyleSheet.absoluteFill, fill]} aria-hidden>
         <LinearGradient colors={c.eq} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.checkFill}>
           <Text style={[styles.tick, { color: c.onEq }]}>✓</Text>
@@ -106,8 +110,9 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const under = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [0, SWIPE_DELETE], [0, 1], 'clamp') }));
 
-  const priColor = task.priority === 'high' ? palette.coral : task.priority === 'low' ? palette.lime : palette.pink;
-  const meta = [task.due ? `⏰ ${formatDue(task.due)}` : null, task.tag ? `#${task.tag}` : null].filter(Boolean).join('  ·  ');
+  const plain = isLedger(); // lines on the page, without boxes
+  const priColor = plain ? (task.priority === 'high' ? c.coral : task.priority === 'low' ? c.edge : c.gradient[0]) : task.priority === 'high' ? palette.coral : task.priority === 'low' ? palette.lime : palette.pink;
+  const meta = [task.due ? `${plain ? '' : '⏰ '}${formatDue(task.due)}` : null, task.tag ? (plain ? tagWord(task.tag) : `#${task.tag}`) : null].filter(Boolean).join('  ·  ');
   const overdue = !task.done && task.due !== null && task.due < now;
 
   const setEditing = (on: boolean) => {
@@ -138,15 +143,18 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
   );
   const dueLine = (
     <View style={styles.meta}>
-      {task.due ? dueKey(`${overdue ? 'Overdue · ' : ''}⏰ ${formatDue(task.due)}`) : editing ? dueKey('⏰ Add a day and time') : null}
-      {task.tag ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none' }]}>{task.due ? '·  ' : ''}#{task.tag}</Text> : null}
+      {plain && (task.due || editing) ? <Clock size={15} color={overdue ? c.danger : c.violet} /> : null}
+      {task.due ? dueKey(`${overdue ? 'Overdue · ' : ''}${plain ? '' : '⏰ '}${formatDue(task.due)}`) : editing ? dueKey(plain ? 'Add a day and time' : '⏰ Add a day and time') : null}
+      {task.tag ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none' }]}>{task.due ? '·  ' : ''}{plain ? tagWord(task.tag) : `#${task.tag}`}</Text> : null}
     </View>
   );
   const ownDue = !compact && !selecting && !task.done;
-  const metaLine = meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null;
+  const metaText = meta ? <Text style={[type.label, { color: overdue ? c.danger : c.muted, textTransform: 'none', marginTop: 3, flexShrink: 1 }]}>{overdue ? 'Overdue · ' : ''}{meta}</Text> : null;
+  const metaLine = metaText && plain && task.due ? <View style={styles.metaPlain}><View style={{ marginTop: 3 }}><Clock size={15} color={overdue ? c.danger : c.violet} /></View>{metaText}</View> : metaText;
+  const tool = [styles.tool, { borderColor: c.edge, backgroundColor: c.card }, plain && styles.toolPlain];
 
   return (
-    <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(200)} layout={LinearTransition.springify().damping(20)} style={styles.outer}>
+    <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(200)} layout={LinearTransition.springify().damping(20)} style={[styles.outer, plain && styles.outerPlain]}>
       <Animated.View style={[styles.under, { backgroundColor: c.danger }, under]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
         <Text style={styles.underText}>Delete</Text>
       </Animated.View>
@@ -154,7 +162,9 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
         <Animated.View
           onPointerEnter={(e) => { if (e.nativeEvent.pointerType === 'mouse') setOver(true); }}
           onPointerLeave={() => setOver(false)}
-          style={[eased, styles.row, { backgroundColor: over && !editing ? plainHover(c) : active || selected ? c.cardAlt : c.card, borderColor: active || (over && !editing) ? c.violet : c.edge, opacity: task.done && !selecting ? 0.6 : 1 }, row]}>
+          style={[eased, styles.row, { backgroundColor: over && !editing ? plainHover(c) : active || selected ? c.cardAlt : c.card, borderColor: active || (over && !editing) ? c.violet : c.edge, opacity: task.done && !selecting && !plain ? 0.6 : 1 },
+            plain && [styles.rowPlain, { borderColor: c.rule }, over || active || selected ? null : { backgroundColor: c.paper }], row]}>
+          {plain ? <View aria-hidden style={[styles.bar, { backgroundColor: task.done ? 'transparent' : priColor }]} /> : null}
           {selecting ? (
             <Bouncy accessibilityRole="checkbox" aria-checked={selected} accessibilityLabel={`Select ${task.title}`} onPress={() => onSelect?.(task.id)} hitSlop={10} scaleTo={0.85}>
               <Pick on={selected} />
@@ -233,7 +243,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
                 else setEditing(true);
               }}
             >
-              <Text style={[type.entry, { color: c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
+              <Text style={[type.entry, { color: plain && task.done ? c.muted : c.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={3}>
                 {selecting ? task.title : <LinkedWords>{task.title}</LinkedWords>}
               </Text>
               {ownDue ? null : metaLine}
@@ -254,7 +264,7 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             hitSlop={8}
             style={styles.priHit}
           >
-            <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />
+            {plain ? <Flag size={18} color={task.priority === 'high' ? c.coral : c.muted} filled={task.priority === 'high'} faint={task.priority === 'low'} /> : <View style={[styles.pri, { backgroundColor: priColor, borderColor: c.edge }]} />}
           </Bouncy>
 
           {/* on a phone a tap on the words edits, but a task that's mostly a link has few words left to tap */}
@@ -264,9 +274,9 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             accessibilityLabel={`Edit ${task.title}`}
             onPress={() => setEditing(true)}
             hitSlop={8}
-            style={[styles.tool, { borderColor: c.edge, backgroundColor: c.card }]}
+            style={tool}
           >
-            <Pencil size={13} color={c.ink} />
+            <Pencil size={plain ? 18 : 13} color={plain ? c.muted : c.ink} />
           </Bouncy>
           )}
           {compact ? null : (<>
@@ -275,9 +285,9 @@ export const TaskItem = memo(function TaskItem({ task, onToggle, onDelete, onRen
             accessibilityLabel={`Delete ${task.title}`}
             onPress={() => onDelete(task.id)}
             hitSlop={8}
-            style={[styles.tool, { borderColor: c.edge, backgroundColor: c.card }]}
+            style={tool}
           >
-            <Trash size={13} color={c.danger} />
+            <Trash size={plain ? 18 : 13} color={plain ? c.muted : c.danger} />
           </Bouncy>
           </>)}
           </>)}
@@ -292,6 +302,13 @@ const styles = themed({
   under: { ...StyleSheet.absoluteFill, borderRadius: radius.md + 2, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 20 },
   underText: { color: '#fff', fontFamily: font.bold, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: stroke, borderRadius: radius.md + 2, paddingVertical: 12, paddingLeft: 12, paddingRight: 10, minHeight: 60 },
+  // Ledger: ruled lines. The row covers the page's shading, so it starts right of the margin
+  outerPlain: { marginBottom: 0, borderRadius: 0, marginLeft: 12 },
+  rowPlain: { borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, minHeight: 68, paddingLeft: 10, paddingRight: 4, gap: 10 },
+  bar: { position: 'absolute', left: 0, width: 3, height: 28, borderRadius: 2 },
+  checkRound: { width: 26, height: 26, borderRadius: 13 },
+  metaPlain: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toolPlain: { width: 34, height: 44, borderWidth: 0, backgroundColor: 'transparent' },
   check: { width: 26, height: 26, borderRadius: 8, borderWidth: stroke, overflow: 'hidden' },
   burst: { borderWidth: 3, borderRadius: 8 },
   checkFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },

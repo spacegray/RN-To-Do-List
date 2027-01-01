@@ -24,7 +24,9 @@ export const hardShadow = (by: number, color: string) => (isLedger() ? undefined
  * right at its edge, so the box reaches out a little (`out`) and pads its contents back into place (`in`).
  */
 export const liftRoom = StyleSheet.create({ out: { margin: -5 }, in: { padding: 5 } });
+/** Ledger's panels lie on the desk: a soft, warm shadow under their lower edge. */
+export const restShadow = (c: ThemeColors) => (isLedger() ? { boxShadow: c.mode === 'dark' ? '0px 14px 30px -20px rgba(0,0,0,0.9)' : '0px 14px 30px -22px rgba(60,45,25,0.55)' } : null);
 /** The corners of a round button `size` wide; Ledger squares it off. */
-export const round = (size: number) => (isLedger() ? 6 : size / 2);
+export const round = (size: number) => (isLedger() ? 9 : size / 2);
 /** The full-screen button stays the logo's lime in Playful, whatever colors are picked. */
 export const brandKey = (c: ThemeColors) => (isLedger() ? { fill: c.card, edge: c.edge, ink: c.ink } : { fill: palette.lime, edge: palette.ink, ink: palette.ink });

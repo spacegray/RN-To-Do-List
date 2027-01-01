@@ -7,9 +7,10 @@ import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { useTourTarget } from '../components/tour';
+import { Grain } from '../components/Grain';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke } from '../theme/tokens';
-import { themed } from '../theme/styles';
+import { restShadow, themed } from '../theme/styles';
 import { press, useCalc } from '../store/calc';
 import { closePopOut, hasPopOut, popOutCalc, usePopOut } from '../store/popOut';
 import { PopOut } from '../components/Icons';
@@ -132,7 +133,8 @@ export function CalcScreen() {
     <View style={{ flex: 1 }}>
       <Header label="Calculator" left={<ModeSwitch />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.pad, short && styles.padShort]} alwaysBounceVertical={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View ref={useTourTarget(mode === 'money' ? 'calc.money' : mode === 'units' ? 'calc.units' : 'calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }]}>
+        <View ref={useTourTarget(mode === 'money' ? 'calc.money' : mode === 'units' ? 'calc.units' : 'calc.display')} style={[styles.display, compact && styles.displayCompact, short && styles.displayShort, { backgroundColor: c.card, borderColor: c.edge }, restShadow(c)]}>
+          <Grain strength={0.7} />
           {mode === 'money' ? <CurrencyDisplay state={state} conversion={conversion} compact={compact} short={short} />
             : mode === 'units' ? <UnitDisplay state={state} conversion={conversion} compact={compact} short={short} /> : (<>
           <ScrollView ref={tapeRef} style={[styles.tape, compact && { maxHeight: short ? 20 : 40 }]} contentContainerStyle={{ justifyContent: 'flex-end', flexGrow: 1 }}

@@ -49,7 +49,8 @@ const slotName = (ms: number) => new Date(ms).toLocaleDateString('en-US', { week
 /** A day's outline: dashed while it's empty, thicker for today and the picked day. No fill, so the grid shows through. */
 const slot = (c: ReturnType<typeof useTheme>, { today, picked, empty }: { today: boolean; picked?: boolean; empty: boolean }) => ({
   borderWidth: isLedger() ? 1 : picked || today ? 2 : 1.5,
-  borderStyle: empty && !today && !picked ? 'dashed' as const : 'solid' as const,
+  ...(isLedger() ? { backgroundColor: c.card } : null),
+  borderStyle: empty && !today && !picked && !isLedger() ? 'dashed' as const : 'solid' as const,
   borderColor: today ? c.violet : picked || isLedger() ? c.edge : c.mode === 'dark' ? 'rgba(244,241,234,0.34)' : 'rgba(17,17,17,0.34)',
 });
 
@@ -57,7 +58,7 @@ const slot = (c: ReturnType<typeof useTheme>, { today, picked, empty }: { today:
 const square = (c: ReturnType<typeof useTheme>, { today, picked, inMonth }: { today: boolean; picked: boolean; inMonth: boolean }) => ({
   borderWidth: isLedger() ? (picked || today ? 2 : 1) : picked || today ? 3 : 2,
   borderColor: today ? c.violet : picked ? c.edge : isLedger() ? c.edge : c.mode === 'dark' ? `rgba(244,241,234,${inMonth ? 0.42 : 0.24})` : `rgba(17,17,17,${inMonth ? 0.42 : 0.24})`,
-  backgroundColor: picked ? c.cardAlt : 'transparent',
+  backgroundColor: isLedger() ? (picked ? c.soft : inMonth ? c.card : 'transparent') : picked ? c.cardAlt : 'transparent',
 });
 
 /** Due tasks on active lists, grouped by day, plus each list's colour. */
@@ -327,9 +328,9 @@ function DayBar({ day, tasks, events, color, onOpen }: { day: number; tasks: Tas
       ))}
       <View style={[styles.row, { gap: 6, marginTop: 8 }]}>
         <TextInput value={text} onChangeText={(v) => { talk.drop(); setText(v); }} onSubmitEditing={() => add()} blurOnSubmit={false} submitBehavior="submit"
-          placeholder={`Add for ${new Date(day).toLocaleDateString('en-US', { weekday: 'long' })}…`} placeholderTextColor="#6E6B78"
+          placeholder={`Add for ${new Date(day).toLocaleDateString('en-US', { weekday: 'long' })}…`} placeholderTextColor={isLedger() ? c.muted : '#6E6B78'}
           accessibilityLabel={`New task due ${dayName(day)}`}
-          style={[styles.dayInput, { borderColor: c.edge }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+          style={[styles.dayInput, { borderColor: c.edge }, isLedger() && { backgroundColor: c.card, color: c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         <MicButton label={`Speak a task for ${dayName(day)}`} size={42} {...talk.mic} />
         <Bouncy accessibilityRole="button" accessibilityLabel="Add" onPress={() => add()} style={[styles.round, { borderColor: c.edge, backgroundColor: c.coral, width: 42, height: 42, borderRadius: round(42) }]}>
           <Text style={[styles.plus, { color: c.onCoral }]}>+</Text>
@@ -384,7 +385,7 @@ export function WeekAgenda({ onOpen }: { onOpen: OpenTask }) {
         const evs = events.get(dayKey(d)) ?? [];
         const busy = ts.length || evs.length;
         const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayName(d);
-        const look = [styles.agendaSlot, isLedger() ? [styles.agendaRule, { borderColor: c.edge }] : slot(c, { today: i === 0, empty: !busy })];
+        const look = [styles.agendaSlot, isLedger() ? [styles.agendaRule, { borderColor: c.rule }] : slot(c, { today: i === 0, empty: !busy })];
         const head = <View style={[styles.slotHead, { flex: busy ? undefined : 1 }]}><Text style={[styles.agendaDay, { color: i === 0 ? c.violet : c.muted }]}>{name}</Text><DayForecast day={d} /></View>;
         // an empty day is a button that opens the week on that day, ready to add something
         return busy ? <View key={d} ref={daySpot('week', d)} collapsable={false} style={look}><DayGlow day={d} />{head}{evs.map((e) => <EventRow key={e.id} e={e} day={d} />)}{rows(ts)}</View> : (

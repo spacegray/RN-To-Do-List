@@ -101,7 +101,7 @@ export const tourSteps: Record<TourPlace, TourStep[]> = {
     { target: 'docs.trip', title: 'Plan a trip', body: 'Trip itinerary holds your days, places, costs and photos. Trip budget compares planned with spent.' },
     { target: 'docs.money', title: 'Track money', body: 'Split a bill shows who owes what. Basic expenses and Home expenses add up for you.' },
     // saved docs
-    { target: 'docs.new', title: 'Make another doc', body: 'Choose a Trip itinerary, Trip budget, Split a bill, Basic expenses or Home expenses.' },
+    { target: 'docs.new', title: 'Make another doc', body: 'Choose a blank sheet, Trip itinerary, Trip budget, Split a bill, Basic expenses or Home expenses.' },
     { target: 'docs.search', title: 'Search', body: 'Find a doc by its title or what\'s in it.' },
     { target: 'docs.folders', title: 'Folders', body: 'Keep Finance, Travel and Personal docs apart.' },
     { target: 'docs.first', title: 'Open a doc', body: 'Fill it in, rename it, or export it as a PDF.' },

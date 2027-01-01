@@ -1,21 +1,25 @@
 import { useMemo } from 'react';
 import { usePersistentState } from '../store/drafts';
-import { Platform, ScrollView, Text, TextInput, View, type HostInstance } from "react-native";
+import { Platform, ScrollView, Text, TextInput, useWindowDimensions, View, type HostInstance } from "react-native";
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { Header } from '../components/Header';
 import { Bouncy } from '../components/Bouncy';
 import { Lock } from '../components/Icons';
-import { pickNewNote, TemplateStack } from '../components/NewNote';
+import { TemplateStack } from '../components/NewNote';
+import { pickNewNote } from '../components/newNotePick';
 import { ExportButton } from '../components/ExportSheet';
 import { PhotoThumb } from '../components/NotePhotos';
 import { useTourTarget } from '../components/tour';
 import { useFooterScroll } from '../components/Footer';
 import { useTheme } from '../theme/useTheme';
 import { font, radius, stroke, type } from '../theme/tokens';
-import { themed } from '../theme/styles';
+import { restShadow, themed } from '../theme/styles';
+import { isLedger } from '../theme/look';
+import { Grain } from '../components/Grain';
+import { HOME_WIDE } from '../components/Home';
 import { sortedNotes, useNotes, type Note } from '../store/notes';
-import { isSheet, readForm, TEMPLATES } from '../lib/noteForm';
+import { isBlank, isSheet, readForm, TEMPLATES } from '../lib/noteForm';
 import { useUI } from '../store/ui';
 import { folderCounts, folderName, FOLDERS } from '../lib/folders';
 import { formatDue } from '../lib/parseTask';
@@ -32,14 +36,15 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
   return (
     <Animated.View ref={tourRef} entering={FadeInDown.springify().damping(18)} exiting={FadeOutLeft.duration(180)} layout={LinearTransition.springify().damping(20)}>
       <Bouncy onPress={onOpen} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`Open ${note.locked ? 'locked note' : form ? 'doc' : 'note'} ${note.title || 'Untitled'}`}
-        style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }]}>
+        style={[styles.card, { backgroundColor: c.card, borderColor: c.edge }, restShadow(c)]}>
+        <Grain strength={0.6} />
         <View style={styles.withThumb}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.cardTop}>
               <Text style={[type.title, { color: c.ink, fontSize: 21, lineHeight: 26, flex: 1 }]} numberOfLines={1}>{note.title || 'Untitled'}</Text>
               {note.pinned ? <Text style={[type.label, { color: c.violet }]} accessibilityLabel="Pinned">Pinned</Text> : null}
             </View>
-            <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : note.calc ? 'From Calc · ' : ''}{note.photos?.length ? `${note.photos.length === 1 ? '1 photo' : `${note.photos.length} photos`} · ` : ''}{when}</Text>
+            <Text style={[type.label, { color: c.muted, textTransform: 'none', marginBottom: 8 }]}>{note.folder ? `${folderName(note.folder)} · ` : ''}{form ? `${TEMPLATES[form.k].name} · ` : isBlank(note.form) ? 'Blank sheet · ' : note.calc ? 'From Calc · ' : ''}{note.photos?.length ? `${note.photos.length === 1 ? '1 photo' : `${note.photos.length} photos`} · ` : ''}{when}</Text>
             {thumb ? words : null}
           </View>
           {thumb ? <PhotoThumb photo={thumb} size={84} /> : null}
@@ -60,7 +65,7 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
         ) : null}
         {note.reminder ? (
           <View style={[styles.rem, { backgroundColor: note.fired ? c.cardAlt : c.lime, borderColor: c.edge }]}>
-            <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>⏰ {formatDue(note.reminder)}</Text>
+            <Text style={[styles.remText, { color: note.fired ? c.muted : c.onLime }]}>{isLedger() ? '' : '⏰ '}{formatDue(note.reminder)}</Text>
           </View>
         ) : null}
       </Bouncy>
@@ -71,6 +76,8 @@ function NoteCard({ note, onOpen, tourRef }: { note: Note; onOpen: () => void; t
 export function NotesScreen() {
   const c = useTheme();
   const onFooterScroll = useFooterScroll();
+  const plain = isLedger();
+  const wide = useWindowDimensions().width >= HOME_WIDE;
   const { all, open } = useNotes(useShallow((s) => ({ all: s.notes, open: s.open })));
   // Docs is this screen with only the template sheets, and Notes has everything else
   const docs = useUI((s) => s.tab) === 'docs';
@@ -94,8 +101,9 @@ export function NotesScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" onScroll={onFooterScroll} scrollEventThrottle={32}>
-        {docs ? <Header label={notes.length ? `Docs · ${notes.length}` : 'Docs'} title="Docs &" accent="sheets." /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
-        {docs && !notes.length ? <View style={styles.pad}><TemplateStack /></View> : <View style={styles.pad}>
+        {docs ? <Header label={notes.length ? `Docs · ${notes.length}` : 'Docs'} {...(plain ? null : { title: 'Docs &', accent: 'sheets.' })} /> : <Header label={`Notes · ${notes.length}`} title="Notes &" accent="reminders." />}
+        {docs && !notes.length ? <View style={[styles.pad, plain && styles.roomy]}><TemplateStack wide={wide} /></View> : <View style={[styles.pad, plain && styles.column]}>
+          {docs && plain ? <Text accessibilityRole="header" style={[type.hero, { color: c.ink, marginBottom: 16 }]}>Docs & sheets</Text> : null}
           <View style={styles.toolbar}>
             <TextInput
               ref={searchRef}
@@ -150,6 +158,8 @@ export function NotesScreen() {
 
 const styles = themed({
   pad: { paddingHorizontal: 20, paddingTop: 16 },
+  roomy: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   toolbar: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   search: { flex: 1, minWidth: 0, height: 48, borderWidth: stroke, borderRadius: radius.pill, paddingHorizontal: 18, fontFamily: font.medium, fontSize: 16 },
   newBtn: { height: 48, paddingHorizontal: 18, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center' },

@@ -17,9 +17,6 @@ import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400R
 import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
 import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
 import { IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans/500Medium';
-import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
-import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
-import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
 
 import { Backdrop } from './src/components/Backdrop';
 import { BAR_H, BAR_H_CLOSED, BottomBar } from './src/components/BottomBar';
@@ -90,8 +87,11 @@ function useHydrated() {
   return ok;
 }
 
-/** Ledger's fonts, fetched only when someone picks it. */
-const LEDGER = { IBMPlexSans_400Regular, IBMPlexSans_500Medium, IBMPlexSans_600SemiBold, IBMPlexMono_400Regular, IBMPlexMono_600SemiBold };
+/** Ledger's fonts: Creato Display in the app, IBM Plex on its landing page. */
+const LEDGER = {
+  'CreatoDisplay-Regular': require('./assets/fonts/CreatoDisplay-Regular.otf'), 'CreatoDisplay-Medium': require('./assets/fonts/CreatoDisplay-Medium.otf'),
+  IBMPlexSans_400Regular, IBMPlexSans_500Medium,
+};
 
 /** Puts the picked look on screen once its fonts are in (or have failed: system fonts are better than waiting). */
 function useShownLook() {
@@ -119,7 +119,8 @@ function Shell() {
   // tasks spread out on tablets and desktops (shelf, list, details); the other tabs keep the phone column
   const { width } = useWindowDimensions();
   const home = useUI((s) => s.home);
-  const wide = home ? width >= HOME_WIDE : tab === 'tasks' && width >= WIDE;
+  const roomyDocs = useLook((s) => s.look === 'ledger') && width >= HOME_WIDE; // Ledger's Docs has a page beside the list
+  const wide = home ? width >= HOME_WIDE : tab === 'tasks' ? width >= WIDE : tab === 'docs' && roomyDocs;
 
   useEffect(() => {
     // on web, while the landing is up, keep index.html's pre-load hero gradient behind it (setBackgroundColorAsync

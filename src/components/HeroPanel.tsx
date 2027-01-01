@@ -24,7 +24,7 @@ const PAPER = '#FFFDF6';
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 
 /** what Ledger starts with */
-const GRAPHITE = { name: 'Graphite', fill: LEDGER_FILL };
+const SADDLE = { name: 'Saddle', fill: LEDGER_FILL };
 
 export const PRESETS: { name: string; fill: string[] }[] = [
   { name: 'Oat', fill: HERO_DEFAULT },
@@ -198,8 +198,8 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const fill = useUI(selectFill);
   const look = useUI((s) => s.look);
   const own = look === 'ledger'; // Ledger's colors, not the Playful landing's
-  const start = own ? GRAPHITE : PRESETS[0];
-  const presets = own ? [GRAPHITE, ...PRESETS] : PRESETS;
+  const start = own ? SADDLE : PRESETS[0];
+  const presets = own ? [SADDLE, ...PRESETS] : PRESETS;
   const dir = useUI((s) => s.heroDir);
   const setHero = useUI((s) => s.setHero);
   const custom = useUI((s) => s.heroCustom);
@@ -279,7 +279,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, pill.ring, { borderColor: ink }, own && { borderRadius: 6, borderWidth: 1 }, ringStyle]} />
             <Bouncy accessibilityRole="button" accessibilityLabel={open ? 'Close Site Themes' : 'Site Themes: customize your experience'} aria-expanded={open} onPress={() => toggle(!open)}
               style={[pill.launch, { borderColor: ink }, own && pill.plain]}>
-              <Palette size={18} color={ink} />
+              <Palette size={18} color={ink} paint />
               <Text style={[pill.launchText, { color: ink }, own && pill.plainText]}>Site Themes</Text>
             </Bouncy>
           </View>
