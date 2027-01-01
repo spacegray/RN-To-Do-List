@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { AuthError, Session } from '@supabase/supabase-js';
+import { askAgain } from '../lib/askAgain';
+import { googleClientId } from '../lib/googleSignIn';
 import { supabase } from '../lib/supabase';
 import { authErrorText, oauthReturnError, providerName, withoutAuthParams, type Provider } from '../lib/authText';
 import type { Database } from '../lib/database.types';
@@ -75,11 +77,17 @@ export const useAuth = create<AuthState>()((set, get) => ({
     if (!supabase || Platform.OS !== 'web') return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    // no answer yet: this build has Google set up, so offer it now and let the answer correct it
+    const soon = googleClientId && !get().providers.length ? setTimeout(() => set({ providers: ['google'] }), 1500) : undefined;
     try {
-      const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key ?? '' } });
-      const external = ((await res.json()) as { external?: Record<string, boolean> }).external ?? {};
+      const { external = {} } = await askAgain(async (signal) => {
+        const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key ?? '' }, signal });
+        if (!res.ok) throw new Error(`settings ${res.status}`);
+        return (await res.json()) as { external?: Record<string, boolean> };
+      });
       set({ providers: (['google', 'github'] as const).filter((p) => external[p]) });
     } catch { /* offline: email still works */ }
+    clearTimeout(soon);
   },
 
   signInWith: async (provider) => {
