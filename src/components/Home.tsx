@@ -81,6 +81,7 @@ export function Home() {
   const weekRef = useTourTarget('home.week');
   const peeksRef = useTourTarget('home.peeks');
 
+  const minimal = useUI((s) => s.minimal);
   const mark = plain ? c.violet : c.ink;
   const row = (name: string, say: string, icon: ReactNode, open: () => void) => (
     <Bouncy key={name} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={say ? `${name}, ${say}` : name} onPress={open}
@@ -106,7 +107,7 @@ export function Home() {
   const middle = (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.middle} showsVerticalScrollIndicator={false}>
       <View style={[styles.ask, plain && styles.askRoomy]}>
-        {plain ? <Frame phone={phone} short={height < 800} /> : <Text accessibilityRole="header" style={[styles.question, phone && styles.questionPhone, { color: c.ink }]}>What would you like to do?</Text>}
+        {plain && !minimal ? <Frame phone={phone} short={height < 800} /> : <Text accessibilityRole="header" style={[styles.question, phone && styles.questionPhone, plain && styles.questionLedger, { color: c.ink }]}>What would you like to do?</Text>}
         <View ref={actionsRef} style={plain ? [styles.rules, { borderColor: c.edge, backgroundColor: c.card }, restShadow(c)] : { gap: 10 }}>
           {plain ? <Grain strength={0.7} /> : null}
           {row('Tasks', due ? `${due} due this week` : '', <ListCheck size={22} color={mark} />, openTasks)}
@@ -172,6 +173,7 @@ const styles = themed({
   question: { fontFamily: font.black, fontSize: 40, lineHeight: 44, letterSpacing: -1, marginBottom: 22, maxWidth: 340 },
   questionPhone: { fontSize: 33, lineHeight: 37, marginBottom: 18, maxWidth: 270 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, borderWidth: stroke, borderRadius: radius.lg },
+  questionLedger: { fontFamily: font.bold },
   // Ledger: the picture, then the pages on one card
   askRoomy: { maxWidth: 760 },
   frame: { borderWidth: stroke, borderRadius: radius.lg, overflow: 'hidden', marginBottom: 14 },

@@ -71,6 +71,7 @@ function CornerBalloon({ b, i, color, dim, t, W, reduce }: { b: Balloon; i: numb
 export const Backdrop = memo(function Backdrop() {
   const c = useTheme();
   const ledger = useLook((s) => s.look === 'ledger'); // a desk with a fine grain
+  const minimal = useUI((s) => s.minimal);
   const drafting = useUI((s) => !s.home && s.tab !== 'tasks');
   const { width, height } = useWindowDimensions();
   const reduce = useReducedMotion();
@@ -86,6 +87,7 @@ export const Backdrop = memo(function Backdrop() {
     t.value = withRepeat(withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [reduce, t]);
 
+  if (minimal) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />;
   if (ledger) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}><Grain /><Drafting on={drafting} /></View>;
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);

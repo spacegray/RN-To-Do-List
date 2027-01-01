@@ -4,7 +4,7 @@ import { useLook } from '../theme/look';
 import { font } from '../theme/tokens';
 import { useNotes, type Note } from '../store/notes';
 import { closePopOut, copyFonts, nameWindow } from '../store/popOut';
-import { LINE, ruled } from './PlainBody';
+import { LINE, useRuled } from './PlainBody';
 import { noteVars, textCss, useRichEditor } from './noteEditing';
 
 /*
@@ -14,6 +14,7 @@ import { noteVars, textCss, useRichEditor } from './noteEditing';
  */
 export function PopOutPage({ note, win }: { note: Note; win: Window }) {
   const c = useTheme();
+  const lines = useRuled(c.rule);
   const look = useLook((s) => s.look);
   const { update, open } = useNotes.getState();
   const { host, editor } = useRichEditor({
@@ -48,7 +49,7 @@ export function PopOutPage({ note, win }: { note: Note; win: Window }) {
         <span className="say">{photos ? `${photos} ${photos === 1 ? 'photo' : 'photos'} in the app` : 'Saves as you type'}</span>
       </div>
       {note.calc ? <div className="calc" aria-label="Saved from Calc">{note.calc.map((l, i) => <div key={i}>{l.expr} = <b>{l.result}</b></div>)}</div> : null}
-      <div className="page" style={ruled(c.rule) as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) toEnd(); }}>
+      <div className="page" style={lines as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) toEnd(); }}>
         <div ref={host} className="host" />
       </div>
     </div>

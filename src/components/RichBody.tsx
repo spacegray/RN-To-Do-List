@@ -9,7 +9,7 @@ import { MicButton } from './MicButton';
 import { FramedPhoto } from './NotePhotos';
 import { canListen } from '../lib/speech';
 import { AlignIcon, BackIcon, HighlighterIcon } from './Icons';
-import { LINE, ruled, type NoteBodyProps } from './PlainBody';
+import { LINE, useRuled, type NoteBodyProps } from './PlainBody';
 
 /** The note's text with formatting (web). Loaded on its own by NoteBody.web.tsx, together with the pop-out window's page. */
 export { PopOutPage } from './PopOutPage';
@@ -20,6 +20,7 @@ const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function RichBody({ body, format, onChange, placeholder, phone, id, photos, ref }: NoteBodyProps) {
   const c = useTheme();
+  const lines = useRuled(c.rule);
   const ink = noteInk[c.mode];
   const { host, editor } = useRichEditor({ body, format, onChange, placeholder });
   const heard = useRef('');
@@ -135,7 +136,7 @@ export default function RichBody({ body, format, onChange, placeholder, phone, i
     <div style={{ ...vars, display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 }}>
       <style>{css()}</style>
       {phone ? null : bar}
-      <div className="note-page" style={ruled(c.rule) as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) editor?.commands.focus('end'); }}>
+      <div className="note-page" style={lines as CSSProperties} onClick={(e) => { if (e.target === e.currentTarget) editor?.commands.focus('end'); }}>
         {/* wide pages: the text runs beside them; phones: one under the other, above the text. Full-width ones
             come first, or they'd push the text away from the others. */}
         {photos?.map((p, i) => ({ p, i })).sort((x, y) => Number(y.p.frame === 'full') - Number(x.p.frame === 'full')).map(({ p, i }) => (

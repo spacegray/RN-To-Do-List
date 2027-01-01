@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient as Shade, Path, Stop } from 'react-native-svg';
 import { Grain } from './Grain';
+import { useUI } from '../store/ui';
 import { isLedger } from '../theme/look';
 import { restShadow } from '../theme/styles';
 import { Charcoal, useTheme } from '../theme/useTheme';
@@ -27,7 +28,8 @@ export const ShelfPanel = (p: Box) => <Charcoal.Provider value><Dark {...p} /></
 export const LIFT = 7;
 export function SheetsUnder() {
   const c = useTheme();
-  if (!isLedger()) return null;
+  const minimal = useUI((s) => s.minimal);
+  if (minimal || !isLedger()) return null;
   const sheet = (by: number) => <View style={[styles.under, { top: by, left: by, right: LIFT - by, bottom: LIFT - by, backgroundColor: c.cardAlt, borderColor: c.edge }, by === LIFT ? restShadow(c) : null]} />;
   return <View aria-hidden pointerEvents="none" style={StyleSheet.absoluteFill}>{sheet(LIFT)}{sheet(LIFT / 2)}</View>;
 }
@@ -35,7 +37,8 @@ export function SheetsUnder() {
 /** A leather ribbon over the top edge of a page. */
 export function Ribbon({ right = 30, tall = 62 }: { right?: number; tall?: number }) {
   const c = useTheme();
-  if (!isLedger()) return null;
+  const minimal = useUI((s) => s.minimal);
+  if (minimal || !isLedger()) return null;
   return (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, right, zIndex: 3 }}>
       <Svg width={19} height={tall} viewBox={`0 0 19 ${tall}`}>

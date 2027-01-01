@@ -37,6 +37,8 @@ type UIState = {
   ledgerFill: string[];
   setLook: (look: Look) => void;
   theme: ThemePref;
+  /** plain pages, for people who find the backgrounds and decoration too busy. Saved, follows the account, and signing out leaves it on */
+  minimal: boolean;
   tourOpen: boolean;
   /** a first visit: the walkthrough opens once the page is clear (not saved) */
   tourWaiting: boolean;
@@ -143,6 +145,7 @@ export const useUI = create<UIState>()(
       ledgerFill: LEDGER_FILL,
       setLook: (look) => set({ look }),
       theme: 'system',
+      minimal: false,
       tourOpen: false,
       tourWaiting: false,
       tourStep: 0,
@@ -232,8 +235,8 @@ export const useUI = create<UIState>()(
     }),
     persisted('ui', {
       version: 1,
-      partialize: ({ effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
-        ({ effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
+      partialize: ({ minimal, effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }) =>
+        ({ minimal, effects, alertSound, mission, missionSide, missionAt, tab, theme, look, ledgerFill, demo, seenTour, seenLanding, heroFill, heroDir, heroCustom, seenColorTip, footerOpen, footerPinned, shelfLook, googleCalendarId, shelfFolded, sideFolded }),
     }),
   ),
 );

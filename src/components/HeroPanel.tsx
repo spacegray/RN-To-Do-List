@@ -220,6 +220,7 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
   const effects = useUI((s) => s.effects);
   const alert = useUI((s) => s.alertSound);
   const mission = useUI((s) => s.mission);
+  const minimal = useUI((s) => s.minimal);
   const flip = (s: Section) => { setMsg(null); setSection(section === s ? 'none' : s); };
   const [draft, setDraft] = useState<string | null>(null); // hex being typed; null shows the stop's color
   const hex = draft ?? fill[slot];
@@ -303,8 +304,18 @@ export function HeroPanel({ ink, top, fade, launcher = true }: { ink: string; to
 
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.pairs}>
-              <Pair label="Style" value={look} onPick={(k) => useUI.getState().setLook(k)} options={[['playful', 'Playful', 'Playful: bold and colorful'], ['ledger', 'Ledger', 'Ledger: quiet and minimal']] as const} />
+              <Pair label="Style" value={look} onPick={(k) => useUI.getState().setLook(k)} options={[['playful', 'Playful', 'Playful: bold and colorful'], ['ledger', 'Ledger', 'Ledger: a quiet planner']] as const} />
               <Pair label="Light or dark" value={mode} onPick={(k) => useUI.getState().setTheme(k)} options={[['light', 'Light', 'Light'], ['dark', 'Dark', 'Dark']] as const} />
+            </View>
+            <View style={[styles.row, { marginBottom: 10 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchName}>Minimal</Text>
+                <Text style={styles.switchSay}>No backgrounds or extras</Text>
+              </View>
+              <View style={{ width: 118, flexDirection: 'row' }}>
+                <Pair label="Minimal" value={minimal ? 'on' : 'off'} onPick={(k) => useUI.setState({ minimal: k === 'on' })}
+                  options={[['on', 'On', 'Minimal on: no backgrounds or extras'], ['off', 'Off', 'Minimal off']] as const} />
+              </View>
             </View>
             <View style={[styles.row, { marginBottom: 10 }]}>
               <Text style={[styles.foldName, { flex: 1 }]}>Mission Control</Text>
@@ -430,6 +441,8 @@ const styles = themed({
   fold: { borderTopWidth: 1, borderColor: 'rgba(17,17,17,0.18)' },
   foldHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38 },
   foldName: { flex: 1, fontFamily: font.bold, fontSize: 14, color: INK },
+  switchName: { fontFamily: font.bold, fontSize: 14, lineHeight: 19, color: INK },
+  switchSay: { fontFamily: font.medium, fontSize: 12, lineHeight: 16, color: '#5F5E66' },
   aside: { fontFamily: font.mono, fontSize: 12, color: '#5F5E66' },
   peek: { borderRadius: 11, borderWidth: 1.5, borderColor: INK, marginRight: 0, overflow: 'hidden' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },

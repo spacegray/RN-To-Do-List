@@ -562,7 +562,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     </View>
   );
   // empty ruled lines under the tasks, down to the bottom of the page
-  const emptyLines = plain ? <View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', left: 34 }]}>{Array.from({ length: 24 }, (_, i) => <View key={i} style={{ height: 56, flexShrink: 0, borderBottomWidth: 1, borderColor: c.rule }} />)}</View> : null;
+  const minimal = useUI((s) => s.minimal);
+  const emptyLines = plain && !minimal ? <View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', left: 34 }]}>{Array.from({ length: 24 }, (_, i) => <View key={i} style={{ height: 56, flexShrink: 0, borderBottomWidth: 1, borderColor: c.rule }} />)}</View> : null;
   const compose = useUI((s) => s.compose);
   useEffect(() => {
     if (!compose) return;
@@ -717,8 +718,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
       <View style={full ? styles.fullPad : [styles.pad, styles.sheetPad, wide ? styles.sheetPadWide : styles.sheetPadNarrow]}>
         {full ? null : <View style={[StyleSheet.absoluteFill, styles.pages, wide ? styles.sheetPadWide : styles.pagesNarrow]} pointerEvents="none"><View style={{ flex: 1 }}><SheetsUnder /></View></View>}
         <View style={[styles.sheet, { backgroundColor: c.paper, borderColor: c.edge }, full ? styles.sheetFull : plain ? styles.sheetPlain : { boxShadow: hardShadow(5, c.edge) }]}>
-          {plain ? <LinearGradient colors={[c.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(90,65,35,0.11)', 'rgba(90,65,35,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fold} pointerEvents="none" /> : null}
-          <View style={plain ? [styles.marginPlain, !wide && styles.marginNarrow, { borderColor: c.gradient[0] }] : [styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.soft }]} aria-hidden />
+          {plain && !minimal ? <LinearGradient colors={[c.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(90,65,35,0.11)', 'rgba(90,65,35,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fold} pointerEvents="none" /> : null}
+          {minimal ? null : <View style={plain ? [styles.marginPlain, !wide && styles.marginNarrow, { borderColor: c.gradient[0] }] : [styles.margin, !wide && styles.marginNarrow, { backgroundColor: c.soft }]} aria-hidden />}
           {plain && !full ? <>{tabsRow}<Ribbon right={wide ? 30 : 14} tall={wide ? 62 : 50} /></> : null}
           {full || wide || plain ? null : (
             <View style={[styles.strip, { borderColor: c.rule }]}>
@@ -745,7 +746,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             }}
           >
             <View style={[styles.lines, { pointerEvents: 'none' }]} aria-hidden>
-              {plain ? null : Array.from({ length: lines }, (_, i) => <View key={i} style={[styles.line, { borderColor: c.rule }]} />)}
+              {plain || minimal ? null : Array.from({ length: lines }, (_, i) => <View key={i} style={[styles.line, { borderColor: c.rule }]} />)}
             </View>
             <View style={{ minHeight: 60 }}>
               {list.map((t, i) => (
@@ -806,7 +807,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             ) : plain ? <View style={styles.under}>{emptyLines}</View> : null}
           </ScrollView>
           {plain ? <Grain strength={0.7} /> : null}
-          {full || !wide || plain ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
+          {full || !wide || plain || minimal ? null : <View style={[styles.holes, { pointerEvents: 'none' }]} aria-hidden>
             {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.hole, { backgroundColor: c.bg, borderColor: c.edge }]} />)}
           </View>}
         </View>

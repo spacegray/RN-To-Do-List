@@ -3,6 +3,7 @@ import { Platform, TextInput, type TextInputInstance } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { appendSpoken } from '../lib/speechText';
 import { font } from '../theme/tokens';
+import { useUI } from '../store/ui';
 import { isLedger } from '../theme/look';
 import { themed } from '../theme/styles';
 import type { NoteFormat } from '../lib/noteFormat';
@@ -25,8 +26,9 @@ export type NoteBodyProps = {
 export const LINE = 28;
 
 /** Lines that scroll with the text: a notebook's, or drafting paper's in Ledger. Web only: a native text field can't draw them behind its own scrolling text. */
-export const ruled = (rule: string) => {
-  if (Platform.OS !== 'web') return null;
+export const useRuled = (rule: string) => {
+  const minimal = useUI((s) => s.minimal); // a blank page
+  if (minimal || Platform.OS !== 'web') return null;
   const line = `linear-gradient(to bottom, transparent ${LINE - 1}px, ${rule} ${LINE - 1}px)`;
   if (!isLedger()) return { backgroundImage: line, backgroundSize: `100% ${LINE}px`, backgroundAttachment: 'local' } as object;
   const small = LINE / 4; // four small squares to a line of writing
@@ -38,6 +40,7 @@ export const ruled = (rule: string) => {
 /** A plain text field: the note on iOS and Android, and on the web if the formatting editor can't load. */
 export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): ReactNode {
   const c = useTheme();
+  const lines = useRuled(c.rule);
   const input = useRef<TextInputInstance>(null);
   useImperativeHandle(ref, () => ({
     focusEnd: () => {
@@ -58,7 +61,7 @@ export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): 
       ref={input}
       accessibilityLabel="Note text"
       textAlignVertical="top"
-      style={[styles.body, { color: c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), ruled(c.rule)]}
+      style={[styles.body, { color: c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), lines]}
     />
   );
 }
