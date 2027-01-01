@@ -3,6 +3,7 @@ import { Platform, TextInput, type TextInputInstance } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { appendSpoken } from '../lib/speechText';
 import { font } from '../theme/tokens';
+import { isLedger } from '../theme/look';
 import { themed } from '../theme/styles';
 import type { NoteFormat } from '../lib/noteFormat';
 import type { Photo } from '../lib/photos';
@@ -23,11 +24,16 @@ export type NoteBodyProps = {
 
 export const LINE = 28;
 
-/** Notebook lines that scroll with the text. Web only: a native text field can't draw them behind its own scrolling text. */
-export const ruled = (rule: string) => (Platform.OS === 'web' ? ({
-  backgroundImage: `linear-gradient(to bottom, transparent ${LINE - 1}px, ${rule} ${LINE - 1}px)`,
-  backgroundSize: `100% ${LINE}px`, backgroundAttachment: 'local',
-} as object) : null);
+/** Lines that scroll with the text: a notebook's, or drafting paper's in Ledger. Web only: a native text field can't draw them behind its own scrolling text. */
+export const ruled = (rule: string) => {
+  if (Platform.OS !== 'web') return null;
+  const line = `linear-gradient(to bottom, transparent ${LINE - 1}px, ${rule} ${LINE - 1}px)`;
+  if (!isLedger()) return { backgroundImage: line, backgroundSize: `100% ${LINE}px`, backgroundAttachment: 'local' } as object;
+  const small = LINE / 4; // four small squares to a line of writing
+  const faint = `color-mix(in srgb, ${rule} 50%, transparent)`;
+  const square = (to: string) => `linear-gradient(to ${to}, transparent ${small - 1}px, ${faint} ${small - 1}px)`;
+  return { backgroundImage: [line, square('bottom'), square('right')].join(', '), backgroundSize: `100% ${LINE}px, ${small}px ${small}px, ${small}px ${small}px`, backgroundAttachment: 'local' } as object;
+};
 
 /** A plain text field: the note on iOS and Android, and on the web if the formatting editor can't load. */
 export function PlainBody({ body, onChange, placeholder, ref }: NoteBodyProps): ReactNode {
