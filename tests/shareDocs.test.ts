@@ -70,3 +70,18 @@ test('a booking page gives its name, address, picture and place', () => {
   assert.equal(readLook('<meta content="Beach house | Rentals" property="og:title">', 'https://x.co/')!.name, 'Beach house');
   assert.equal(readLook('<title>Just a moment...</title>', 'https://x.co/'), null);
 });
+
+test('an activity page gives its meeting point and the price an adult pays', () => {
+  const page = (body: string, head = '') => readLook(`<title>Boat trip | Tours</title>${head}<body>${body}</body>`, 'https://tours.co/boat')!;
+  const boat = page('<h3>&euro;59.00</h3><h4>Meeting Point</h4><p>Altea Marina (20 min. from the centre). Directions follow.</p><p>Children (4-12): &euro;37<br>Over-65s: &euro;48<br>Adults (13-64 years): &euro;59<br>Drink vouchers cost &euro;15</p>');
+  assert.equal(boat.address, 'Altea Marina');
+  assert.deepEqual(boat.price, { amount: '59', currency: 'EUR', label: 'Adults (13-64 years)' });
+  assert.deepEqual(page('<p>Tickets from 1,800 THB per person</p>').price, { amount: '1800', currency: 'THB', label: 'From' });
+  assert.equal(page('<p>Save $20 today</p><p>Deposit: $50</p>').price, undefined);
+  const ld = (x: object) => `<script type="application/ld+json">${JSON.stringify(x)}</script>`;
+  const show = page('', ld({ '@type': 'Event', name: 'Night show', location: { address: { streetAddress: '9 Sea Rd, Town', addressLocality: 'Town', addressCountry: 'Spain' } }, offers: [{ price: '25', priceCurrency: 'EUR', name: 'Child' }, { price: 40.5, priceCurrency: 'EUR', name: 'Adult' }] }));
+  assert.deepEqual([show.name, show.address, show.price], ['Night show', '9 Sea Rd, Town, Spain', { amount: '40.50', currency: 'EUR', label: 'Adult' }]);
+  // a hotel's price changes with the dates, so only a nightly one counts
+  assert.equal(page('<p>Breakfast price: $20</p>', ld({ '@type': 'Hotel', name: 'Sea Hotel' })).price, undefined);
+  assert.equal(page('<p>From $180 per night</p>', ld({ '@type': 'Hotel', name: 'Sea Hotel' })).price!.label, 'Per night');
+});
