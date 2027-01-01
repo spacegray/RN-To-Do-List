@@ -9,6 +9,7 @@ import { HeroPanel } from './HeroPanel';
 import { openInstall, useCanInstall } from './InstallApp';
 import { Download, Mail } from './Icons';
 import { linkProps } from './Links';
+import { SignedInAs } from './SignedInAs';
 import { useWaysIn } from './useWaysIn';
 import { Wordmark, wordWidth } from './Wordmark';
 import { useAuth } from '../store/auth';
@@ -114,6 +115,7 @@ export function LedgerLanding() {
         <Animated.View entering={rise(1)} style={[styles.ways, wide ? { maxWidth: 340, marginTop: 26 } : { marginTop: 18 }]}>
           <Way kind="main" label="Start planning" name="Enter Plan & Figure" onPress={() => enter('app')} />
           <Way label="Take the tour" name="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} />
+          <SignedInAs style={[styles.fine, { lineHeight: 24, marginTop: 4 }]} linkStyle={styles.link} />
         </Animated.View>
       ) : (
         <Animated.View entering={rise(1)} style={[styles.ways, wide ? { maxWidth: 340, marginTop: 26 } : { marginTop: 18 }]}>

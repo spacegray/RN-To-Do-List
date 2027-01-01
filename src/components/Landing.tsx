@@ -22,6 +22,7 @@ import { SITE } from '../lib/legal';
 import { linkProps } from './Links';
 import { HeroPanel, heroPoints, isLightFill } from './HeroPanel';
 import { LedgerLanding } from './LedgerLanding';
+import { SignedInAs } from './SignedInAs';
 import { useWaysIn } from './useWaysIn';
 import { useLook } from '../theme/look';
 
@@ -156,7 +157,7 @@ function PlayfulLanding() {
   const keyGap = cap * 0.2;
   const lineWidth = key + keyGap + wordWidth('figure', cap);
   const planCap = wordCap('plan', lineWidth * (wide ? 1 : H < 700 ? 0.6 : 0.75));
-  const tight = !wide && !signedIn && H < 860; // three ways in need the room the feature list takes
+  const tight = !wide && H < (signedIn ? 700 : 860); // the ways in need the room the feature list takes
   const s = wide ? clamp(g * 1.5, 1.15, 2) * 1.15 : clamp(g, 0.72, 1.7) * (tight && H < 600 ? 0.8 : 1.15); // tool cluster, 15% fuller at rest
   const t = wide ? clamp(g * 1.1, 1, 1.45) : clamp(g, 0.95, 1.3); // body text and buttons
   const gap = clamp(g, 0.85, 1.4); // vertical spacing
@@ -249,6 +250,7 @@ function PlayfulLanding() {
             )}
 
             {!authReady ? null : signedIn ? (
+              <>
               <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={[styles.actions, { marginTop: 26 * gap, gap: 12 * t, justifyContent: wide ? 'flex-start' : 'center' }]}>
                 <Bouncy accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => enter('app')} style={[styles.enter, { height: 52 * t, borderRadius: 26 * t, paddingHorizontal: 24 * t, boxShadow: `3px 3px 0px ${INK}` }]}>
                   <Text style={[styles.enterText, { fontSize: 15 * t }]}>Start planning →</Text>
@@ -257,6 +259,10 @@ function PlayfulLanding() {
                   <Text style={[styles.demoText, { color: fg, fontSize: 15 * t }]}>Take the tour</Text>
                 </Bouncy>
               </Animated.View>
+              <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)}>
+                <SignedInAs style={[styles.fine, { color: fg, fontSize: 13, lineHeight: 24, marginTop: 12 * gap, textAlign: wide ? 'left' : 'center' }]} linkStyle={styles.fineLink} />
+              </Animated.View>
+              </>
             ) : (
               <Animated.View entering={FadeInDown.delay(T.actions[0]).duration(T.actions[1]).easing(ease)} style={{ width: doors, marginTop: (tight ? 16 : 22) * gap, gap: 8 }}>
                 {google ? <GoogleButton dark={false} /> : null}

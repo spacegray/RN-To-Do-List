@@ -90,9 +90,10 @@ tabs?.addEventListener('message', (e: MessageEvent) => {
 
 /**
  * Signs out and empties this device. Anything not yet in the account is sent first; if that doesn't work, the person
- * is asked before it's lost (`anyway` skips that).
+ * is asked before it's lost (`anyway` skips that). The theme goes back to Playful too, unless `keepLook`: switching
+ * accounts on the landing shouldn't change the page under someone's hands. An account's saved theme still comes with it.
  */
-export async function leaveAccount(anyway = false): Promise<boolean> {
+export async function leaveAccount(anyway = false, keepLook = false): Promise<boolean> {
   const { session, signOut } = useAuth.getState();
   if (!session) return false;
   useAuth.setState({ busy: true, error: '' });
@@ -105,7 +106,12 @@ export async function leaveAccount(anyway = false): Promise<boolean> {
     return false;
   }
   await signOut();
-  if (mine) { emptyDevice(); tabs?.postMessage('clear-device'); }
+  if (mine) {
+    const { look } = useUI.getState();
+    emptyDevice();
+    if (keepLook) useUI.setState({ look });
+    tabs?.postMessage('clear-device');
+  }
   useUI.getState().showToast({ message: mine ? 'Signed out. Nothing is left on this device.' : 'Signed out.' });
   return true;
 }
