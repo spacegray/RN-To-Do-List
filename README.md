@@ -18,10 +18,10 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/tasks-light.png" width="200" alt="Tasks in light mode: a greeting, 1 of 4 done, a gradient progress bar and a task being typed with a lime preview chip reading Tomorrow 5:00 pm, #family, High priority">
-  <img src="docs/screenshots/calc-dark.png" width="200" alt="Calculator in dark mode: a tape of past sums, 120 × 3 with its answer shown while typing, a Calc, Currency and Units switch, and Save, Tip, % off, Undo and Copy buttons">
-  <img src="docs/screenshots/notes-light.png" width="200" alt="Notes in light mode: a pinned note called Café invoice with the saved calculation in a dashed block and a note written underneath">
-  <img src="docs/screenshots/tour-calc-dark.png" width="200" alt="The guided tour on the calculator: a lime ring around Save result and a card explaining what it does">
+  <img src="docs/screenshots/tasks-light.png" width="200" alt="Tasks in light mode: a planner page with a leather ribbon, three open tasks and one done, and a new task being typed with its date already read as Tomorrow 5:00 pm">
+  <img src="docs/screenshots/calc-dark.png" width="200" alt="Calculator in dark mode on drafting paper: a tape of past sums, 120 × 3 with its answer shown while typing, a Calc, Currency and Units switch, and Save, Tip, % off, Undo and Copy buttons">
+  <img src="docs/screenshots/notes-light.png" width="200" alt="Notes in light mode on drafting paper: a pinned note called Café invoice with its saved calculation and a note written underneath">
+  <img src="docs/screenshots/tour-calc-dark.png" width="200" alt="The guided tour on the calculator: a ring around the Tip button and a card explaining what it does">
 </p>
 
 ## Overview
@@ -96,7 +96,7 @@ This repository started in 2023 as a single-screen React Native tutorial to-do l
 
 ## Design
 
-The look borrows from playful editorial interfaces: graph paper, thick black outlines with offset shadows, pill buttons and sticker-like colour, with a blurred multicolour mesh gradient for depth. The approved mockup is in [`design/mockup-v1.png`](design/mockup-v1.png).
+The app began with the Playful look, which borrows from editorial interfaces: graph paper, thick black outlines with offset shadows, pill buttons and sticker-like colour, with a blurred multicolour mesh gradient for depth. The approved mockup is in [`design/mockup-v1.png`](design/mockup-v1.png).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
