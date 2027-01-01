@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, FadeInDown, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Bouncy } from './Bouncy';
 import { AmpKey } from './AmpKey';
 import { GoogleButton } from './AccountSheet';
@@ -12,37 +12,64 @@ import { linkProps } from './Links';
 import { useWaysIn } from './useWaysIn';
 import { Wordmark, wordWidth } from './Wordmark';
 import { useAuth } from '../store/auth';
-import { cover } from '../lib/cover';
 import { SITE } from '../lib/legal';
-import { ledgerLight as c } from '../theme/tokens';
+import { ledgerLight as c, palette } from '../theme/tokens';
 import { LEDGER_FONTS } from '../theme/ledger';
 
-/* Ledger's landing: a desk in window light with a task list, a calendar, a calculator and a green ledger. On wide screens
-   it fills the page, with the name and the ways in on its empty side; on phones it sits above them. The picture is our own
-   render, and like the Playful landing it looks the same in light and dark. */
+/* Ledger's landing: a task list, a calendar, a calculator, a pen and the tan ledger, gathered on one round black mat with a
+   lime rim. It sits beside the words on wide screens and above them on phones, always whole. The picture is our own
+   render, its edges fade to clear, and like the Playful landing it looks the same in light and dark. */
 
-const WIDE = { src: require('../../assets/landing/ledger-wide.webp') as number, w: 2560, h: 1600 };
-const CLOSE = { src: require('../../assets/landing/ledger-phone.webp') as number, w: 1320, h: 1320 };
-const DESK = '#C9C8C3'; // the picture's shaded side, there from the first frame
+const PICTURE = require('../../assets/landing/ledger-cluster.webp') as number;
+const PAGE = '#F9F9F7'; // the picture's own white (public/index.html paints it first)
+const LIME = palette.lime;
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 const font = { text: LEDGER_FONTS.BricolageGrotesque_400Regular, strong: LEDGER_FONTS.BricolageGrotesque_700Bold };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const ALT = 'A desk in window light: a weekly task list, a calendar, a calculator and a green ledger with an ampersand on its cover';
+const ALT = 'Gathered on a round black desk mat: a weekly task list, a tan leather ledger with a gold ampersand, a calculator, a lime pen and a calendar';
 
-function Photo({ w, h, wide, reduce }: { w: number; h: number; wide: boolean; reduce: boolean }) {
-  const pic = wide || w / h > 2.4 ? WIDE : CLOSE;
-  const spot = cover({ w, h }, pic, wide ? 0.3 : 0.5, wide ? 0.5 : 0.7);
+function Cluster({ size, reduce }: { size: number; reduce: boolean }) {
   const seen = useSharedValue(0);
-  const show = () => { seen.value = withTiming(1, { duration: reduce ? 200 : 1400, easing: ease }); };
-  // it settles very slightly as it appears
-  const fade = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ scale: reduce ? 1 : 1.03 - 0.03 * seen.value }] }));
+  const show = () => { seen.value = withTiming(1, { duration: reduce ? 200 : 1100, easing: ease }); };
+  // it settles into place as it appears
+  const settle = useAnimatedStyle(() => ({ opacity: seen.value, transform: reduce ? [] : [{ translateY: 18 * (1 - seen.value) }, { scale: 0.965 + 0.035 * seen.value }] }));
   return (
-    <View style={{ width: w, height: h, overflow: 'hidden', backgroundColor: DESK }}>
-      <Animated.View style={[{ position: 'absolute' }, spot, fade]}>
-        <Image source={pic.src} onLoad={show} accessibilityLabel={ALT} accessibilityIgnoresInvertColors style={{ width: spot.width, height: spot.height }} />
-      </Animated.View>
-    </View>
+    <Animated.View style={[{ width: size, height: size }, settle]}>
+      <Image source={PICTURE} onLoad={show} accessibilityLabel={ALT} accessibilityIgnoresInvertColors style={{ width: size, height: size }} />
+    </Animated.View>
   );
+}
+
+/** One line of the name, sliding in from `from` points to the side. */
+function Slide({ from, reduce, children }: { from: number; reduce: boolean; children: ReactNode }) {
+  const [start] = useState(from); // turning the phone part way doesn't move it
+  const t = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => { t.value = reduce ? 1 : withDelay(150, withTiming(1, { duration: 1200, easing: ease })); }, [t, reduce]);
+  const move = useAnimatedStyle(() => ({ opacity: interpolate(t.value, [0, 0.35], [0, 1], 'clamp'), transform: [{ translateX: start * (1 - t.value) }] }));
+  return <Animated.View style={move}>{children}</Animated.View>;
+}
+
+/** A way in. It turns lime under the pointer or a finger. */
+function Way({ label, name, kind = 'line', icon, onPress }: { label: string; name?: string; kind?: 'main' | 'line' | 'text'; icon?: (ink: string) => ReactNode; onPress: () => void }) {
+  const [over, setOver] = useState(false);
+  const [down, setDown] = useState(false);
+  const lit = over || down;
+  const ink = kind === 'main' && !lit ? '#FFFFFF' : c.ink;
+  return (
+    <Bouncy still scaleTo={0.97} accessibilityRole="button" accessibilityLabel={name ?? label} onPress={onPress}
+      onHoverIn={() => setOver(true)} onHoverOut={() => setOver(false)} onPressIn={() => setDown(true)} onPressOut={() => setTimeout(() => setDown(false), 160)}
+      style={[styles.way, kind === 'main' && styles.main, kind === 'text' && styles.quiet, lit && styles.lit]}>
+      {icon?.(ink)}
+      <Text style={[styles.wayText, { color: ink }, kind === 'text' && !lit && styles.under]}>{label}</Text>
+    </Bouncy>
+  );
+}
+
+/** Google draws its own button and its color can't change, so this one gets a lime ring instead. */
+function GoogleWay() {
+  const [over, setOver] = useState(false);
+  const hover = { onMouseEnter: () => setOver(true), onMouseLeave: () => setOver(false) };
+  return <View {...hover} style={[styles.ring, over && { boxShadow: `0px 0px 0px 4px ${LIME}` }]}><GoogleButton dark square /></View>;
 }
 
 export function LedgerLanding() {
@@ -57,47 +84,42 @@ export function LedgerLanding() {
   const key = cap * 1.02;
   const side = wide ? clamp(W * 0.056, 32, 120) : 24;
   const column = Math.min(wide ? Math.max(Math.min(340, W * 0.36), key + cap * 0.2 + wordWidth('figure', cap)) : 400, W - side * 2);
-  // on phones the picture takes what the words leave, within reason
-  const photo = clamp(H - (text || 466) - insets.bottom, 176, Math.max(460, H * 0.58));
+  // on phones the picture sits under the two top buttons and takes what the words leave
+  const head = insets.top + 52;
+  const size = wide ? Math.min(W * 0.6, H * 1.06) : clamp(H - (text || 440) - head - insets.bottom, 160, Math.min(W, 620));
 
   const all = useAnimatedStyle(() => ({ opacity: interpolate(out.value, [0, 1], [1, 0], 'clamp') }));
   const corner = useAnimatedStyle(() => ({ opacity: interpolate(out.value, [0, 0.4], [1, 0], 'clamp') }));
-  const rise = (n: number) => (reduce ? undefined : FadeInDown.delay(150 + n * 140).duration(900).easing(ease));
+  const rise = (n: number) => (reduce ? undefined : FadeInDown.delay(450 + n * 140).duration(900).easing(ease));
 
   const words = (
-    <View onLayout={(e) => setText(Math.ceil(e.nativeEvent.layout.height))} style={wide ? { width: column } : { width: column + side * 2, alignSelf: 'center', paddingHorizontal: side, paddingTop: 26, paddingBottom: 24 }}>
-      <Animated.View entering={rise(0)}>
-        {welcome ? <Text style={[styles.say, { marginBottom: 14 }]}>{welcome}</Text> : null}
-        <View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure">
-          <Wordmark word="plan" cap={cap} color={c.ink} />
+    <View onLayout={(e) => setText(Math.ceil(e.nativeEvent.layout.height))} style={wide ? { width: column } : { width: column + side * 2, alignSelf: 'center', paddingHorizontal: side, paddingTop: 6, paddingBottom: 20 }}>
+      {welcome ? <Animated.View entering={rise(0)}><Text style={[styles.say, { marginBottom: 14 }]}>{welcome}</Text></Animated.View> : null}
+      {/* the two lines of the name come in from opposite sides and meet */}
+      <View accessible accessibilityRole="header" accessibilityLabel="Plan & Figure">
+        <Slide from={-(side + wordWidth('plan', cap))} reduce={reduce}><Wordmark word="plan" cap={cap} color={c.ink} /></Slide>
+        <Slide from={wide ? W * 0.5 : W - side} reduce={reduce}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: cap * 0.2, marginTop: cap * 0.34 }}>
-            <AmpKey size={key} shadow={false} ink={c.ink} fill="#FFFFFF" edge={c.edge} />
+            <AmpKey size={key} shadow={false} ink={c.ink} fill={LIME} edge={c.ink} />
             <Wordmark word="figure" cap={cap} color={c.ink} />
           </View>
-        </View>
-        <Text style={[styles.say, { marginTop: wide ? cap * 0.44 : 22, fontSize: wide ? clamp(W * 0.0145, 17, 21) : 16, lineHeight: wide ? clamp(W * 0.021, 25, 30) : 23 }]}>
-          Tasks, calendar, calculator and notes, kept together in one place.
+        </Slide>
+      </View>
+      <Animated.View entering={rise(0)}>
+        <Text style={[styles.say, { marginTop: wide ? cap * 0.44 : 20, maxWidth: wide ? 330 : 300, fontSize: wide ? clamp(W * 0.0162, 18, 24) : 18, lineHeight: wide ? clamp(W * 0.0224, 25, 33) : 25 }]}>
+          Know what{'\u2019'}s due, what it costs and what comes next.
         </Text>
       </Animated.View>
       {!authReady ? null : signedIn ? (
         <Animated.View entering={rise(1)} style={[styles.ways, wide ? { maxWidth: 340, marginTop: 26 } : { marginTop: 18 }]}>
-          <Bouncy still accessibilityRole="button" accessibilityLabel="Enter Plan & Figure" onPress={() => enter('app')} style={[styles.way, styles.main]}>
-            <Text style={[styles.wayText, { color: '#FFFFFF' }]}>Start planning</Text>
-          </Bouncy>
-          <Bouncy still accessibilityRole="button" accessibilityLabel="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} style={styles.way}>
-            <Text style={styles.wayText}>Take the tour</Text>
-          </Bouncy>
+          <Way kind="main" label="Start planning" name="Enter Plan & Figure" onPress={() => enter('app')} />
+          <Way label="Take the tour" name="Enter Plan & Figure with a guided tour" onPress={() => enter('tour')} />
         </Animated.View>
       ) : (
         <Animated.View entering={rise(1)} style={[styles.ways, wide ? { maxWidth: 340, marginTop: 26 } : { marginTop: 18 }]}>
-          {google ? <GoogleButton dark={false} square /> : null}
-          <Bouncy still accessibilityRole="button" accessibilityLabel="Sign in with your email" onPress={() => useAuth.getState().openAccount()} style={[styles.way, styles.main]}>
-            <Mail size={18} color="#FFFFFF" />
-            <Text style={[styles.wayText, { color: '#FFFFFF' }]}>Sign in with your email</Text>
-          </Bouncy>
-          <Bouncy still accessibilityRole="button" accessibilityLabel={demo ? 'Keep going as a demo user' : 'Try it as a demo user'} onPress={tryDemo} style={styles.way}>
-            <Text style={styles.wayText}>{demo ? 'Keep going as a demo user' : 'Try it as a demo user'}</Text>
-          </Bouncy>
+          {google ? <GoogleWay /> : null}
+          <Way kind={google ? 'line' : 'main'} label="Sign in with your email" icon={(ink) => <Mail size={18} color={ink} />} onPress={() => useAuth.getState().openAccount()} />
+          <Way kind="text" label={demo ? 'Keep going as a demo user' : 'Try it as a demo user'} onPress={tryDemo} />
           <Text style={styles.fine}>
             The demo stays on this device until you make an account. By continuing you agree to the{' '}
             <Text {...linkProps(`${SITE}/terms`)} style={styles.link}>Terms</Text>
@@ -110,10 +132,10 @@ export function LedgerLanding() {
   );
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: wide ? DESK : c.bg }, all]} accessibilityViewIsModal aria-modal>
-      {wide ? <View style={StyleSheet.absoluteFill}><Photo w={W} h={H} wide reduce={reduce} /></View> : null}
-      <ScrollView style={StyleSheet.absoluteFill} showsVerticalScrollIndicator={false} contentContainerStyle={wide ? { flexGrow: 1, justifyContent: 'center', paddingLeft: side, paddingTop: 76, paddingBottom: 32 } : { flexGrow: 1, paddingBottom: insets.bottom }}>
-        {wide ? null : <Photo w={W} h={photo} wide={false} reduce={reduce} />}
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: PAGE }, all]} accessibilityViewIsModal aria-modal>
+      {wide ? <View style={{ position: 'absolute', left: W * 0.695 - size / 2, top: (H - size) / 2 }}><Cluster size={size} reduce={reduce} /></View> : null}
+      <ScrollView style={StyleSheet.absoluteFill} showsVerticalScrollIndicator={false} contentContainerStyle={wide ? { flexGrow: 1, justifyContent: 'center', paddingLeft: side, paddingTop: 76, paddingBottom: 32 } : { flexGrow: 1, justifyContent: 'center', paddingTop: head, paddingBottom: insets.bottom }}>
+        {wide ? null : <View style={{ alignItems: 'center' }}><Cluster size={size} reduce={reduce} /></View>}
         {words}
       </ScrollView>
 
@@ -138,6 +160,10 @@ const styles = StyleSheet.create({
   ways: { width: '100%', maxWidth: 440, gap: 10 },
   way: { flexDirection: 'row', gap: 10, height: 48, paddingHorizontal: 16, borderRadius: 6, borderWidth: 1, borderColor: c.ink, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   main: { backgroundColor: c.ink },
+  quiet: { height: 44, borderColor: 'transparent', backgroundColor: 'transparent' },
+  lit: { backgroundColor: LIME, borderColor: c.ink },
+  under: { textDecorationLine: 'underline' },
+  ring: { borderRadius: 4 },
   wayText: { fontFamily: font.strong, fontSize: 16, color: c.ink },
   fine: { fontFamily: font.text, fontSize: 13, lineHeight: 19, color: '#33343A', marginTop: 2 },
   link: { fontFamily: font.strong, textDecorationLine: 'underline' },
