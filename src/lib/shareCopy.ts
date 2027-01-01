@@ -1,7 +1,7 @@
 /* The copy of an itinerary or a bill that invited people see. Leaves out emails, booking codes and the owner's own Notes. Pure functions. */
 import type { Copy, Guest } from '../../supabase/functions/share/copy.ts';
 import { readCopy, readGuests } from '../../supabase/functions/share/copy.ts';
-import { billShares, costsOf, linkOf, money, PLAN, seenOf, SPLIT, tripTotal, type NoteForm } from './noteForm.ts';
+import { billShares, costsOf, linkOf, PLAN, seenOf, SPLIT, tripTotal, type NoteForm } from './noteForm.ts';
 import { fingerprint } from './noteFormat.ts';
 import { payLink, payWay } from './payWays.ts';
 import { arrange, type Photo, type Spot } from './photos.ts';
@@ -36,7 +36,7 @@ export function makeCopy(f: NoteForm, title: string, host: string, photos: Photo
   const placed = arrange(photos, spots);
   const at = (s: Spot) => placed.find((p) => p.at === s)?.id ?? '';
   const [plan, stay] = [naming('p'), naming('s')];
-  const costs = new Map(costsOf(f).map((c) => [c.id, money(c.cents)]));
+  const costs = new Map(costsOf(f).map((c) => [c.id, c.typed]));
   const page = (typed: string) => { const s = seenOf(f, linkOf(typed) ?? ''); return { page: s?.n ?? '', image: s?.i ?? '' }; };
   const people = trip ? [] : billShares(f);
   const way = trip ? null : payWay(f.a[SPLIT.pay]);

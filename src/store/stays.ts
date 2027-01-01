@@ -1,4 +1,6 @@
 import { mapQueries, mapUrl, readSpot, typeOf, isPicture, type Stay } from '../lib/stays';
+import { CURRENCIES } from '../lib/currency';
+import { isBad } from '../lib/noteForm';
 import { supabase } from '../lib/supabase';
 import { clean } from '../lib/travelers';
 import { useAuth } from './auth';
@@ -31,7 +33,7 @@ export async function findStay(s: Stay, where: string): Promise<Stay> {
   return { ...s, p: null, near: false };
 }
 
-export type Page = { name: string; address: string; image: string; at: [number, number] | null };
+export type Page = { name: string; address: string; image: string; at: [number, number] | null; price: { amount: string; currency: string; label: string } | null };
 /** What a page says about itself. Our server reads it, since a browser may not. Null when the site won't say. */
 export async function readLink(url: string): Promise<Page | null> {
   if (!supabase || !useAuth.getState().session) return null;
@@ -39,10 +41,10 @@ export async function readLink(url: string): Promise<Page | null> {
   if (error) return null;
   const d = (data ?? {}) as Partial<Page>;
   const name = clean(d.name ?? '', 120);
-  return name ? { name, address: clean(d.address ?? '', 200), image: isPicture(d.image ?? '') ? d.image! : '', at: d.at ?? null } : null;
+  return name ? { name, address: clean(d.address ?? '', 200), image: isPicture(d.image ?? '') ? d.image! : '', at: d.at ?? null, price: d.price && d.price.currency in CURRENCIES && !isBad(String(d.price.amount)) ? { amount: String(d.price.amount), currency: d.price.currency, label: clean(String(d.price.label ?? ''), 40) } : null } : null;
 }
 /** Why a link has only its name: said once, after trying. */
-export const noDetails = () => (!useAuth.getState().session ? 'Sign in to add the name and photo from a link.' : "That site doesn't share its details, so add the name yourself.");
+export const noDetails = () => (!useAuth.getState().session ? 'Sign in to add the name and photo from a link.' : "That site doesn't let apps read it. Open the page to copy the address and price.");
 
 /** A place with what its booking page says. Null when the page says nothing. */
 export async function readBooking(s: Stay): Promise<Stay | null> {

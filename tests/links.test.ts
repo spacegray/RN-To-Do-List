@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkParts, linksIn, siteName } from '../src/lib/links.ts';
+import { cleanLink, linkParts, linksIn, siteName } from '../src/lib/links.ts';
 
 test('links are found in a sentence, without the punctuation around them', () => {
   assert.deepEqual(linkParts('See https://example.com/a?b=1, then (www.test.org/x).'), [
@@ -17,4 +17,10 @@ test('only web addresses count', () => {
 test('the same link is listed once, and a button shows the site', () => {
   assert.deepEqual(linksIn('https://a.com https://a.com'), ['https://a.com/']);
   assert.equal(siteName('https://www.example.com/long/path'), 'example.com');
+});
+
+test('ad and tracking codes are taken off a pasted link, and the rest stays', () => {
+  assert.equal(cleanLink('https://a.com/show/?_gl=1*ahu583*_gcl_au*MTMy'), 'https://a.com/show/');
+  assert.equal(cleanLink('https://a.com/s?q=boat&utm_source=x&gclid=1&day=2#map'), 'https://a.com/s?q=boat&day=2#map');
+  assert.equal(cleanLink('https://a.com/s?q=boat'), 'https://a.com/s?q=boat');
 });

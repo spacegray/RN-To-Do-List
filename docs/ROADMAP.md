@@ -391,3 +391,9 @@ subscriptions; RevenueCat handles that (free for small apps).
 | Stripe | Free to set up; fees per payment once live |
 
 Free-tier catches: Vercel's free plan is non-commercial; Supabase pauses free projects after a week without activity and has no backups.
+
+## Trip itinerary: links, currencies and ideas
+
+- **Details from links** (built, not live): reads the address, meeting point, adult price and photo from booking and activity pages, and fills in only what's empty. Goes live with the site and the `share` function. Sites that refuse automated reading are left alone.
+- **Costs in any currency** (built, not live): a currency for each cost, a Convert panel, and a trip total in dollars that keeps the rate and its date.
+- **Plan for me on an itinerary** (picker built with sample ideas, shown only in test versions): needs a source of real places and ratings, such as Google Places, and Claude to choose between them. Both are paid services, called from a server function with a daily limit for each person. Google limits how long its place details can be kept, so that has to be settled before picks are saved.

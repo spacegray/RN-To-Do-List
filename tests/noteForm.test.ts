@@ -4,7 +4,7 @@ import { payLink } from '../src/lib/payWays.ts';
 import { readTax, STATE_AVERAGE } from '../src/lib/salesTax.ts';
 import { readFormat } from '../src/lib/noteFormat.ts';
 import {
-  addDay, addLine, formStyle, formText, insertDay, insertLine, isBad, KINDS, lineCount, MAX_LINES, money, newForm, parseAmount, readForm, removeDay, removeLine, setAbout, setCell, setNotes, flipSplit, setPay, share, SPLIT, splitBy, splitHow, SPLITS, TEMPLATES, totals, withText,
+  otherPrice, PLAN, setRate, tripTotal, fillFromPage, addDay, addLine, formStyle, formText, insertDay, insertLine, isBad, KINDS, lineCount, MAX_LINES, money, newForm, parseAmount, readForm, removeDay, removeLine, setAbout, setCell, setNotes, flipSplit, setPay, share, SPLIT, splitBy, splitHow, SPLITS, TEMPLATES, totals, withText,
   type Kind, type NoteForm,
 } from '../src/lib/noteForm.ts';
 
@@ -261,4 +261,28 @@ test('exports make the totals and the days stand out', () => {
   assert.deepEqual(readFormat(style, plan.body), style, 'and it is valid formatting');
   const empty = newForm('basic');
   assert.equal(formStyle(empty.form, empty.body), null);
+});
+
+test('a trip cost can be in another currency, with its rate kept beside it', () => {
+  let f = newForm('itinerary').form;
+  f = setCell(setCell(setCell(f, 0, 0, PLAN.plan, 'Boat'), 0, 0, PLAN.cost, '59'), 0, 0, PLAN.cur, 'EUR');
+  assert.equal(tripTotal(f), '€59', 'named until there is a rate, not dropped');
+  f = setRate(setCell(setCell(addLine(f, 0), 0, 1, PLAN.plan, 'Spa'), 0, 1, PLAN.cost, '80'), 'EUR', 1.2, '2026-12-31');
+  assert.equal(tripTotal(f), '$150.80');
+  const saved = withText(f);
+  assert.match(saved.body, /- Boat, €59 \(about \$70\.80\)\n- Spa, \$80/);
+  assert.deepEqual(readForm(JSON.parse(JSON.stringify(saved.form)), saved.body), saved.form);
+  assert.deepEqual(setRate(setCell(f, 0, 0, PLAN.cur, 'THB'), 'THB', 0.03, '2026-12-31').fx, { THB: [0.03, '2026-12-31'] });
+});
+
+test('what a page says fills empty boxes and never replaces typed ones', () => {
+  const l = 'https://tours.co/boat';
+  const seen = { l, n: 'Boat trip with lunch', i: '', a: 'Altea Marina', c: '59', u: 'EUR', w: 'Adults' };
+  const at = (plan: string, cost: string) => fillFromPage(setCell(setCell(setCell(newForm('itinerary').form, 0, 0, PLAN.link, l), 0, 0, PLAN.plan, plan), 0, 0, PLAN.cost, cost), seen);
+  assert.deepEqual(at('', '').g[0][0], ['', 'Boat trip with lunch', 'Altea Marina', '59', l, '', 'EUR']);
+  const mine = at('Boat tour', '48');
+  assert.deepEqual(mine.g[0][0], ['', 'Boat tour', 'Altea Marina', '48', l, '', '']);
+  assert.equal(otherPrice(mine.g[0][0], seen), true);
+  const saved = withText(mine);
+  assert.deepEqual(readForm(saved.form, saved.body)!.seen, [seen]);
 });

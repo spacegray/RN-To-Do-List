@@ -9,6 +9,7 @@
  * Pure functions, no React Native imports: they run under `node --test`. Money is added up in whole cents.
  */
 
+import { CURRENCIES, formatMoney, signOf } from './currency.ts';
 import { payLink, payWay } from './payWays.ts';
 import { US_AVERAGE } from './salesTax.ts';
 import type { FolderId } from './folders.ts';
@@ -22,9 +23,9 @@ export type Kind = (typeof KINDS)[number];
 /** A line of boxes. A tick box holds 'x' or nothing. */
 export type Row = string[];
 /** `a`: the boxes at the top. `g`: groups of lines, one per day for an itinerary and just one otherwise. */
-export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who; /** its places to stay */ stay?: Stay[]; /** the host's note to the group */ say?: string; /** what the pages behind its links are called */ seen?: Seen[]; /** the trip total isn't shown */ nosum?: true };
-/** A link's page: its name and picture. */
-export type Seen = { l: string; n: string; i: string };
+export type NoteForm = { v: 1; h: string; k: Kind; a: string[]; g: Row[][]; notes: string; /** an itinerary's travelers */ who?: Who; /** its places to stay */ stay?: Stay[]; /** the host's note to the group */ say?: string; /** what the pages behind its links are called */ seen?: Seen[]; /** the trip total isn't shown */ nosum?: true; /** dollars for one unit of each other currency used, and the day of that rate */ fx?: Record<string, [number, string]> };
+/** A link's page: its name and picture, and its address `a` and price (`c` amount, `u` currency, `w` who it's for) when it gave them. */
+export type Seen = { l: string; n: string; i: string; a?: string; c?: string; u?: string; w?: string };
 
 type Box = { label: string; money?: boolean; hint?: string; /** filled in to begin with */ first?: string; /** kept with the note, but not a box of its own */ hidden?: boolean; /** the most characters it takes */ max?: number };
 export type Column = Box & { check?: boolean };
@@ -67,8 +68,8 @@ export const TEMPLATES: Record<Kind, Template> = {
     name: 'Trip itinerary', say: 'Each day, hour by hour', folder: 'travel', title: () => 'Trip itinerary',
     about: [{ label: 'Where' }, { label: 'Dates' }],
     // in the order of PLAN
-    cols: [{ label: 'Time', max: 60 }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }, { label: 'Cost', money: true, hidden: true, max: 20 }, { label: 'Link', hidden: true, max: 380 }, { label: 'Left out of the total', check: true, hidden: true }],
-    start: [['', '', '', '', '', '']], line: 'a plan',
+    cols: [{ label: 'Time', max: 60 }, { label: 'Plan' }, { label: 'Note', hint: 'Address or details' }, { label: 'Cost', money: true, hidden: true, max: 20 }, { label: 'Link', hidden: true, max: 380 }, { label: 'Left out of the total', check: true, hidden: true }, { label: 'Currency', hidden: true, max: 3 }],
+    start: [['', '', '', '', '', '', '']], line: 'a plan',
   },
 };
 
@@ -77,7 +78,7 @@ export const SPLIT = { total: 0, tax: 1, tip: 2, how: 3, place: 4, pay: 5, to: 6
 /** Where a person's email is in a split bill's line. */
 export const EMAIL = 2;
 /** Where a plan keeps things in its line. */
-export const PLAN = { time: 0, plan: 1, note: 2, cost: 3, link: 4, out: 5 } as const;
+export const PLAN = { time: 0, plan: 1, note: 2, cost: 3, link: 4, out: 5, cur: 6 } as const;
 /** The tax place when the total has tax in it already. */
 export const INCLUDED = 'included';
 
@@ -115,6 +116,16 @@ export function money(c: number): string {
   const n = Math.abs(c) / 100;
   return `${c < 0 ? '-' : ''}$${n.toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
+
+/** An amount in any currency: $1,250, €59, AUD 80. */
+export function moneyIn(c: number, code: string): string {
+  if (code === 'USD') return money(c);
+  const n = formatMoney(Math.abs(c) / 100, code).replace(/\.00$/, '');
+  const sign = signOf(code);
+  return `${c < 0 ? '-' : ''}${sign || `${code} `}${n}`;
+}
+/** A plan's currency; dollars unless another was picked. */
+export const curOf = (r: Row): string => { const v = (r[PLAN.cur] ?? '').toUpperCase(); return v in CURRENCIES ? v : 'USD'; };
 
 /** Shares `total` cents in proportion to `parts`, to the cent: the shares always add up to the total. */
 export function share(total: number, parts: number[]): number[] {
@@ -269,15 +280,35 @@ export function billShares(f: NoteForm): { name: string; email: string; pays: st
 
 // ---- What a trip costs ---------------------------------------------------------------------------------------------
 
-export type Cost = { /** its day and line, as a key */ id: string; name: string; cents: number; /** counted in the total */ on: boolean };
+export type Cost = { /** its day and line, as a key */ id: string; name: string; /** in dollars; 0 until there's a rate */ cents: number; /** counted in the total */ on: boolean; /** as it was typed, "€59" */ typed: string; /** it's in another currency and there's no rate for it yet */ lost: boolean };
 /** The plans with a cost, in order. */
 export const costsOf = (f: NoteForm): Cost[] => (f.k !== 'itinerary' ? [] : f.g.flatMap((rows, g) => rows.flatMap((r, i) => {
   const c = cents(r[PLAN.cost] ?? '');
-  return c > 0 ? [{ id: `${g}.${i}`, name: r[PLAN.plan].trim() || r[PLAN.note].trim() || `Day ${g + 1}`, cents: c, on: !r[PLAN.out] }] : [];
+  const cur = curOf(r);
+  const rate = cur === 'USD' ? 1 : f.fx?.[cur]?.[0] ?? 0;
+  return c > 0 ? [{ id: `${g}.${i}`, name: r[PLAN.plan].trim() || r[PLAN.note].trim() || `Day ${g + 1}`, cents: round(c * rate), on: !r[PLAN.out], typed: moneyIn(c, cur), lost: !rate }] : [];
 })));
 export const costSum = (f: NoteForm) => costsOf(f).reduce((s, c) => s + (c.on ? c.cents : 0), 0);
 /** The trip's total as shown, or empty when it's turned off or nothing is in it. */
-export const tripTotal = (f: NoteForm) => (f.nosum || !costsOf(f).some((c) => c.on) ? '' : money(costSum(f)));
+export const tripTotal = (f: NoteForm) => {
+  const on = f.nosum ? [] : costsOf(f).filter((c) => c.on);
+  const lost = on.filter((c) => c.lost).map((c) => c.typed);
+  // what can't be converted yet is named, never left out quietly
+  return on.length ? [...(lost.length < on.length ? [money(costSum(f))] : []), ...lost].join(' + ') : '';
+};
+/** Keeps a rate with the trip, and drops the ones no cost uses. */
+export const setRate = (f: NoteForm, code: string, rate: number, date: string): NoteForm => {
+  const used = new Set(f.g.flatMap((rows) => rows.map(curOf)));
+  const fx = Object.fromEntries(Object.entries({ ...f.fx, [code]: [Number(rate.toPrecision(7)), date] as [number, string] }).filter(([k]) => used.has(k) && k !== 'USD'));
+  return { ...f, fx };
+};
+const readRates = (raw: unknown): NoteForm['fx'] => {
+  const out = Object.entries(rec(raw) ?? {}).flatMap(([k, v]): [string, [number, string]][] => {
+    const [rate, date] = list(v);
+    return k in CURRENCIES && k !== 'USD' && typeof rate === 'number' && rate > 0 && rate < 1e6 && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? [[k, [rate, date]]] : [];
+  });
+  return out.length ? Object.fromEntries(out) : undefined;
+};
 
 /** The people a bill from this trip would start with. */
 export const payers = (f: NoteForm): { name: string; email: string }[] => (f.who ? going(f.who).map((p, i) => ({ name: personName(p, i), email: p.e })) : [{ name: 'Me', email: '' }]);
@@ -296,6 +327,14 @@ export function billFrom(trip: string, people: { name: string; email: string }[]
 
 // ---- As text -----------------------------------------------------------------------------------------------------
 
+/** "$80", or "€59 (about $69.30)". */
+function costText(f: NoteForm, r: Row): string {
+  const typed = r[PLAN.cost].trim();
+  const cur = curOf(r);
+  if (isBad(typed)) return typed;
+  const rate = f.fx?.[cur]?.[0];
+  return `${moneyIn(cents(typed), cur)}${cur !== 'USD' && rate ? ` (about ${money(round(cents(typed) * rate))})` : ''}`;
+}
 function lineText(f: NoteForm, r: Row): string {
   const v = r.map((x) => x.trim());
   const amount = (x: string) => (!x ? '' : isBad(x) ? x : money(cents(x)));
@@ -308,7 +347,7 @@ function lineText(f: NoteForm, r: Row): string {
     case 'itinerary': {
       const what = `${join(v[0], v[1])}${!v[2] ? '' : v[0] || v[1] ? ` (${v[2]})` : v[2]}`;
       // the link goes last, with nothing after it that could be taken for a part of it
-      return `${what}${v[3] ? `${what === '- ' ? '' : ', '}${amount(v[3])}` : ''}${v[4] ? `${what === '- ' && !v[3] ? '' : ' '}${v[4]}` : ''}`;
+      return `${what}${v[3] ? `${what === '- ' ? '' : ', '}${costText(f, r)}` : ''}${v[4] ? `${what === '- ' && !v[3] ? '' : ' '}${v[4]}` : ''}`;
     }
   }
 }
@@ -373,10 +412,24 @@ const readSeen = (raw: unknown): Seen[] => list(raw).slice(0, MAX_SEEN).flatMap(
   const l = linkOf(String(r?.l ?? ''));
   const n = clean(String(r?.n ?? ''), 120);
   const i = String(r?.i ?? '');
-  return l && n ? [{ l, n, i: isPicture(i) ? i : '' }] : [];
+  const a = text(r?.a, 200);
+  const c = text(r?.c, 20);
+  const u = String(r?.u ?? '');
+  return l && n ? [{ l, n, i: isPicture(i) ? i : '', ...(a ? { a } : null), ...(c && !isBad(c) && u in CURRENCIES ? { c, u, w: text(r?.w, 40) } : null) }] : [];
 });
 export const MAX_SAY = 600;
 export const setSay = (f: NoteForm, v: string): NoteForm => ({ ...f, say: cleanNotes(v).slice(0, MAX_SAY) });
+/** What a page said, kept with its link. An empty plan, address or cost is filled in; anything typed stays as it is. */
+export const fillFromPage = (f: NoteForm, s: Seen): NoteForm => setSeen({ ...f, g: f.g.map((rows) => rows.map((r) => {
+  if (linkOf(r[PLAN.link] ?? '') !== s.l) return r;
+  const out = [...r];
+  const fill = (i: number, v: string) => { if (!out[i]?.trim() && v) out[i] = clean(v, TEMPLATES.itinerary.cols[i].max); };
+  if (!out[PLAN.cost].trim() && s.c) out[PLAN.cur] = s.u && s.u !== 'USD' ? s.u : '';
+  fill(PLAN.plan, s.n); fill(PLAN.note, s.a ?? ''); fill(PLAN.cost, s.c ?? '');
+  return out;
+})) }, s);
+/** The page's price isn't the one typed. */
+export const otherPrice = (r: Row, s: Seen) => !!s.c && (parseAmount(r[PLAN.cost]) !== parseAmount(s.c) || curOf(r) !== s.u);
 /** What a plan's link opens, once it is one. A bare "example.com/menu" counts too. */
 export const linkOf = (typed: string): string | null => {
   const v = typed.trim();
@@ -418,7 +471,8 @@ export function readForm(raw: unknown, body: string): NoteForm | null {
   const stay = k === 'itinerary' ? readStays(r.stay) : [];
   const say = k === 'itinerary' && typeof r.say === 'string' ? cleanNotes(r.say).slice(0, MAX_SAY) : '';
   const seen = k === 'itinerary' ? readSeen(r.seen) : [];
-  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null), ...(stay.length ? { stay } : null), ...(say ? { say } : null), ...(seen.length ? { seen } : null), ...(k === 'itinerary' && r.nosum === true ? { nosum: true as const } : null) };
+  const fx = k === 'itinerary' ? readRates(r.fx) : undefined;
+  return { v: 1, h: r.h as string, k, a: about.map((_, i) => text(a[i])), g: groups.length ? groups : [[]], notes: typeof r.notes === 'string' ? cleanNotes(r.notes) : '', ...(who ? { who } : null), ...(stay.length ? { stay } : null), ...(say ? { say } : null), ...(seen.length ? { seen } : null), ...(k === 'itinerary' && r.nosum === true ? { nosum: true as const } : null), ...(fx ? { fx } : null) };
 }
 
 /** A note that is (still) a template sheet: these are what Docs shows. */

@@ -18,6 +18,9 @@ export const CURRENCIES: Record<string, string> = {
 };
 export const CODES = Object.keys(CURRENCIES);
 
+const SIGNS: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', JPY: '¥', THB: '฿', INR: '₹', KRW: '₩', VND: '₫', PHP: '₱', ILS: '₪', UAH: '₴', NGN: '₦', CRC: '₡' };
+/** "€", when a currency has a sign of its own: a dollar that isn't American goes by its code. */
+export const signOf = (code: string) => SIGNS[code] ?? '';
 const NO_CENTS = new Set(['CLP', 'ISK', 'JPY', 'KRW', 'VND']);
 const THREE = new Set(['JOD', 'KWD']);
 const decimals = (code: string) => (NO_CENTS.has(code) ? 0 : THREE.has(code) ? 3 : 2);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Platform, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { Bouncy } from './Bouncy';
 import { ConvertDisplay, type Conversion, type ConvertState } from './ConvertDisplay';
@@ -76,12 +77,16 @@ export function CurrencyDisplay({ state, conversion, compact, short }: { state: 
   );
 }
 
-function Picker({ side }: { side: 'from' | 'to' }) {
+type Ask = { title: string; current: string; run: (code: string) => void };
+const useAsk = create<{ ask: Ask | null }>()(() => ({ ask: null }));
+/** Opens the currency list for something other than the converter. */
+export const chooseCurrency = (title: string, current: string, run: (code: string) => void) => useAsk.setState({ ask: { title, current, run } });
+
+function Picker({ title, current, run, close }: Ask & { close: () => void }) {
   const c = useTheme();
-  const { current, recent, pick } = useRates(useShallow((s) => ({ current: s[side], recent: s.recent, pick: s.pick })));
+  const recent = useRates((s) => s.recent);
   const [q, setQ] = useState('');
-  const close = () => useRates.setState({ picking: null });
-  const choose = (code: string) => { pick(side, code); close(); };
+  const choose = (code: string) => { run(code); close(); };
   const found = searchCurrencies(q);
 
   const option = (code: string) => (
@@ -93,7 +98,7 @@ function Picker({ side }: { side: 'from' | 'to' }) {
   );
 
   return (
-    <SheetFrame title={side === 'from' ? 'Convert from' : 'Convert to'} onClose={close}>
+    <SheetFrame title={title} onClose={close}>
       <TextInput value={q} onChangeText={setQ} placeholder="Search: peso, yen, GBP" placeholderTextColor={c.muted} accessibilityLabel="Search currencies"
         autoCorrect={false} returnKeyType="done" onSubmitEditing={() => { if (q.trim() && found.length) choose(found[0]); }}
         style={[styles.search, { color: c.ink, borderColor: c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
@@ -119,8 +124,10 @@ function Picker({ side }: { side: 'from' | 'to' }) {
 
 /** Rendered once at the app root, so the sheet covers the tab bar. */
 export function CurrencyPickerHost() {
-  const picking = useRates((s) => s.picking);
-  return picking ? <Picker key={picking} side={picking} /> : null;
+  const { picking, from, to, pick } = useRates(useShallow((s) => ({ picking: s.picking, from: s.from, to: s.to, pick: s.pick })));
+  const ask = useAsk((s) => s.ask);
+  if (ask) return <Picker {...ask} close={() => useAsk.setState({ ask: null })} />;
+  return picking ? <Picker key={picking} title={picking === 'from' ? 'Convert from' : 'Convert to'} current={picking === 'from' ? from : to} run={(code) => pick(picking, code)} close={() => useRates.setState({ picking: null })} /> : null;
 }
 
 const styles = themed({

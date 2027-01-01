@@ -23,7 +23,7 @@ const typed = (cents: number) => (cents % 100 ? (cents / 100).toFixed(2) : Strin
 function Sheet({ trip }: { trip: Trip }) {
   const c = useTheme();
   const [people, setPeople] = useState(() => payers(trip.form).map((p) => ({ ...p, on: true })));
-  const [costs, setCosts] = useState(() => costsOf(trip.form).map((x) => ({ ...x, amount: typed(x.cents) })));
+  const [costs, setCosts] = useState(() => costsOf(trip.form).map((x) => ({ ...x, amount: x.lost ? '' : typed(x.cents) })));
   const chosen = costs.filter((x) => x.on).map((x) => ({ name: x.name, cents: Math.max(0, Math.round((parseAmount(x.amount) ?? 0) * 100)) }));
   const who = people.filter((p) => p.on);
   const total = chosen.reduce((s, x) => s + x.cents, 0);
@@ -47,7 +47,7 @@ function Sheet({ trip }: { trip: Trip }) {
       <Text accessibilityRole="header" style={[styles.head, { color: c.ink }]}>Costs</Text>
       {costs.map((x, i) => (
         <View key={x.id} style={styles.cost}>
-          <View style={{ flex: 1, minWidth: 0 }}><Tick on={x.on} label={x.name} say={`Day ${Number(x.id.split('.')[0]) + 1}`} onPress={() => setCosts(costs.map((y, n) => (n === i ? { ...y, on: !y.on } : y)))} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Tick on={x.on} label={x.name} say={`Day ${Number(x.id.split('.')[0]) + 1}${x.typed[0] === '$' ? '' : x.lost ? `, ${x.typed}: type it in dollars` : `, ${x.typed} in dollars`}`} onPress={() => setCosts(costs.map((y, n) => (n === i ? { ...y, on: !y.on } : y)))} /></View>
           <TextInput value={x.amount} onChangeText={(amount) => setCosts(costs.map((y, n) => (n === i ? { ...y, amount: amount.slice(0, 20) } : y)))} inputMode="decimal" accessibilityLabel={`Amount, ${x.name}`} aria-invalid={isBad(x.amount)}
             placeholder="0" placeholderTextColor={c.muted} style={[styles.amount, { color: c.ink, opacity: x.on ? 1 : 0.45, borderColor: isBad(x.amount) ? c.danger : c.edge, backgroundColor: c.card }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
         </View>

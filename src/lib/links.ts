@@ -41,6 +41,17 @@ export function linkParts(text: string): TextPart[] {
 
 export const linksIn = (text: string): string[] => [...new Set(linkParts(text).flatMap((p) => (p.url ? [p.url] : [])))];
 
+const TRACKING = /^(utm_\w+|_gl|_ga\w*|_gcl\w*|gclid|gbraid|wbraid|dclid|fbclid|msclkid|ttclid|mc_[ce]id|igshid|srsltid)$/i;
+/** The same page without the codes that say which ad it was opened from. */
+export function cleanLink(link: string): string {
+  const at = link.indexOf('?');
+  if (at < 0) return link;
+  const [query, ...hash] = link.slice(at + 1).split('#');
+  const keep = query.split('&').filter((p) => !TRACKING.test(p.split('=')[0]));
+  if (keep.length === query.split('&').length) return link;
+  return link.slice(0, at) + (keep.join('&') && `?${keep.join('&')}`) + (hash.length ? `#${hash.join('#')}` : '');
+}
+
 /** "example.com", for a button */
 export const siteName = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 

@@ -8,17 +8,20 @@ import { linkProps } from './Links';
 import { PhotoRow } from './NotePhotos';
 import { Gallery, PhotoSpot, type Places } from './PhotoSpots';
 import { splitCosts } from './SplitCosts';
+import { CostConvert, CostCurrency, keepRate } from './TripCost';
+import { ideasOn, TripIdeas } from './TripIdeas';
 import { StayPicture, Stays } from './Stays';
 import { Tick, Travelers } from './Travelers';
 import { useTheme } from '../theme/useTheme';
 import { font, minTap, radius, line, stroke, type } from '../theme/tokens';
 import { liftRoom, themed } from '../theme/styles';
 import {
-  addDay, addLine, costsOf, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, seenOf, setNoSum, setSeen, tripTotal, linkOf, linkTooLong, MAX_LINES, MAX_SAY, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, setSay, TEMPLATES, totals, type Column, type NoteForm, type Totals,
+  addDay, addLine, costsOf, moneyIn, otherPrice, parseAmount, fillFromPage, EMAIL, flipSplit, insertDay, insertLine, isBad, lineCount, seenOf, setNoSum, tripTotal, linkOf, linkTooLong, MAX_LINES, MAX_SAY, PLAN, removeDay, removeLine, setAbout, setCell, setNotes, setSay, TEMPLATES, totals, type Column, type NoteForm, type Totals,
 } from '../lib/noteForm';
-import { siteName } from '../lib/links';
+import { cleanLink, siteName } from '../lib/links';
 import { arrange, photosWith, photosWithout, type Photo, type Spot } from '../lib/photos';
 import { useNotes } from '../store/notes';
+import { nameInLink } from '../lib/stays';
 import { readTime, suggestTimes } from '../lib/times';
 import { noDetails, readLink } from '../store/stays';
 import { useUI } from '../store/ui';
@@ -69,7 +72,8 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
   useEffect(() => { latest.current = form; }, [form]);
 
   const split = form.k === 'split';
-  const change = (to: (f: NoteForm) => NoteForm) => onChange(to(latest.current));
+  // kept at once, so a second change right after the first builds on it instead of undoing it
+  const change = (to: (f: NoteForm) => NoteForm) => { latest.current = to(latest.current); onChange(latest.current); };
 
   // an itinerary and a bill have places for photos; the other sheets show them in a row
   const spots: Spot[] = trip ? ['top', ...(form.stay ?? []).map((_, n): Spot => `s${n}`), ...form.g.map((_, g): Spot => `d${g}`), 'g'] : ['top', 'people', 'g'];
@@ -78,6 +82,8 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
 
   // which plans show an empty cost or link box, asked for with "+ Cost" or "+ Link"
   const [asked, setAsked] = useState<string[]>([]);
+  const [converting, setConverting] = useState<string | null>(null);
+  const [ideasFor, setIdeasFor] = useState<number | null>(null);
 
   // a place to stay and a note to the group, asked for the same way
   const [staying, setStaying] = useState(false);
@@ -88,13 +94,21 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
   const tried = useRef(new Set<string>());
   const readPage = async (typed: string, again = false) => {
     const link = linkOf(typed);
-    if (!link || reading || seenOf(latest.current, link) || (tried.current.has(link) && !again)) return;
+    if (!link || reading || (seenOf(latest.current, link) && !again) || (tried.current.has(link) && !again)) return;
     tried.current.add(link);
     setReading(link);
     const got = await readLink(link).catch(() => null);
     setReading(null);
-    if (got) change((f) => setSeen(f, { l: link, n: got.name, i: got.image }));
-    else if (again) showToast({ message: noDetails() });
+    if (got) {
+      const { price: p } = got;
+      change((f) => fillFromPage(f, { l: link, n: got.name, i: got.image, a: got.address, ...(p ? { c: p.amount, u: p.currency, w: p.label } : null) }));
+      if (p) void keepRate(change, p.currency);
+    } else {
+      // a page that refuses still has its name in its address
+      const name = nameInLink(link);
+      if (name) change((f) => ({ ...f, g: f.g.map((rows) => rows.map((r) => (linkOf(r[PLAN.link]) === link && !r[PLAN.plan].trim() ? r.map((v, i) => (i === PLAN.plan ? name : v)) : r))) }));
+      if (again) showToast({ message: noDetails() });
+    }
   };
 
   const boxes = useRef(new Map<string, TextInputInstance>());
@@ -168,7 +182,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
       <TextInput
         ref={(n) => { if (n) boxes.current.set(key, n); else boxes.current.delete(key); }}
         value={v}
-        onChangeText={(x) => { if (trip && i === PLAN.link && linkTooLong(x)) { showToast({ message: "That link is too long to keep. Try the site's Share button for a shorter one." }); return; } onChange(setCell(form, g, r, i, x)); }}
+        onChangeText={(raw) => { const x = trip && i === PLAN.link ? cleanLink(raw) : raw; if (trip && i === PLAN.link && linkTooLong(x)) { showToast({ message: "That link is too long to keep. Try the site's Share button for a shorter one." }); return; } onChange(setCell(form, g, r, i, x)); }}
         onSubmitEditing={() => next(g, r, i)}
         onBlur={trip && i === PLAN.link ? () => { void readPage(v); } : undefined}
         submitBehavior="submit" returnKeyType="next" autoComplete="off" autoCapitalize={col.money ? undefined : 'none'} autoCorrect={false} spellCheck={false}
@@ -189,9 +203,12 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
     const url = shown(PLAN.link);
     const page = link ? seenOf(form, link) : undefined;
     const counts = !form.g[g][r][PLAN.out];
+    const open = converting === `${g}.${r}`;
+    const name = form.g[g][r][PLAN.plan].trim() || where(g, r);
     return (
       <View style={styles.extras}>
-        {cost ? <View style={styles.extra}><Text style={[styles.label, { color: c.muted }]}>Cost $</Text>{under(g, r, PLAN.cost, '0')}{form.nosum ? null : <Tick on={counts} label="In total" name={`Count ${form.g[g][r][PLAN.plan].trim() || where(g, r)} in the total`} onPress={() => onChange(setCell(form, g, r, PLAN.out, counts ? 'x' : ''))} />}</View> : null}
+        {cost ? <View style={[styles.extra, { flexWrap: 'wrap', maxWidth: '100%' }]}><CostCurrency form={form} g={g} r={r} name={name} change={change} />{under(g, r, PLAN.cost, '0')}{form.g[g][r][PLAN.cost].trim() ? <Pressable accessibilityRole="button" aria-expanded={open} accessibilityLabel={`Convert ${name}`} onPress={() => setConverting(open ? null : `${g}.${r}`)} style={styles.ask}><Text style={[styles.askText, { color: c.ink }]}>{open ? 'Close' : 'Convert'}</Text></Pressable> : null}{form.nosum ? null : <Tick on={counts} label="In total" name={`Count ${form.g[g][r][PLAN.plan].trim() || where(g, r)} in the total`} onPress={() => onChange(setCell(form, g, r, PLAN.out, counts ? 'x' : ''))} />}</View> : null}
+        {cost && open ? <CostConvert key={`${g}.${r}`} form={form} g={g} r={r} name={name} change={change} /> : null}
         {url ? (
           <View style={[styles.extra, { flexGrow: 1, flexBasis: 200 }]}>
             {under(g, r, PLAN.link, 'Paste a link')}
@@ -204,7 +221,13 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
             <StayPicture key={page.i} url={page.i} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={2} style={[styles.addText, { color: c.ink }]}>{page.n}</Text>
-              <Text {...linkProps(link)} accessibilityLabel={`Open ${page.n} on ${siteName(link)}`} style={[styles.askText, { color: c.ink, paddingVertical: 8 }]}>{siteName(link)} ↗</Text>
+              {page.a && page.a !== form.g[g][r][PLAN.note].trim() ? <Text style={[styles.pageText, { color: c.muted }]}>{page.a}</Text> : null}
+              {page.c ? <Text style={[styles.pageText, { color: c.ink }]}>{`${moneyIn(Math.round((parseAmount(page.c) ?? 0) * 100), page.u!)}${page.w ? `, ${page.w[0].toLowerCase()}${page.w.slice(1)}` : ''}`}</Text> : null}
+              <View style={styles.pageLinks}>
+                <Text {...linkProps(link)} accessibilityLabel={`Open ${page.n} on ${siteName(link)}`} style={[styles.askText, { color: c.ink, paddingVertical: 11 }]}>{siteName(link)} ↗</Text>
+                {page.c && otherPrice(form.g[g][r], page) ? <Text accessibilityRole="button" onPress={() => { change((f) => setCell(setCell(f, g, r, PLAN.cost, page.c!), g, r, PLAN.cur, page.u === 'USD' ? '' : page.u!)); void keepRate(change, page.u!); }} style={[styles.askText, { color: c.ink, paddingVertical: 11 }]}>Use this price</Text> : null}
+                {page.c || page.a ? null : <Text accessibilityRole="button" onPress={() => { void readPage(link, true); }} style={[styles.askText, { color: c.ink, paddingVertical: 11 }]}>{reading === link ? 'Reading the page…' : 'Look for address and price'}</Text>}
+              </View>
             </View>
           </View>
         ) : null}
@@ -326,6 +349,7 @@ export function NoteFormBody({ note, title, folder, form, photos, locked, onChan
         {places ? <PhotoSpot places={places} spot={`d${g}`} /> : null}
         {lines(g)}
         {full ? null : dashed('+ Add a plan', () => add(g), `Add a plan to day ${g + 1}`)}
+        {full || !ideasOn ? null : ideasFor === g ? <TripIdeas form={form} day={g} change={change} onClose={() => setIdeasFor(null)} /> : <View style={{ marginTop: 8 }}>{dashed('Plan for me', () => setIdeasFor(g), `Plan for me, day ${g + 1}`)}</View>}
       </View>
     ))}
     {full ? null : dashed('+ Add a day', () => { onChange(addDay(form)); setGoTo(`${form.g.length}.0.0`); })}
@@ -418,6 +442,8 @@ const styles = themed({
   unseen: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   chip: { minHeight: 34, borderWidth: stroke, borderRadius: radius.pill, justifyContent: 'center', paddingHorizontal: 13 },
   page: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: stroke, borderRadius: radius.md, padding: 8 },
+  pageText: { fontFamily: font.medium, fontSize: 14, lineHeight: 19, marginTop: 2 },
+  pageLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 },
   slim: { height: minTap, fontSize: 16 },
   extras: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 5 },
   extra: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
