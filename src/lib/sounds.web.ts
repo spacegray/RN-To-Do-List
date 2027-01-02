@@ -45,8 +45,8 @@ function start() {
   } catch { /* no sound on this device */ }
 }
 
-/** Safari: "ambient" mixes with music and follows the silent switch. */
-function session(type: 'ambient' | 'auto') {
+/** Safari: "ambient" mixes with music and follows the silent switch, but it can't use the microphone. */
+function session(type: 'ambient' | 'play-and-record') {
   const s = (navigator as Session).audioSession;
   if (s) try { s.type = type; } catch { /* older Safari */ }
 }
@@ -156,6 +156,6 @@ export function level() {
 export function quiet(on: boolean) {
   hushed = on;
   if (!ctx) return;
-  session(on ? 'auto' : 'ambient');
+  session(on ? 'play-and-record' : 'ambient');
   if (on) void ctx.suspend().catch(() => {}); else void ctx.resume().then(settle).catch(() => {});
 }

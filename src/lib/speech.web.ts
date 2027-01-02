@@ -20,7 +20,7 @@ const Maker = w.SpeechRecognition ?? w.webkitSpeechRecognition;
 export const canListen = !!Maker;
 
 const PROBLEM: Record<string, SpeechProblem | null> = {
-  'not-allowed': 'blocked', 'service-not-allowed': 'blocked', 'audio-capture': 'blocked', 'no-speech': 'nothing', network: 'offline', aborted: null,
+  'not-allowed': 'blocked', 'service-not-allowed': 'off', 'audio-capture': 'blocked', 'no-speech': 'nothing', network: 'offline', aborted: null,
 };
 
 let current: { stop: () => void; drop: () => void } | null = null;
@@ -37,17 +37,18 @@ export function listen({ onText, onEnd }: SpeechHandlers): { stop: () => void } 
   r.continuous = !/Android/i.test(navigator.userAgent);
   let problem: SpeechProblem | null = null;
   let over = false;
+  let silent = true; // until a word arrives, or the person stops it
   const end = () => {
     if (over) return;
     over = true;
     if (current === self) current = null;
     quiet(!!current);
-    onEnd(problem);
+    onEnd(problem ?? (silent ? 'nothing' : null)); // iPhones can give up without saying why
   };
-  r.onresult = (e) => { if (!over) onText(readResults(Array.from(e.results, (x) => ({ final: x.isFinal, text: x[0].transcript })))); };
-  r.onerror = (e) => { problem = e.error in PROBLEM ? PROBLEM[e.error] : 'failed'; };
+  r.onresult = (e) => { silent = false; if (!over) onText(readResults(Array.from(e.results, (x) => ({ final: x.isFinal, text: x[0].transcript })))); };
+  r.onerror = (e) => { silent = false; problem = e.error in PROBLEM ? PROBLEM[e.error] : 'failed'; };
   r.onend = end;
-  const self = { stop: () => { r.stop(); setTimeout(end, 1200); }, drop: () => { end(); r.abort(); } }; // some browsers never report the end
+  const self = { stop: () => { silent = false; r.stop(); setTimeout(end, 1200); }, drop: () => { silent = false; end(); r.abort(); } }; // some browsers never report the end
   current = self;
   quiet(true);
   try { r.start(); } catch { problem = 'failed'; setTimeout(end, 0); }

@@ -1,5 +1,5 @@
 /** Voice to text. iOS and Android apps: the keyboard's own microphone does this for now. The web build uses speech.web.ts. */
-export type SpeechProblem = 'blocked' | 'nothing' | 'offline' | 'failed';
+export type SpeechProblem = 'blocked' | 'off' | 'nothing' | 'offline' | 'failed';
 export type SpeechHandlers = {
   /** everything heard since start, and how much of it is settled (the rest may still change) */
   onText: (heard: { settled: string; guess: string }) => void;

@@ -11,6 +11,7 @@ import { useUI } from '../store/ui';
 
 const SAY: Record<SpeechProblem, string> = {
   blocked: "The microphone is blocked. Allow it for this site in your browser's settings.",
+  off: "Voice typing isn't available here. On an iPhone, turn on Dictation in Settings, General, Keyboard.",
   nothing: "Didn't hear anything. Tap the microphone and try again.",
   offline: 'Voice typing needs an internet connection.',
   failed: "Voice typing isn't working in this browser right now.",

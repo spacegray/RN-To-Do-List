@@ -23,6 +23,7 @@ import { LIFT, Ribbon, SheetsUnder, ShelfPanel } from '../components/Paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEscape } from '../lib/useEscape';
 import { useVisibleArea } from '../lib/useVisibleArea';
+import { useKeyboardLift } from '../lib/useKeyboardLift';
 import { listAt, measureTargets, useDrag } from '../components/drag';
 import { DueEditor } from '../components/DueEditor';
 import { RowPress } from '../components/RowPress';
@@ -289,6 +290,24 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
     tell(place(splitTasks(said)), said, { undo: () => setText(said) });
     setText('');
   });
+  // full screen: keeps the line being written in view, above a phone's keyboard
+  const writeY = useRef(0);
+  const padH = useRef(0);
+  const showLine = () => scroller.current?.scrollTo({ y: Math.max(0, writeY.current + RULE * 3 - padH.current), animated: true });
+  const mic = { ...talk.mic, onStart: () => {
+    if (!wide) composer.current?.blur(); // the keyboard would cover the words as they arrive
+    talk.mic.onStart();
+    if (full) showLine();
+  } };
+  // the field isn't focused while it listens, so it wouldn't follow the newest words by itself
+  useEffect(() => {
+    const el = composer.current as unknown as HTMLElement | null;
+    if (talk.active && Platform.OS === 'web' && el) el.scrollLeft = el.scrollWidth;
+  }, [talk.active, text]);
+  const bar = useRef<HostInstance>(null);
+  // pressing a button beside the field must not take the focus first: the keyboard would close, the row would move, and the tap would miss
+  const holdFocus = Platform.OS === 'web' ? ({ onMouseDown: (e: { target: unknown; preventDefault: () => void }) => { if (e.target !== composer.current) e.preventDefault(); } } as object) : {};
+  const lift = useKeyboardLift(bar, !full && !wide && focused);
   const submit = (parts = pieces) => {
     talk.drop(); // or the words just saved would come back
     const made = place(parts, { asTyped: keepTyped && parts === pieces });
@@ -491,7 +510,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               setText(v);
             }}
             onSubmitEditing={() => submit()}
-            placeholder={full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"oat milk"' : '"call mom 5pm"'}`}
+            placeholder={talk.active ? 'Listening…' : full ? (list.length ? 'Next line…' : 'Write a task, then press Enter') : !wide ? (itemList ? 'Add an item…' : 'Add a task…') : `Add to ${current?.name ?? 'this list'}… ${itemList ? '"oat milk"' : '"call mom 5pm"'}`}
             placeholderTextColor={full ? c.muted : field.hint}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -499,7 +518,7 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             submitBehavior="submit"
             blurOnSubmit={false}
             accessibilityLabel={`New task in ${current?.name ?? 'this list'}`}
-            style={[full ? [styles.lineInput, { color: c.ink }] : [styles.input, { color: field.ink, borderColor: c.edge, backgroundColor: field.bg }, focused && { boxShadow: `0px 0px 0px 3px ${c.lime}` }], Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+            style={[full ? [styles.lineInput, { color: c.ink }] : [styles.input, { color: field.ink, borderColor: c.edge, backgroundColor: field.bg }, (focused || talk.active) && { boxShadow: `0px 0px 0px 3px ${c.lime}` }], Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />
   );
 
@@ -739,6 +758,8 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
             contentContainerStyle={[styles.sheetScroll, plain && styles.sheetScrollPlain, !wide && styles.sheetScrollNarrow, plain && !wide && styles.sheetScrollPlainNarrow, full && styles.sheetScrollFull]}
             keyboardShouldPersistTaps="handled"
             onScroll={onScroll}
+            // the keyboard opening or closing changes how much of the page shows
+            onLayout={(e) => { padH.current = e.nativeEvent.layout.height; if (full && !wide && focused) showLine(); }}
             scrollEventThrottle={32}
             onContentSizeChange={(_, h) => {
               setLines(Math.ceil(h / RULE) + 1);
@@ -789,9 +810,9 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
               ) : null}
             </View>
             {full ? (<>
-              <View style={styles.writeLine}>
+              <View {...holdFocus} onLayout={(e) => { writeY.current = e.nativeEvent.layout.y; }} style={[styles.writeLine, talk.active && { backgroundColor: c.card, borderRadius: radius.md, boxShadow: `0px 0px 0px 2px ${c.violet}` }]}>
                 {input}
-                <MicButton label="Speak a task" size={38} {...talk.mic} />
+                <MicButton label="Speak a task" size={38} {...mic} />
                 {text.trim() ? (
                   <Bouncy accessibilityRole="button" accessibilityLabel="Add task" onPress={() => submit()} style={[styles.lineAdd, { backgroundColor: c.coral, borderColor: c.edge }]}>
                     <Text style={[styles.chipText, { color: c.onCoral }]}>Enter ↵</Text>
@@ -812,11 +833,11 @@ function ListPane({ wide, detailId, onOpen, full = false }: PaneProps) {
           </View>}
         </View>
       </View>
-      {full ? null : <View style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow]}>
+      {full ? null : <View ref={bar} {...holdFocus} style={[styles.composerWrap, wide ? styles.composerWide : styles.composerNarrow, lift > 0 && { transform: [{ translateY: -lift }] }]}>
         {typedAs}
         <View ref={composerRef} style={[styles.composer, { backgroundColor: c.taupe, borderColor: c.edge, boxShadow: hardShadow(3, c.edge) }, plain && styles.composerPlain]}>
           {input}
-          <MicButton label="Speak a task" size={46} {...talk.mic} />
+          <MicButton label="Speak a task" size={46} {...mic} />
           <Bouncy
             accessibilityRole="button"
             accessibilityLabel="Add task"
